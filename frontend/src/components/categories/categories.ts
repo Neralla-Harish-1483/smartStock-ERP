@@ -1,5 +1,5 @@
 // categories.component.ts
-import { Component, OnInit, signal, WritableSignal } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -13,6 +13,12 @@ import { MatCardModule } from '@angular/material/card';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatChipsModule } from '@angular/material/chips';
+import { MatTableModule } from '@angular/material/table';
+import { MatPaginatorModule } from '@angular/material/paginator';
+import { MatSortModule } from '@angular/material/sort';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 
 // ============================================
 // INTERFACES
@@ -22,6 +28,7 @@ export interface Category {
   categoryName: string;
   categoryCode: string;
   parentCategoryId: number | null;
+  parentCategoryName?: string;
   categoryType: string;
   description: string;
   categoryImage: File | string | null;
@@ -49,6 +56,7 @@ export interface Category {
   createdDate?: Date;
   modifiedBy?: string;
   modifiedDate?: Date;
+  productCount?: number;
 }
 
 @Component({
@@ -64,12 +72,21 @@ export interface Category {
     MatIconModule,
     MatCardModule,
     MatDividerModule,
-    MatChipsModule
+    MatChipsModule,
+    MatTableModule,
+    MatPaginatorModule,
+    MatSortModule,
+    MatDialogModule,
+    MatTooltipModule,
+
   ],
   templateUrl: './categories.html',
   styleUrl: './categories.css',
 })
 export class Categories implements OnInit {
+   // View modes
+  viewMode: 'list' | 'add' | 'edit' = 'list';
+  
   // Form data
   category: Category = this.getDefaultCategory();
   
@@ -77,6 +94,25 @@ export class Categories implements OnInit {
   isEditing = false;
   isLoading = false;
   isSaving = false;
+  searchQuery = '';
+  selectedStatus = 'all';
+  
+  // Categories list
+  categories: Category[] = [];
+  filteredCategories: Category[] = [];
+  
+  // Table columns
+  displayedColumns: string[] = [
+    'sno',
+    'categoryName',
+    'categoryCode',
+    'parentCategoryName',
+    'categoryType',
+    'status',
+    'productCount',
+    'actions'
+  ];
+
   sectionsExpanded = {
     basicInfo: true,
     inventorySettings: true,
@@ -99,13 +135,7 @@ export class Categories implements OnInit {
     { label: 'Others', value: 'others' }
   ];
 
-  parentCategories = [
-    { label: 'None (Top Level)', value: null },
-    { label: 'Grocery', value: 1 },
-    { label: 'Electronics', value: 2 },
-    { label: 'Fashion', value: 3 },
-    { label: 'Stationery', value: 4 }
-  ];
+  parentCategories: { label: string; value: number | null }[] = [];
 
   units = [
     { label: 'Pieces', value: 'pieces' },
@@ -146,8 +176,232 @@ export class Categories implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    // Auto-generate category code
-    this.generateCategoryCode();
+    this.loadCategories();
+  }
+
+  /**
+   * Load categories (simulated API call)
+   */
+  private loadCategories(): void {
+    this.isLoading = true;
+    
+    setTimeout(() => {
+      this.categories = this.getMockCategories();
+      this.filteredCategories = [...this.categories];
+      this.updateParentCategories();
+      this.isLoading = false;
+    }, 500);
+  }
+
+  /**
+   * Get mock categories data
+   */
+  private getMockCategories(): Category[] {
+    return [
+      {
+        id: 1,
+        categoryName: 'Fresh Vegetables',
+        categoryCode: 'CAT-001-123',
+        parentCategoryId: null,
+        parentCategoryName: 'None (Top Level)',
+        categoryType: 'grocery',
+        description: 'Fresh seasonal vegetables',
+        categoryImage: null,
+        displayOrder: 1,
+        status: 'active',
+        defaultUnit: 'kg',
+        barcodeRequired: true,
+        batchRequired: false,
+        expiryRequired: true,
+        manufacturingDateRequired: false,
+        stockTracking: true,
+        lowStockAlert: 50,
+        reorderLevel: 100,
+        gstApplicable: true,
+        gstPercentage: 5,
+        hsnCode: '0701',
+        marketplaceVisible: true,
+        featuredCategory: true,
+        allowDiscount: true,
+        returnAllowed: true,
+        remarks: 'Fresh produce section',
+        tags: ['organic', 'fresh', 'seasonal'],
+        sortPriority: 1,
+        productCount: 234
+      },
+      {
+        id: 2,
+        categoryName: 'Electronics',
+        categoryCode: 'CAT-002-456',
+        parentCategoryId: null,
+        parentCategoryName: 'None (Top Level)',
+        categoryType: 'electronics',
+        description: 'Consumer electronics and gadgets',
+        categoryImage: null,
+        displayOrder: 2,
+        status: 'active',
+        defaultUnit: 'pieces',
+        barcodeRequired: true,
+        batchRequired: true,
+        expiryRequired: false,
+        manufacturingDateRequired: true,
+        stockTracking: true,
+        lowStockAlert: 10,
+        reorderLevel: 25,
+        gstApplicable: true,
+        gstPercentage: 18,
+        hsnCode: '8517',
+        marketplaceVisible: true,
+        featuredCategory: true,
+        allowDiscount: true,
+        returnAllowed: true,
+        remarks: 'High-value electronics',
+        tags: ['premium', 'imported', 'gadgets'],
+        sortPriority: 2,
+        productCount: 156
+      },
+      {
+        id: 3,
+        categoryName: 'Organic Vegetables',
+        categoryCode: 'CAT-003-789',
+        parentCategoryId: 1,
+        parentCategoryName: 'Fresh Vegetables',
+        categoryType: 'grocery',
+        description: 'Certified organic vegetables',
+        categoryImage: null,
+        displayOrder: 1,
+        status: 'active',
+        defaultUnit: 'kg',
+        barcodeRequired: true,
+        batchRequired: false,
+        expiryRequired: true,
+        manufacturingDateRequired: false,
+        stockTracking: true,
+        lowStockAlert: 30,
+        reorderLevel: 60,
+        gstApplicable: true,
+        gstPercentage: 5,
+        hsnCode: '0702',
+        marketplaceVisible: true,
+        featuredCategory: false,
+        allowDiscount: true,
+        returnAllowed: true,
+        remarks: 'Premium organic section',
+        tags: ['organic', 'premium', 'eco-friendly'],
+        sortPriority: 1,
+        productCount: 89
+      },
+      {
+        id: 4,
+        categoryName: 'Fashion',
+        categoryCode: 'CAT-004-321',
+        parentCategoryId: null,
+        parentCategoryName: 'None (Top Level)',
+        categoryType: 'fashion',
+        description: 'Clothing and accessories',
+        categoryImage: null,
+        displayOrder: 3,
+        status: 'active',
+        defaultUnit: 'pieces',
+        barcodeRequired: true,
+        batchRequired: false,
+        expiryRequired: false,
+        manufacturingDateRequired: false,
+        stockTracking: true,
+        lowStockAlert: 20,
+        reorderLevel: 50,
+        gstApplicable: true,
+        gstPercentage: 12,
+        hsnCode: '6201',
+        marketplaceVisible: true,
+        featuredCategory: false,
+        allowDiscount: true,
+        returnAllowed: true,
+        remarks: 'Seasonal fashion items',
+        tags: ['fashion', 'trendy', 'new-arrival'],
+        sortPriority: 3,
+        productCount: 312
+      },
+      {
+        id: 5,
+        categoryName: 'Pharmacy',
+        categoryCode: 'CAT-005-654',
+        parentCategoryId: null,
+        parentCategoryName: 'None (Top Level)',
+        categoryType: 'pharmacy',
+        description: 'Medicines and healthcare products',
+        categoryImage: null,
+        displayOrder: 4,
+        status: 'inactive',
+        defaultUnit: 'pieces',
+        barcodeRequired: true,
+        batchRequired: true,
+        expiryRequired: true,
+        manufacturingDateRequired: true,
+        stockTracking: true,
+        lowStockAlert: 15,
+        reorderLevel: 30,
+        gstApplicable: true,
+        gstPercentage: 5,
+        hsnCode: '3001',
+        marketplaceVisible: false,
+        featuredCategory: false,
+        allowDiscount: false,
+        returnAllowed: false,
+        remarks: 'Prescription medicines',
+        tags: ['pharmacy', 'healthcare', 'prescription'],
+        sortPriority: 4,
+        productCount: 0
+      }
+    ];
+  }
+
+  /**
+   * Update parent categories dropdown
+   */
+  private updateParentCategories(): void {
+    this.parentCategories = [
+      { label: 'None (Top Level)', value: null },
+      ...this.categories
+        .filter(c => c.status === 'active' && c.id !== this.category?.id)
+        .map(c => ({ 
+          label: c.categoryName, 
+          value: c.id || null 
+        }))
+    ];
+  }
+
+  /**
+   * Get parent category label by ID
+   */
+  getParentLabel(parentId: number | null): string {
+    if (parentId === null) {
+      return 'None (Top Level)';
+    }
+    const parent = this.categories.find(c => c.id === parentId);
+    return parent ? parent.categoryName : 'Unknown';
+  }
+
+  /**
+   * Filter categories based on search and status
+   */
+  filterCategories(): void {
+    this.filteredCategories = this.categories.filter(category => {
+      const matchesSearch = category.categoryName.toLowerCase().includes(this.searchQuery.toLowerCase()) ||
+                           category.categoryCode.toLowerCase().includes(this.searchQuery.toLowerCase()) ||
+                           category.categoryType.toLowerCase().includes(this.searchQuery.toLowerCase());
+      const matchesStatus = this.selectedStatus === 'all' || category.status === this.selectedStatus;
+      return matchesSearch && matchesStatus;
+    });
+  }
+
+  /**
+   * Clear search filters
+   */
+  clearFilters(): void {
+    this.searchQuery = '';
+    this.selectedStatus = 'all';
+    this.filterCategories();
   }
 
   /**
@@ -158,6 +412,7 @@ export class Categories implements OnInit {
       categoryName: '',
       categoryCode: '',
       parentCategoryId: null,
+      parentCategoryName: '',
       categoryType: '',
       description: '',
       categoryImage: null,
@@ -180,7 +435,8 @@ export class Categories implements OnInit {
       returnAllowed: true,
       remarks: '',
       tags: [],
-      sortPriority: null
+      sortPriority: null,
+      productCount: 0
     };
   }
 
@@ -195,14 +451,50 @@ export class Categories implements OnInit {
   }
 
   /**
-   * Get parent category label by ID
+   * Navigate to add category
    */
-  getParentLabel(parentId: number | null): string {
-    if (parentId === null) {
-      return 'None (Top Level)';
+  addCategory(): void {
+    this.category = this.getDefaultCategory();
+    this.generateCategoryCode();
+    this.viewMode = 'add';
+    this.isEditing = false;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  /**
+   * Edit category
+   */
+  editCategory(category: Category): void {
+    this.category = { ...category };
+    this.viewMode = 'edit';
+    this.isEditing = true;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  /**
+   * Delete category
+   */
+  deleteCategory(category: Category): void {
+    if (category.productCount && category.productCount > 0) {
+      this.snackBar.open(
+        `Cannot delete category "${category.categoryName}" as it has ${category.productCount} products assigned.`,
+        'Close',
+        { duration: 5000, panelClass: ['error-snackbar'] }
+      );
+      return;
     }
-    const parent = this.parentCategories.find(p => p.value === parentId);
-    return parent ? parent.label : 'Unknown';
+
+    if (confirm(`Are you sure you want to delete category "${category.categoryName}"?`)) {
+      setTimeout(() => {
+        this.categories = this.categories.filter(c => c.id !== category.id);
+        this.filterCategories();
+        this.updateParentCategories();
+        this.snackBar.open(`✅ Category "${category.categoryName}" deleted successfully!`, 'Close', {
+          duration: 3000,
+          panelClass: ['success-snackbar']
+        });
+      }, 500);
+    }
   }
 
   /**
@@ -285,18 +577,40 @@ export class Categories implements OnInit {
 
     this.isSaving = true;
     
-    // Simulate API call
     setTimeout(() => {
       this.isSaving = false;
-      console.log('Category Saved:', this.category);
       
-      this.snackBar.open('✅ Category saved successfully!', 'Close', {
-        duration: 3000,
-        panelClass: ['success-snackbar']
-      });
+      if (this.category.parentCategoryId) {
+        const parent = this.categories.find(c => c.id === this.category.parentCategoryId);
+        this.category.parentCategoryName = parent ? parent.categoryName : '';
+      } else {
+        this.category.parentCategoryName = 'None (Top Level)';
+      }
       
-      // Reset form after save
-      this.resetForm();
+      if (this.viewMode === 'edit' && this.category.id) {
+        const index = this.categories.findIndex(c => c.id === this.category.id);
+        if (index !== -1) {
+          this.categories[index] = { ...this.category };
+        }
+        this.snackBar.open('✅ Category updated successfully!', 'Close', {
+          duration: 3000,
+          panelClass: ['success-snackbar']
+        });
+      } else {
+        const newId = Math.max(...this.categories.map(c => c.id || 0)) + 1;
+        this.category.id = newId;
+        this.category.productCount = 0;
+        this.categories.push({ ...this.category });
+        this.snackBar.open('✅ Category added successfully!', 'Close', {
+          duration: 3000,
+          panelClass: ['success-snackbar']
+        });
+      }
+      
+      this.filterCategories();
+      this.updateParentCategories();
+      this.viewMode = 'list';
+      this.isEditing = false;
     }, 1500);
   }
 
@@ -310,19 +624,33 @@ export class Categories implements OnInit {
 
     this.isSaving = true;
     
-    // Simulate API call
     setTimeout(() => {
       this.isSaving = false;
-      console.log('Category Saved:', this.category);
       
-      this.snackBar.open('✅ Category saved! Ready for next entry.', 'Close', {
+      if (this.category.parentCategoryId) {
+        const parent = this.categories.find(c => c.id === this.category.parentCategoryId);
+        this.category.parentCategoryName = parent ? parent.categoryName : '';
+      } else {
+        this.category.parentCategoryName = 'None (Top Level)';
+      }
+      
+      const newId = Math.max(...this.categories.map(c => c.id || 0)) + 1;
+      this.category.id = newId;
+      this.category.productCount = 0;
+      this.categories.push({ ...this.category });
+      
+      this.filterCategories();
+      this.updateParentCategories();
+      
+      this.snackBar.open('✅ Category added! Ready for next entry.', 'Close', {
         duration: 3000,
         panelClass: ['success-snackbar']
       });
       
-      // Reset form but keep for new entry
-      this.resetForm();
+      this.category = this.getDefaultCategory();
       this.generateCategoryCode();
+      this.viewMode = 'add';
+      this.isSaving = false;
     }, 1500);
   }
 
@@ -338,10 +666,16 @@ export class Categories implements OnInit {
   }
 
   /**
-   * Cancel and go back
+   * Cancel and go back to list
    */
   onCancel(): void {
-    if (confirm('Are you sure you want to cancel? Any unsaved changes will be lost.')) {
+    if (this.viewMode === 'add' || this.viewMode === 'edit') {
+      if (confirm('Are you sure you want to cancel? Any unsaved changes will be lost.')) {
+        this.viewMode = 'list';
+        this.isEditing = false;
+        this.category = this.getDefaultCategory();
+      }
+    } else {
       this.router.navigate(['/dashboard/categories']);
     }
   }
@@ -357,11 +691,25 @@ export class Categories implements OnInit {
   }
 
   /**
-   * Get field error message (simplified)
+   * Get status badge class
    */
-  getFieldError(field: string): string {
-    // This would be more comprehensive in a real app
-    return '';
+  getStatusClass(status: string): string {
+    return status === 'active' ? 'status-active' : 'status-inactive';
+  }
+
+  /**
+   * Get category type display name
+   */
+  getCategoryTypeDisplay(type: string): string {
+    const found = this.categoryTypes.find(t => t.value === type);
+    return found ? found.label : type;
+  }
+
+  /**
+   * Get product count display
+   */
+  getProductCountDisplay(count: number | undefined): string {
+    return count !== undefined && count > 0 ? count.toString() : '0';
   }
 
   /**
@@ -369,5 +717,12 @@ export class Categories implements OnInit {
    */
   hasError(field: string): boolean {
     return false;
+  }
+
+  /**
+   * Get field error
+   */
+  getFieldError(field: string): string {
+    return '';
   }
 }

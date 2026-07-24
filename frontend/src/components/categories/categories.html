@@ -1,544 +1,503 @@
 <!-- categories.html -->
 <div class="category-container">
   <div class="category-card">
-    <!-- Page Header -->
-    <div class="page-header">
-      <div class="header-left">
-        <button class="back-btn" (click)="onCancel()">
-          <mat-icon>arrow_back</mat-icon>
-        </button>
-        <div>
-          <h1>Add Category</h1>
-          <p class="breadcrumb">Category Management > Add Category</p>
-        </div>
-      </div>
-      <div class="header-right">
-        <button mat-raised-button color="primary" (click)="onSave()" [disabled]="isSaving" class="action-btn">
-          <mat-icon>save</mat-icon>
-          <span *ngIf="!isSaving">Save</span>
-          <span *ngIf="isSaving">Saving...</span>
-        </button>
-        <button mat-stroked-button (click)="onSaveAndAddNew()" [disabled]="isSaving" class="action-btn">
-          <mat-icon>add</mat-icon>
-          Save & Add New
-        </button>
-        <button mat-stroked-button (click)="resetForm()" class="action-btn">
-          <mat-icon>refresh</mat-icon>
-          Reset
-        </button>
-        <button mat-stroked-button (click)="onCancel()" class="action-btn">
-          <mat-icon>close</mat-icon>
-          Cancel
-        </button>
-      </div>
-    </div>
-
-    <mat-divider></mat-divider>
-
-    <!-- Form Content -->
-    <div class="form-content">
-      <!-- ============================================
-           SECTION 1: BASIC INFORMATION
-           ============================================ -->
-      <div class="form-section">
-        <div class="section-header" (click)="toggleSection('basicInfo')">
-          <div class="section-title">
-            <mat-icon>info</mat-icon>
-            <h2>Category Information</h2>
+    <!-- ==========================================
+         VIEW: LIST
+         ========================================== -->
+    <ng-container *ngIf="viewMode === 'list'">
+      <!-- Page Header -->
+      <div class="page-header list-header">
+        <div class="header-left">
+          <div>
+            <h1>Category Management</h1>
+            <p class="breadcrumb">Manage all product categories</p>
           </div>
-          <mat-icon class="expand-icon">
-            {{ sectionsExpanded.basicInfo ? 'expand_less' : 'expand_more' }}
-          </mat-icon>
         </div>
+        <div class="header-right">
+          <button mat-raised-button (click)="addCategory()" class="action-btn">
+            <mat-icon>add</mat-icon>
+            Add Category
+          </button>
+        </div>
+      </div>
 
-        <div class="section-body" *ngIf="sectionsExpanded.basicInfo">
-          <div class="form-grid">
-            <!-- Category Name -->
-            <div class="field-group">
-              <label class="field-label">
-                Category Name <span class="required">*</span>
-              </label>
-              <div class="input-wrapper">
-                <mat-icon class="input-icon">category</mat-icon>
-                <input
-                  type="text"
-                  [(ngModel)]="category.categoryName"
-                  placeholder="Enter category name"
-                  class="form-input"
-                  [class.error]="hasError('categoryName')"
-                />
-              </div>
-              <div class="field-hint" *ngIf="!hasError('categoryName')">
-                <mat-icon>info</mat-icon>
-                Must be unique across the system
-              </div>
-            </div>
+      <mat-divider></mat-divider>
 
-            <!-- Category Code -->
-            <div class="field-group">
-              <label class="field-label">
-                Category Code <span class="required">*</span>
-              </label>
-              <div class="input-wrapper">
-                <mat-icon class="input-icon">code</mat-icon>
-                <input
-                  type="text"
-                  [(ngModel)]="category.categoryCode"
-                  placeholder="Auto-generated"
-                  class="form-input"
-                  disabled
-                />
-              </div>
-              <div class="field-hint">
-                <mat-icon>info</mat-icon>
-                Auto-generated unique code
-              </div>
-            </div>
+      <!-- Filters -->
+      <div class="filters-section">
+        <div class="filters-row">
+          <div class="search-box">
+            <mat-icon>search</mat-icon>
+            <input
+              type="text"
+              [(ngModel)]="searchQuery"
+              (ngModelChange)="filterCategories()"
+              placeholder="Search categories..."
+              class="search-input"
+            />
+          </div>
+          <div class="filter-group">
+            <select
+              [(ngModel)]="selectedStatus"
+              (ngModelChange)="filterCategories()"
+              class="filter-select"
+            >
+              <option value="all">All Status</option>
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+            </select>
+            <button class="clear-btn" (click)="clearFilters()" *ngIf="searchQuery || selectedStatus !== 'all'">
+              <mat-icon>close</mat-icon>
+              Clear
+            </button>
+          </div>
+        </div>
+        <div class="stats-info">
+          <span>Showing {{ filteredCategories.length }} of {{ categories.length }} categories</span>
+        </div>
+      </div>
 
-            <!-- Parent Category -->
-            <div class="field-group">
-              <label class="field-label">Parent Category</label>
-              <div class="input-wrapper">
-                <mat-icon class="input-icon">folder</mat-icon>
-                <select
-                  [(ngModel)]="category.parentCategoryId"
-                  class="form-select"
-                >
-                  <option *ngFor="let parent of parentCategories" [value]="parent.value">
+      <!-- Table -->
+      <div class="table-container">
+        <div class="table-wrapper">
+          <table class="category-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Category Name</th>
+                <th>Code</th>
+                <th>Parent</th>
+                <th>Type</th>
+                <th>Status</th>
+                <th>Products</th>
+                <th class="actions-header">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngIf="isLoading">
+                <td colspan="8" class="loading-cell">
+                  <span>Loading categories...</span>
+                </td>
+              </tr>
+              <tr *ngIf="!isLoading && filteredCategories.length === 0">
+                <td colspan="8" class="empty-cell">
+                  <mat-icon>category</mat-icon>
+                  <p>No categories found</p>
+                  <span>Try adjusting your search or filters</span>
+                  <button mat-raised-button color="primary" (click)="addCategory()" class="empty-action-btn">
+                    <mat-icon>add</mat-icon>
+                    Add Category
+                  </button>
+                </td>
+              </tr>
+              <tr *ngFor="let category of filteredCategories; let i = index">
+                <td>{{ i + 1 }}</td>
+                <td class="category-name-cell">
+                  <div class="category-name-wrapper">
+                    <span class="category-name">{{ category.categoryName }}</span>
+                    <span class="category-tags" *ngIf="category.tags && category.tags.length > 0">
+                      <span class="tag-chip" *ngFor="let tag of category.tags.slice(0, 2)">
+                        {{ tag }}
+                      </span>
+                      <span *ngIf="category.tags.length > 2" class="tag-more">+{{ category.tags.length - 2 }}</span>
+                    </span>
+                  </div>
+                </td>
+                <td><span class="code-badge">{{ category.categoryCode }}</span></td>
+                <td>{{ category.parentCategoryName || 'None' }}</td>
+                <td>{{ getCategoryTypeDisplay(category.categoryType) }}</td>
+                <td>
+                  <span class="status-badge" [class]="getStatusClass(category.status)">
+                    {{ category.status === 'active' ? 'Active' : 'Inactive' }}
+                  </span>
+                </td>
+                <td>
+                  <span class="product-count" [class.has-products]="(category.productCount || 0) > 0">
+                    {{ getProductCountDisplay(category.productCount) }}
+                  </span>
+                </td>
+                <td class="actions-cell">
+                  <button mat-icon-button class="action-icon edit" (click)="editCategory(category)" matTooltip="Edit Category">
+                    <mat-icon>edit</mat-icon>
+                  </button>
+                  <button mat-icon-button class="action-icon delete" (click)="deleteCategory(category)" matTooltip="Delete Category">
+                    <mat-icon>delete</mat-icon>
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </ng-container>
+
+    <!-- ==========================================
+         VIEW: ADD / EDIT
+         ========================================== -->
+    <ng-container *ngIf="viewMode === 'add' || viewMode === 'edit'">
+      <!-- Page Header -->
+      <div class="page-header">
+        <div class="header-left">
+          <button mat-icon-button class="back-btn" (click)="onCancel()">
+            <mat-icon>arrow_back</mat-icon>
+          </button>
+          <div>
+            <h1>{{ viewMode === 'edit' ? 'Edit Category' : 'Add Category' }}</h1>
+            <p class="breadcrumb">Category Management > {{ viewMode === 'edit' ? 'Edit' : 'Add' }} Category</p>
+          </div>
+        </div>
+        <div class="header-right">
+          <button mat-raised-button (click)="onSave()" [disabled]="isSaving" class="action-btn">
+            <mat-icon>save</mat-icon>
+            <span *ngIf="!isSaving">Save</span>
+            <span *ngIf="isSaving">Saving...</span>
+          </button>
+          <button mat-stroked-button (click)="onSaveAndAddNew()" [disabled]="isSaving" class="action-btn">
+            <mat-icon>add</mat-icon>
+            Save & Add New
+          </button>
+          <button mat-stroked-button (click)="resetForm()" class="action-btn">
+            <mat-icon>refresh</mat-icon>
+            Reset
+          </button>
+          <button mat-stroked-button (click)="onCancel()" class="action-btn">
+            <mat-icon>close</mat-icon>
+            Cancel
+          </button>
+        </div>
+      </div>
+
+      <mat-divider></mat-divider>
+
+      <!-- Form Content -->
+      <div class="form-content">
+        <!-- SECTION 1: BASIC INFORMATION -->
+        <mat-card class="form-section-card">
+          <mat-card-header>
+            <mat-icon mat-card-avatar class="section-icon">info</mat-icon>
+            <mat-card-title>Category Information</mat-card-title>
+            <button mat-icon-button class="section-toggle" (click)="toggleSection('basicInfo')">
+              <mat-icon>{{ sectionsExpanded.basicInfo ? 'expand_less' : 'expand_more' }}</mat-icon>
+            </button>
+          </mat-card-header>
+          <mat-card-content *ngIf="sectionsExpanded.basicInfo">
+            <div class="form-grid">
+              <!-- Row 1: Category Name, Category Code, Parent Category -->
+              <mat-form-field appearance="outline" class="grid-col">
+                <mat-label>Category Name</mat-label>
+                <input matInput [(ngModel)]="category.categoryName" placeholder="Enter category name" required />
+                <mat-icon matPrefix>category</mat-icon>
+                <mat-hint>Must be unique</mat-hint>
+                <mat-error>Category Name is required</mat-error>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="grid-col">
+                <mat-label>Category Code</mat-label>
+                <input matInput [(ngModel)]="category.categoryCode" placeholder="Auto-generated" disabled />
+                <mat-icon matPrefix>code</mat-icon>
+                <mat-hint>Auto-generated code</mat-hint>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="grid-col">
+                <mat-label>Parent Category</mat-label>
+                <mat-select [(ngModel)]="category.parentCategoryId">
+                  <mat-option *ngFor="let parent of parentCategories" [value]="parent.value">
                     {{ parent.label }}
-                  </option>
-                </select>
-              </div>
-            </div>
+                  </mat-option>
+                </mat-select>
+                <mat-icon matPrefix>folder</mat-icon>
+              </mat-form-field>
 
-            <!-- Category Type -->
-            <div class="field-group">
-              <label class="field-label">
-                Category Type <span class="required">*</span>
-              </label>
-              <div class="input-wrapper">
-                <mat-icon class="input-icon">label</mat-icon>
-                <select
-                  [(ngModel)]="category.categoryType"
-                  class="form-select"
-                  [class.error]="hasError('categoryType')"
-                >
-                  <option value="" disabled selected>Select category type</option>
-                  <option *ngFor="let type of categoryTypes" [value]="type.value">
+              <!-- Row 2: Category Type, Display Order, Status -->
+              <mat-form-field appearance="outline" class="grid-col">
+                <mat-label>Category Type</mat-label>
+                <mat-select [(ngModel)]="category.categoryType" required>
+                  <mat-option value="" disabled>Select category type</mat-option>
+                  <mat-option *ngFor="let type of categoryTypes" [value]="type.value">
                     {{ type.label }}
-                  </option>
-                </select>
-              </div>
-            </div>
+                  </mat-option>
+                </mat-select>
+                <mat-icon matPrefix>label</mat-icon>
+                <mat-error>Category Type is required</mat-error>
+              </mat-form-field>
 
-            <!-- Display Order -->
-            <div class="field-group">
-              <label class="field-label">Display Order</label>
-              <div class="input-wrapper">
-                <mat-icon class="input-icon">sort</mat-icon>
-                <input
-                  type="number"
-                  [(ngModel)]="category.displayOrder"
-                  placeholder="Enter display order"
-                  class="form-input"
-                  min="0"
-                />
-              </div>
-              <div class="field-hint">
-                <mat-icon>info</mat-icon>
-                Lower number appears first
-              </div>
-            </div>
+              <mat-form-field appearance="outline" class="grid-col">
+                <mat-label>Display Order</mat-label>
+                <input matInput type="number" [(ngModel)]="category.displayOrder" placeholder="Enter display order" min="0" />
+                <mat-icon matPrefix>sort</mat-icon>
+                <mat-hint>Lower number appears first</mat-hint>
+              </mat-form-field>
 
-            <!-- Status -->
-            <div class="field-group">
-              <label class="field-label">
-                Status <span class="required">*</span>
-              </label>
-              <div class="input-wrapper">
-                <mat-icon class="input-icon">toggle_on</mat-icon>
-                <select
-                  [(ngModel)]="category.status"
-                  class="form-select"
-                >
-                  <option *ngFor="let status of statusOptions" [value]="status.value">
+              <mat-form-field appearance="outline" class="grid-col">
+                <mat-label>Status</mat-label>
+                <mat-select [(ngModel)]="category.status" required>
+                  <mat-option *ngFor="let status of statusOptions" [value]="status.value">
                     {{ status.label }}
-                  </option>
-                </select>
-              </div>
-            </div>
+                  </mat-option>
+                </mat-select>
+                <mat-icon matPrefix>toggle_on</mat-icon>
+                <mat-error>Status is required</mat-error>
+              </mat-form-field>
 
-            <!-- Description -->
-            <div class="field-group full-width">
-              <label class="field-label">Description</label>
-              <div class="input-wrapper">
-                <textarea
-                  [(ngModel)]="category.description"
-                  placeholder="Enter category description..."
-                  rows="3"
-                  class="form-input textarea"
-                ></textarea>
-              </div>
-            </div>
+              <!-- Description - Full Width -->
+              <mat-form-field appearance="outline" class="full-width">
+                <mat-label>Description</mat-label>
+                <textarea matInput [(ngModel)]="category.description" placeholder="Enter category description..." rows="3"></textarea>
+                <mat-icon matPrefix>description</mat-icon>
+              </mat-form-field>
 
-            <!-- Category Image -->
-            <div class="field-group full-width">
-              <label class="field-label">Category Image</label>
-              <div class="file-upload-wrapper">
-                <input
-                  type="file"
-                  id="categoryImage"
-                  accept="image/*"
-                  (change)="onFileChange($event)"
-                  class="file-input"
-                />
-                <div class="file-drop-zone" *ngIf="!category.categoryImage">
-                  <mat-icon>cloud_upload</mat-icon>
-                  <span>Drop image here or click to browse</span>
-                  <span class="file-hint">JPG, PNG, JPEG, WEBP (Max 5MB)</span>
-                </div>
-                <div class="file-preview" *ngIf="category.categoryImage">
-                  <img [src]="getImagePreview()" alt="Category preview" class="preview-image" />
-                  <div class="file-info">
-                    <button class="remove-file" (click)="removeImage()">
-                      <mat-icon>close</mat-icon>
-                    </button>
+              <!-- Category Image - Full Width -->
+              <div class="full-width">
+                <label class="field-label">Category Image</label>
+                <div class="file-upload-wrapper">
+                  <input type="file" id="categoryImage" accept="image/*" (change)="onFileChange($event)" class="file-input" />
+                  <div class="file-drop-zone" *ngIf="!category.categoryImage">
+                    <mat-icon>cloud_upload</mat-icon>
+                    <span>Drop image here or click to browse</span>
+                    <span class="file-hint">JPG, PNG, JPEG, WEBP (Max 5MB)</span>
+                  </div>
+                  <div class="file-preview" *ngIf="category.categoryImage">
+                    <img [src]="getImagePreview()" alt="Category preview" class="preview-image" />
+                    <div class="file-info">
+                      <button class="remove-file" (click)="removeImage()">
+                        <mat-icon>close</mat-icon>
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
-          </div>
-        </div>
-      </div>
+          </mat-card-content>
+        </mat-card>
 
-      <mat-divider></mat-divider>
+        <mat-divider></mat-divider>
 
-      <!-- ============================================
-           SECTION 2: INVENTORY SETTINGS
-           ============================================ -->
-      <div class="form-section">
-        <div class="section-header" (click)="toggleSection('inventorySettings')">
-          <div class="section-title">
-            <mat-icon>inventory_2</mat-icon>
-            <h2>Inventory Settings</h2>
-          </div>
-          <mat-icon class="expand-icon">
-            {{ sectionsExpanded.inventorySettings ? 'expand_less' : 'expand_more' }}
-          </mat-icon>
-        </div>
-
-        <div class="section-body" *ngIf="sectionsExpanded.inventorySettings">
-          <div class="form-grid">
-            <!-- Default Unit -->
-            <div class="field-group">
-              <label class="field-label">Default Unit</label>
-              <div class="input-wrapper">
-                <mat-icon class="input-icon">scale</mat-icon>
-                <select
-                  [(ngModel)]="category.defaultUnit"
-                  class="form-select"
-                >
-                  <option *ngFor="let unit of units" [value]="unit.value">
+        <!-- SECTION 2: INVENTORY SETTINGS -->
+        <mat-card class="form-section-card">
+          <mat-card-header>
+            <mat-icon mat-card-avatar class="section-icon">inventory_2</mat-icon>
+            <mat-card-title>Inventory Settings</mat-card-title>
+            <button mat-icon-button class="section-toggle" (click)="toggleSection('inventorySettings')">
+              <mat-icon>{{ sectionsExpanded.inventorySettings ? 'expand_less' : 'expand_more' }}</mat-icon>
+            </button>
+          </mat-card-header>
+          <mat-card-content *ngIf="sectionsExpanded.inventorySettings">
+            <div class="form-grid">
+              <!-- Row 1: Default Unit, Low Stock Alert, Reorder Level -->
+              <mat-form-field appearance="outline" class="grid-col">
+                <mat-label>Default Unit</mat-label>
+                <mat-select [(ngModel)]="category.defaultUnit">
+                  <mat-option *ngFor="let unit of units" [value]="unit.value">
                     {{ unit.label }}
-                  </option>
-                </select>
+                  </mat-option>
+                </mat-select>
+                <mat-icon matPrefix>scale</mat-icon>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="grid-col">
+                <mat-label>Low Stock Alert</mat-label>
+                <input matInput type="number" [(ngModel)]="category.lowStockAlert" placeholder="Enter quantity" min="0" />
+                <mat-icon matPrefix>warning</mat-icon>
+                <mat-hint>Alert below this level</mat-hint>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="grid-col">
+                <mat-label>Reorder Level</mat-label>
+                <input matInput type="number" [(ngModel)]="category.reorderLevel" placeholder="Enter quantity" min="0" />
+                <mat-icon matPrefix>refresh</mat-icon>
+                <mat-hint>Auto reorder at this level</mat-hint>
+              </mat-form-field>
+
+              <!-- Checkboxes - Full Width -->
+              <div class="full-width">
+                <div class="checkbox-grid">
+                  <mat-checkbox [(ngModel)]="category.barcodeRequired" color="primary">
+                    Barcode Required
+                  </mat-checkbox>
+                  <mat-checkbox [(ngModel)]="category.batchRequired" color="primary">
+                    Batch Number Required
+                  </mat-checkbox>
+                  <mat-checkbox [(ngModel)]="category.expiryRequired" color="primary">
+                    Expiry Date Required
+                  </mat-checkbox>
+                  <mat-checkbox [(ngModel)]="category.manufacturingDateRequired" color="primary">
+                    Manufacturing Date Required
+                  </mat-checkbox>
+                  <mat-checkbox [(ngModel)]="category.stockTracking" color="primary">
+                    Stock Tracking
+                  </mat-checkbox>
+                </div>
               </div>
             </div>
+          </mat-card-content>
+        </mat-card>
 
-            <!-- Checkboxes -->
-            <div class="field-group full-width">
-              <div class="checkbox-grid">
-                <label class="checkbox-label">
-                  <input type="checkbox" [(ngModel)]="category.barcodeRequired" />
-                  Barcode Required
-                </label>
-                <label class="checkbox-label">
-                  <input type="checkbox" [(ngModel)]="category.batchRequired" />
-                  Batch Number Required
-                </label>
-                <label class="checkbox-label">
-                  <input type="checkbox" [(ngModel)]="category.expiryRequired" />
-                  Expiry Date Required
-                </label>
-                <label class="checkbox-label">
-                  <input type="checkbox" [(ngModel)]="category.manufacturingDateRequired" />
-                  Manufacturing Date Required
-                </label>
-                <label class="checkbox-label">
-                  <input type="checkbox" [(ngModel)]="category.stockTracking" />
-                  Stock Tracking
-                </label>
-              </div>
-            </div>
+        <mat-divider></mat-divider>
 
-            <!-- Low Stock Alert -->
-            <div class="field-group">
-              <label class="field-label">Low Stock Alert</label>
-              <div class="input-wrapper">
-                <mat-icon class="input-icon">warning</mat-icon>
-                <input
-                  type="number"
-                  [(ngModel)]="category.lowStockAlert"
-                  placeholder="Enter quantity"
-                  class="form-input"
-                  min="0"
-                />
-              </div>
-              <div class="field-hint">
-                <mat-icon>info</mat-icon>
-                Alert when stock falls below this level
-              </div>
-            </div>
+        <!-- SECTION 3: TAX INFORMATION -->
+        <mat-card class="form-section-card">
+          <mat-card-header>
+            <mat-icon mat-card-avatar class="section-icon">receipt</mat-icon>
+            <mat-card-title>Tax Information</mat-card-title>
+            <button mat-icon-button class="section-toggle" (click)="toggleSection('taxInfo')">
+              <mat-icon>{{ sectionsExpanded.taxInfo ? 'expand_less' : 'expand_more' }}</mat-icon>
+            </button>
+          </mat-card-header>
+          <mat-card-content *ngIf="sectionsExpanded.taxInfo">
+            <div class="form-grid">
+              <!-- Row 1: GST Applicable, GST Percentage, HSN Code -->
+              <mat-form-field appearance="outline" class="grid-col">
+                <mat-label>GST Applicable</mat-label>
+                <mat-select [(ngModel)]="category.gstApplicable">
+                  <mat-option [value]="true">Yes</mat-option>
+                  <mat-option [value]="false">No</mat-option>
+                </mat-select>
+                <mat-icon matPrefix>verified</mat-icon>
+              </mat-form-field>
 
-            <!-- Reorder Level -->
-            <div class="field-group">
-              <label class="field-label">Reorder Level</label>
-              <div class="input-wrapper">
-                <mat-icon class="input-icon">refresh</mat-icon>
-                <input
-                  type="number"
-                  [(ngModel)]="category.reorderLevel"
-                  placeholder="Enter quantity"
-                  class="form-input"
-                  min="0"
-                />
-              </div>
-              <div class="field-hint">
-                <mat-icon>info</mat-icon>
-                Automatically create purchase order at this level
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <mat-divider></mat-divider>
-
-      <!-- ============================================
-           SECTION 3: TAX INFORMATION
-           ============================================ -->
-      <div class="form-section">
-        <div class="section-header" (click)="toggleSection('taxInfo')">
-          <div class="section-title">
-            <mat-icon>receipt</mat-icon>
-            <h2>Tax Information</h2>
-          </div>
-          <mat-icon class="expand-icon">
-            {{ sectionsExpanded.taxInfo ? 'expand_less' : 'expand_more' }}
-          </mat-icon>
-        </div>
-
-        <div class="section-body" *ngIf="sectionsExpanded.taxInfo">
-          <div class="form-grid">
-            <!-- GST Applicable -->
-            <div class="field-group">
-              <label class="field-label">GST Applicable</label>
-              <div class="input-wrapper">
-                <select
-                  [(ngModel)]="category.gstApplicable"
-                  class="form-select"
-                >
-                  <option [value]="true">Yes</option>
-                  <option [value]="false">No</option>
-                </select>
-              </div>
-            </div>
-
-            <!-- GST Percentage -->
-            <div class="field-group">
-              <label class="field-label">GST Percentage</label>
-              <div class="input-wrapper">
-                <mat-icon class="input-icon">percent</mat-icon>
-                <select
-                  [(ngModel)]="category.gstPercentage"
-                  class="form-select"
-                >
-                  <option *ngFor="let gst of gstPercentages" [value]="gst.value">
+              <mat-form-field appearance="outline" class="grid-col">
+                <mat-label>GST Percentage</mat-label>
+                <mat-select [(ngModel)]="category.gstPercentage">
+                  <mat-option *ngFor="let gst of gstPercentages" [value]="gst.value">
                     {{ gst.label }}
-                  </option>
-                </select>
+                  </mat-option>
+                </mat-select>
+                <mat-icon matPrefix>percent</mat-icon>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="grid-col">
+                <mat-label>HSN Code</mat-label>
+                <input matInput [(ngModel)]="category.hsnCode" placeholder="Enter HSN code" />
+                <mat-icon matPrefix>numbers</mat-icon>
+                <mat-hint>HSN classification code</mat-hint>
+              </mat-form-field>
+            </div>
+          </mat-card-content>
+        </mat-card>
+
+        <mat-divider></mat-divider>
+
+        <!-- SECTION 4: MARKETPLACE SETTINGS -->
+        <mat-card class="form-section-card">
+          <mat-card-header>
+            <mat-icon mat-card-avatar class="section-icon">storefront</mat-icon>
+            <mat-card-title>Marketplace Settings</mat-card-title>
+            <button mat-icon-button class="section-toggle" (click)="toggleSection('marketplaceSettings')">
+              <mat-icon>{{ sectionsExpanded.marketplaceSettings ? 'expand_less' : 'expand_more' }}</mat-icon>
+            </button>
+          </mat-card-header>
+          <mat-card-content *ngIf="sectionsExpanded.marketplaceSettings">
+            <div class="form-grid">
+              <div class="full-width">
+                <div class="checkbox-grid">
+                  <mat-checkbox [(ngModel)]="category.marketplaceVisible" color="primary">
+                    Visible in Marketplace
+                  </mat-checkbox>
+                  <mat-checkbox [(ngModel)]="category.featuredCategory" color="primary">
+                    Featured Category
+                  </mat-checkbox>
+                  <mat-checkbox [(ngModel)]="category.allowDiscount" color="primary">
+                    Allow Discount
+                  </mat-checkbox>
+                  <mat-checkbox [(ngModel)]="category.returnAllowed" color="primary">
+                    Return Allowed
+                  </mat-checkbox>
+                </div>
               </div>
             </div>
+          </mat-card-content>
+        </mat-card>
 
-            <!-- HSN Code -->
-            <div class="field-group">
-              <label class="field-label">HSN Code</label>
-              <div class="input-wrapper">
-                <mat-icon class="input-icon">numbers</mat-icon>
-                <input
-                  type="text"
-                  [(ngModel)]="category.hsnCode"
-                  placeholder="Enter HSN code"
-                  class="form-input"
-                />
-              </div>
-              <div class="field-hint">
-                <mat-icon>info</mat-icon>
-                Harmonized System of Nomenclature code
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+        <mat-divider></mat-divider>
 
-      <mat-divider></mat-divider>
+        <!-- SECTION 5: ADDITIONAL INFORMATION -->
+        <mat-card class="form-section-card">
+          <mat-card-header>
+            <mat-icon mat-card-avatar class="section-icon">more_horiz</mat-icon>
+            <mat-card-title>Additional Information</mat-card-title>
+            <button mat-icon-button class="section-toggle" (click)="toggleSection('additionalInfo')">
+              <mat-icon>{{ sectionsExpanded.additionalInfo ? 'expand_less' : 'expand_more' }}</mat-icon>
+            </button>
+          </mat-card-header>
+          <mat-card-content *ngIf="sectionsExpanded.additionalInfo">
+            <div class="form-grid">
+              <!-- Row 1: Sort Priority (col 1), Remarks (col 2-3) -->
+              <mat-form-field appearance="outline" class="grid-col">
+                <mat-label>Sort Priority</mat-label>
+                <input matInput type="number" [(ngModel)]="category.sortPriority" placeholder="Enter priority" min="0" />
+                <mat-icon matPrefix>priority</mat-icon>
+                <mat-hint>Higher priority first</mat-hint>
+              </mat-form-field>
 
-      <!-- ============================================
-           SECTION 4: MARKETPLACE SETTINGS
-           ============================================ -->
-      <div class="form-section">
-        <div class="section-header" (click)="toggleSection('marketplaceSettings')">
-          <div class="section-title">
-            <mat-icon>storefront</mat-icon>
-            <h2>Marketplace Settings</h2>
-          </div>
-          <mat-icon class="expand-icon">
-            {{ sectionsExpanded.marketplaceSettings ? 'expand_less' : 'expand_more' }}
-          </mat-icon>
-        </div>
+              <mat-form-field appearance="outline" class="grid-col-2">
+                <mat-label>Remarks</mat-label>
+                <textarea matInput [(ngModel)]="category.remarks" placeholder="Enter any additional remarks..." rows="2"></textarea>
+                <mat-icon matPrefix>comment</mat-icon>
+              </mat-form-field>
 
-        <div class="section-body" *ngIf="sectionsExpanded.marketplaceSettings">
-          <div class="form-grid">
-            <div class="field-group full-width">
-              <div class="checkbox-grid">
-                <label class="checkbox-label">
-                  <input type="checkbox" [(ngModel)]="category.marketplaceVisible" />
-                  Visible in Marketplace
-                </label>
-                <label class="checkbox-label">
-                  <input type="checkbox" [(ngModel)]="category.featuredCategory" />
-                  Featured Category
-                </label>
-                <label class="checkbox-label">
-                  <input type="checkbox" [(ngModel)]="category.allowDiscount" />
-                  Allow Discount
-                </label>
-                <label class="checkbox-label">
-                  <input type="checkbox" [(ngModel)]="category.returnAllowed" />
-                  Return Allowed
-                </label>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <mat-divider></mat-divider>
-
-      <!-- ============================================
-           SECTION 5: ADDITIONAL INFORMATION
-           ============================================ -->
-      <div class="form-section">
-        <div class="section-header" (click)="toggleSection('additionalInfo')">
-          <div class="section-title">
-            <mat-icon>more_horiz</mat-icon>
-            <h2>Additional Information</h2>
-          </div>
-          <mat-icon class="expand-icon">
-            {{ sectionsExpanded.additionalInfo ? 'expand_less' : 'expand_more' }}
-          </mat-icon>
-        </div>
-
-        <div class="section-body" *ngIf="sectionsExpanded.additionalInfo">
-          <div class="form-grid">
-            <!-- Remarks -->
-            <div class="field-group full-width">
-              <label class="field-label">Remarks</label>
-              <div class="input-wrapper">
-                <textarea
-                  [(ngModel)]="category.remarks"
-                  placeholder="Enter any additional remarks..."
-                  rows="2"
-                  class="form-input textarea"
-                ></textarea>
-              </div>
-            </div>
-
-            <!-- Sort Priority -->
-            <div class="field-group">
-              <label class="field-label">Sort Priority</label>
-              <div class="input-wrapper">
-                <mat-icon class="input-icon">priority</mat-icon>
-                <input
-                  type="number"
-                  [(ngModel)]="category.sortPriority"
-                  placeholder="Enter priority"
-                  class="form-input"
-                  min="0"
-                />
-              </div>
-              <div class="field-hint">
-                <mat-icon>info</mat-icon>
-                Higher priority appears first
-              </div>
-            </div>
-
-            <!-- Tags -->
-            <div class="field-group full-width">
-              <label class="field-label">Tags</label>
-              <div class="tags-container">
-                <div class="tag-list">
-                  <span class="tag" *ngFor="let tag of category.tags">
-                    {{ tag }}
-                    <button class="tag-remove" (click)="removeTag(tag)">
-                      <mat-icon>close</mat-icon>
+              <!-- Tags - Full Width -->
+              <div class="full-width">
+                <label class="field-label">Tags</label>
+                <div class="tags-container">
+                  <div class="tag-list">
+                    <span class="tag" *ngFor="let tag of category.tags">
+                      {{ tag }}
+                      <button class="tag-remove" (click)="removeTag(tag)">
+                        <mat-icon>close</mat-icon>
+                      </button>
+                    </span>
+                  </div>
+                  <div class="tag-input">
+                    <input type="text" #tagInput placeholder="Add tag..." class="form-input tag-input-field" (keydown.enter)="addTag(tagInput.value); tagInput.value = ''" />
+                    <button class="tag-add-btn" (click)="addTag(tagInput.value); tagInput.value = ''">
+                      <mat-icon>add</mat-icon>
                     </button>
-                  </span>
-                </div>
-                <div class="tag-input">
-                  <input
-                    type="text"
-                    #tagInput
-                    placeholder="Add tag..."
-                    class="form-input tag-input-field"
-                    (keydown.enter)="addTag(tagInput.value); tagInput.value = ''"
-                  />
-                  <button class="tag-add-btn" (click)="addTag(tagInput.value); tagInput.value = ''">
-                    <mat-icon>add</mat-icon>
-                  </button>
-                </div>
-                <div class="tag-suggestions">
-                  <span class="suggestion-label">Suggestions:</span>
-                  <span class="suggestion-tag" *ngFor="let suggestion of tagSuggestions" 
-                        (click)="addTag(suggestion)">
-                    {{ suggestion }}
-                  </span>
+                  </div>
+                  <div class="tag-suggestions">
+                    <span class="suggestion-label">Suggestions:</span>
+                    <span class="suggestion-tag" *ngFor="let suggestion of tagSuggestions" (click)="addTag(suggestion)">
+                      {{ suggestion }}
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-        </div>
-      </div>
+          </mat-card-content>
+        </mat-card>
 
-      <!-- Preview Section -->
-      <div class="preview-section">
-        <div class="preview-header">
-          <mat-icon>preview</mat-icon>
-          <h3>Preview</h3>
-        </div>
-        <div class="preview-content">
-          <div class="preview-item">
-            <span class="preview-label">Category Name</span>
-            <span class="preview-value">{{ category.categoryName || 'Not set' }}</span>
-          </div>
-          <div class="preview-item">
-            <span class="preview-label">Parent Category</span>
-            <span class="preview-value">
-              {{ category.parentCategoryId ? getParentLabel(category.parentCategoryId) : 'None (Top Level)' }}
-            </span>
-          </div>
-          <div class="preview-item">
-            <span class="preview-label">Status</span>
-            <span class="preview-status" [class.active]="category.status === 'active'">
-              {{ category.status === 'active' ? 'Active' : 'Inactive' }}
-            </span>
-          </div>
-          <div class="preview-item">
-            <span class="preview-label">Marketplace</span>
-            <span class="preview-value">{{ category.marketplaceVisible ? 'Visible' : 'Hidden' }}</span>
-          </div>
-        </div>
+        <!-- Preview Section -->
+        <mat-card class="preview-card">
+          <mat-card-header>
+            <mat-icon mat-card-avatar class="section-icon">preview</mat-icon>
+            <mat-card-title>Preview</mat-card-title>
+            <mat-card-subtitle>Summary of category information</mat-card-subtitle>
+          </mat-card-header>
+          <mat-card-content>
+            <div class="preview-content">
+              <div class="preview-item">
+                <span class="preview-label">Category Name</span>
+                <span class="preview-value">{{ category.categoryName || 'Not set' }}</span>
+              </div>
+              <div class="preview-item">
+                <span class="preview-label">Parent Category</span>
+                <span class="preview-value">
+                  {{ category.parentCategoryId ? getParentLabel(category.parentCategoryId) : 'None (Top Level)' }}
+                </span>
+              </div>
+              <div class="preview-item">
+                <span class="preview-label">Status</span>
+                <span class="preview-status" [class.active]="category.status === 'active'">
+                  {{ category.status === 'active' ? 'Active' : 'Inactive' }}
+                </span>
+              </div>
+              <div class="preview-item">
+                <span class="preview-label">Marketplace</span>
+                <span class="preview-value">{{ category.marketplaceVisible ? 'Visible' : 'Hidden' }}</span>
+              </div>
+            </div>
+          </mat-card-content>
+        </mat-card>
       </div>
-    </div>
+    </ng-container>
   </div>
 </div>
