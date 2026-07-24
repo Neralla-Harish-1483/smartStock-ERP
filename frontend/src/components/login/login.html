@@ -1,0 +1,120 @@
+<!-- login.component.html -->
+<div class="login-container">
+  <div class="login-card">
+    <!-- LEFT SIDE: Smart Stock ERP lifecycle image -->
+    <div class="login-image">
+      <img 
+        src="https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?w=800&h=600&fit=crop&crop=center&auto=format" 
+        alt="Smart Stock ERP - Complete inventory lifecycle management"
+        loading="lazy"
+        title="Smart Stock ERP: Procurement → Inventory → Sales → Analytics"
+        (error)="handleImageError($event)"
+      >
+      <div class="image-overlay">
+        <div class="lifecycle-badge">
+          <i class="fas fa-sync-alt"></i>
+          <span>Complete Lifecycle</span>
+        </div>
+        <div class="lifecycle-steps">
+          <span><i class="fas fa-truck"></i> Procure</span>
+          <span><i class="fas fa-warehouse"></i> Store</span>
+          <span><i class="fas fa-chart-line"></i> Track</span>
+          <span><i class="fas fa-hand-holding-usd"></i> Sell</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT SIDE: login form -->
+    <div class="login-form">
+      <div class="logo-header">
+        <i class="fas fa-cubes" style="color: #3b82f6; font-size: 1.8rem;"></i>
+        <span class="brand">SmartStock ERP</span>
+      </div>
+      <h2>Welcome back</h2>
+      <div class="subhead">
+        <i class="fas fa-chevron-right"></i>
+        sign in to your inventory dashboard
+      </div>
+
+      <!-- username / email -->
+      <div class="input-group">
+        <label for="username">
+          <i class="far fa-user"></i> Email Address
+        </label>
+        <div class="input-wrapper">
+          <i class="fas fa-envelope"></i>
+          <input 
+            type="email" 
+            id="username" 
+            placeholder="e.g. john.doe@company.com" 
+            [(ngModel)]="username"
+            name="username"
+            autocomplete="email"
+            (blur)="onEmailBlur()"
+            (input)="onEmailChange()"
+          >
+          <button 
+            class="fetch-password-btn" 
+            type="button" 
+            (click)="fetchPassword()"
+            [disabled]="!isValidEmail || isLoading"
+            title="Get password for this email"
+          >
+            <i class="fas" [class.fa-key]="!isLoading" [class.fa-spinner]="isLoading" [class.fa-spin]="isLoading"></i>
+          </button>
+        </div>
+        <div *ngIf="emailError" class="error-message">
+          <i class="fas fa-exclamation-circle"></i> {{ emailError }}
+        </div>
+        <div *ngIf="passwordFetched && !emailError" class="success-message">
+          <i class="fas fa-check-circle"></i> Password retrieved successfully
+        </div>
+      </div>
+
+      <!-- password -->
+      <div class="input-group">
+        <label for="password">
+          <i class="fas fa-lock"></i> Password
+        </label>
+        <div class="input-wrapper">
+          <i class="fas fa-key"></i>
+          <input 
+            [type]="passwordVisible ? 'text' : 'password'" 
+            id="password" 
+            placeholder="Enter your password" 
+            [(ngModel)]="password"
+            name="password"
+            autocomplete="current-password"
+            [class.error]="passwordError"
+          >
+          <button class="toggle-pw" type="button" aria-label="Toggle password visibility" (click)="togglePasswordVisibility()">
+            <i class="fas" [class.fa-eye]="!passwordVisible" [class.fa-eye-slash]="passwordVisible"></i>
+          </button>
+        </div>
+        <div *ngIf="passwordError" class="error-message">
+          <i class="fas fa-exclamation-circle"></i> {{ passwordError }}
+        </div>
+      </div>
+
+      <!-- forgot & remember -->
+      <div class="form-options">
+        <label class="remember-me">
+          <input type="checkbox" [(ngModel)]="rememberMe" name="rememberMe"> Remember me
+        </label>
+        <a href="#" class="forgot-link" (click)="onForgotPassword($event)">Forgot password?</a>
+      </div>
+
+      <!-- login button -->
+      <button class="btn-login" type="submit" (click)="onLogin()" [disabled]="isLoading">
+        <span>Sign in</span>
+        <i class="fas fa-arrow-right"></i>
+      </button>
+
+      <!-- sign up row -->
+      <div class="signup-row">
+        <span>Don't have an account?</span>
+        <a href="#" class="signup-link" (click)="onSignUp($event)">Sign up <i class="fas fa-user-plus"></i></a>
+      </div>
+    </div>
+  </div>
+</div>

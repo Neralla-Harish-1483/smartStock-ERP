@@ -1,0 +1,256 @@
+<!-- onboarding.html -->
+<div class="onboarding-container">
+  <div class="onboarding-card">
+    <!-- Header -->
+    <div class="header">
+      <div class="logo">
+        <mat-icon class="logo-icon">inventory_2</mat-icon>
+        <span class="brand">SmartStock <span class="highlight">ERP</span></span>
+      </div>
+      <div class="header-info">
+        <span class="step-info">Step {{ currentStep() + 1 }} of {{ totalSteps }}</span>
+        <div class="progress-bar">
+          <div class="progress-fill" [style.width.%]="getProgressPercentage()"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stepper -->
+    <div class="stepper-container">
+      <div class="step-indicators">
+        @for (section of formSections; track section.id; let i = $index) {
+          <div class="step-indicator" 
+               [class.active]="i === currentStep()"
+               [class.completed]="i < currentStep()"
+               (click)="goToStep(i)">
+            <div class="step-circle">
+              @if (i < currentStep()) {
+                <mat-icon>check</mat-icon>
+              } @else {
+                <span>{{ i + 1 }}</span>
+              }
+            </div>
+            <span class="step-label">{{ section.title }}</span>
+          </div>
+        }
+      </div>
+    </div>
+
+    <!-- Form Content -->
+    <div class="form-content">
+      <div class="section-header">
+        <mat-icon class="section-icon">{{ getCurrentSectionIcon() }}</mat-icon>
+        <div>
+          <h2>{{ getCurrentSectionTitle() }}</h2>
+          <p>{{ getCurrentSectionSubtitle() }}</p>
+        </div>
+      </div>
+
+      <div class="form-fields">
+        @for (field of getCurrentFields(); track field.key) {
+          <div class="field-group" [class.full-width]="field.type === 'textarea' || field.type === 'file'">
+            <label [for]="field.key" class="field-label">
+              {{ field.label }}
+              <span class="required" *ngIf="field.required">*</span>
+            </label>
+
+            <!-- Text Input -->
+            @if (field.type === 'text' || field.type === 'email' || field.type === 'password' || field.type === 'tel') {
+              <div class="input-wrapper">
+                <mat-icon class="input-icon" *ngIf="field.icon">{{ field.icon }}</mat-icon>
+                <input
+                  [id]="field.key"
+                  [type]="field.type === 'password' ? 'password' : 'text'"
+                  [(ngModel)]="formData[field.key]"
+                  [placeholder]="field.placeholder"
+                  class="form-input"
+                  [class.error]="hasError(field.key)"
+                />
+              </div>
+            }
+
+            <!-- Number Input -->
+            @if (field.type === 'number') {
+              <div class="input-wrapper">
+                <input
+                  [id]="field.key"
+                  type="number"
+                  [(ngModel)]="formData[field.key]"
+                  [placeholder]="field.placeholder"
+                  class="form-input"
+                  [class.error]="hasError(field.key)"
+                />
+              </div>
+            }
+
+            <!-- Textarea -->
+            @if (field.type === 'textarea') {
+              <div class="input-wrapper">
+                <textarea
+                  [id]="field.key"
+                  [(ngModel)]="formData[field.key]"
+                  [placeholder]="field.placeholder"
+                  rows="3"
+                  class="form-input textarea"
+                  [class.error]="hasError(field.key)"
+                ></textarea>
+              </div>
+            }
+
+            <!-- Select -->
+            @if (field.type === 'select') {
+              <div class="input-wrapper">
+                <select
+                  [id]="field.key"
+                  [(ngModel)]="formData[field.key]"
+                  class="form-select"
+                  [class.error]="hasError(field.key)"
+                >
+                  <option value="" disabled selected>{{ field.placeholder || 'Select an option' }}</option>
+                  @for (option of field.options; track option.value) {
+                    <option [value]="option.value">{{ option.label }}</option>
+                  }
+                </select>
+              </div>
+            }
+
+            <!-- Radio -->
+            @if (field.type === 'radio') {
+              <div class="radio-group">
+                @for (option of field.options; track option.value) {
+                  <label class="radio-label">
+                    <input
+                      type="radio"
+                      [name]="field.key"
+                      [value]="option.value"
+                      [(ngModel)]="formData[field.key]"
+                    />
+                    {{ option.label }}
+                  </label>
+                }
+              </div>
+            }
+
+            <!-- Checkbox -->
+            @if (field.type === 'checkbox') {
+              <label class="checkbox-label">
+                <input
+                  type="checkbox"
+                  [(ngModel)]="formData[field.key]"
+                  [id]="field.key"
+                />
+                {{ field.label }}
+              </label>
+            }
+
+            <!-- Date -->
+            @if (field.type === 'date') {
+              <div class="input-wrapper">
+                <input
+                  [id]="field.key"
+                  type="date"
+                  [(ngModel)]="formData[field.key]"
+                  class="form-input"
+                  [class.error]="hasError(field.key)"
+                />
+              </div>
+            }
+
+            <!-- File -->
+            @if (field.type === 'file') {
+              <div class="file-upload-wrapper">
+                <input
+                  [id]="field.key"
+                  type="file"
+                  [accept]="field.accept"
+                  (change)="onFileChange($event, field.key)"
+                  class="file-input"
+                  [class.error]="hasError(field.key)"
+                />
+                <div class="file-drop-zone">
+                  <mat-icon>cloud_upload</mat-icon>
+                  <span>Drop file here or click to browse</span>
+                  <span class="file-hint" *ngIf="field.hint">{{ field.hint }}</span>
+                </div>
+                <div class="file-info" *ngIf="formData[field.key]">
+                  <mat-icon>attach_file</mat-icon>
+                  <span>{{ formData[field.key]?.name || 'File selected' }}</span>
+                </div>
+              </div>
+            }
+
+            <!-- Error Message -->
+            @if (hasError(field.key)) {
+              <div class="field-error">
+                <mat-icon>error</mat-icon>
+                {{ getFieldError(field.key) }}
+              </div>
+            }
+
+            <!-- Hint -->
+            @if (field.hint && !hasError(field.key)) {
+              <div class="field-hint">
+                <mat-icon>info</mat-icon>
+                {{ field.hint }}
+              </div>
+            }
+          </div>
+        }
+      </div>
+
+      <!-- Navigation Buttons -->
+      <div class="navigation-buttons">
+        <button
+          mat-stroked-button
+          (click)="prevStep()"
+          [disabled]="currentStep() === 0"
+          class="nav-btn prev-btn"
+        >
+          <mat-icon>arrow_back</mat-icon>
+          Previous
+        </button>
+
+        @if (currentStep() < totalSteps - 1) {
+          <button
+            mat-raised-button
+            color="primary"
+            (click)="nextStep()"
+            class="nav-btn next-btn"
+          >
+            Next
+            <mat-icon>arrow_forward</mat-icon>
+          </button>
+        } @else {
+          <button
+            mat-raised-button
+            color="primary"
+            (click)="onSubmit()"
+            [disabled]="isSubmitting"
+            class="nav-btn submit-btn"
+          >
+            @if (!isSubmitting) {
+              <span>Submit for Approval</span>
+            } @else {
+              <span><mat-icon class="spinner">hourglass_top</mat-icon> Submitting...</span>
+            }
+            <mat-icon>send</mat-icon>
+          </button>
+        }
+      </div>
+
+      <!-- Approval Status -->
+      @if (isApproved) {
+        <div class="approval-status">
+          <mat-icon>check_circle</mat-icon>
+          <div>
+            <h3>Store Onboarding Submitted!</h3>
+            <p>Your store is under review. You will receive login credentials via email after approval.</p>
+            <button mat-raised-button color="primary" >
+              Go to Dashboard
+            </button>
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+</div>

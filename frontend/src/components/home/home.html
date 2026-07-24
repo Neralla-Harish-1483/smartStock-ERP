@@ -1,0 +1,154 @@
+<!-- layout.component.html -->
+<div class="layout-container">
+  <!-- Sidebar -->
+  <aside class="sidebar" [class.collapsed]="isSidebarCollapsed">
+    <div class="sidebar-header">
+      <div class="logo">
+        <i class="fas fa-cubes"></i>
+        <span class="brand" *ngIf="!isSidebarCollapsed">SmartStock ERP</span>
+      </div>
+      <button class="toggle-btn" (click)="toggleSidebar()">
+        <i class="fas" [class.fa-chevron-left]="!isSidebarCollapsed" [class.fa-chevron-right]="isSidebarCollapsed"></i>
+      </button>
+    </div>
+
+    <nav class="sidebar-nav">
+      <ul>
+        <li>
+          <a routerLink="/home" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}">
+            <i class="fas fa-home"></i>
+            <span *ngIf="!isSidebarCollapsed">Dashboard</span>
+          </a>
+        </li>
+        <li class="nav-divider" *ngIf="!isSidebarCollapsed">Management</li>
+        <li>
+          <a routerLink="/products" routerLinkActive="active">
+            <i class="fas fa-boxes"></i>
+            <span *ngIf="!isSidebarCollapsed">Products</span>
+          </a>
+        </li>
+        <li>
+          <a routerLink="/categories" routerLinkActive="active">
+            <i class="fas fa-tags"></i>
+            <span *ngIf="!isSidebarCollapsed">Categories</span>
+          </a>
+        </li>
+        <li>
+          <a routerLink="/stores" routerLinkActive="active">
+            <i class="fas fa-store"></i>
+            <span *ngIf="!isSidebarCollapsed">Stores</span>
+          </a>
+        </li>
+        <li>
+          <a routerLink="/warehouse" routerLinkActive="active">
+            <i class="fas fa-warehouse"></i>
+            <span *ngIf="!isSidebarCollapsed">Warehouses</span>
+          </a>
+        </li>
+        <li class="nav-divider" *ngIf="!isSidebarCollapsed">Purchases</li>
+        <li>
+          <a routerLink="/purchasein" routerLinkActive="active">
+            <i class="fas fa-arrow-down"></i>
+            <span *ngIf="!isSidebarCollapsed">Purchase In</span>
+          </a>
+        </li>
+        <li>
+          <a routerLink="/purchaseout" routerLinkActive="active">
+            <i class="fas fa-arrow-up"></i>
+            <span *ngIf="!isSidebarCollapsed">Purchase Out</span>
+          </a>
+        </li>
+        <li class="nav-divider" *ngIf="!isSidebarCollapsed">Administration</li>
+        <li>
+          <a routerLink="/users" routerLinkActive="active">
+            <i class="fas fa-users"></i>
+            <span *ngIf="!isSidebarCollapsed">Users</span>
+          </a>
+        </li>
+        <li>
+          <a routerLink="/roles" routerLinkActive="active">
+            <i class="fas fa-user-tag"></i>
+            <span *ngIf="!isSidebarCollapsed">Roles</span>
+          </a>
+        </li>
+        <li>
+          <a routerLink="/onboarding" routerLinkActive="active">
+            <i class="fas fa-rocket"></i>
+            <span *ngIf="!isSidebarCollapsed">Onboarding</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="user-info" *ngIf="!isSidebarCollapsed">
+        <i class="fas fa-user-circle"></i>
+        <div class="user-details">
+          <span class="user-name">{{ userData?.name || 'User' }}</span>
+          <span class="user-role">{{ userData?.role || 'Guest' }}</span>
+        </div>
+      </div>
+      <button class="logout-btn" (click)="logout()">
+        <i class="fas fa-sign-out-alt"></i>
+        <span *ngIf="!isSidebarCollapsed">Logout</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <div class="main-content" [class.sidebar-collapsed]="isSidebarCollapsed">
+    <!-- Top Header -->
+    <header class="top-header">
+      <div class="header-left">
+        <button class="menu-toggle" (click)="toggleSidebar()">
+          <i class="fas fa-bars"></i>
+        </button>
+        <h1>{{ currentPageTitle }}</h1>
+      </div>
+      <div class="header-right">
+        <div class="search-box">
+          <i class="fas fa-search"></i>
+          <input type="text" placeholder="Search..." (keyup.enter)="onSearch($event)">
+        </div>
+        <div class="header-actions">
+          <button class="notification-btn">
+            <i class="fas fa-bell"></i>
+            <span class="badge">3</span>
+          </button>
+          <div class="user-profile" (click)="toggleUserMenu()">
+            <i class="fas fa-user-circle"></i>
+            <span>{{ userData?.name?.split(' ')[0] || 'User' }}</span>
+            <i class="fas fa-chevron-down"></i>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Page Content -->
+    <div class="page-content">
+      <router-outlet></router-outlet>
+    </div>
+  </div>
+</div>
+
+<!-- User Dropdown Menu -->
+<div class="user-dropdown" *ngIf="showUserMenu" (clickOutside)="closeUserMenu()">
+  <div class="dropdown-header">
+    <i class="fas fa-user-circle"></i>
+    <div>
+      <strong>{{ userData?.name || 'User' }}</strong>
+      <span>{{ userData?.email || 'user@company.com' }}</span>
+    </div>
+  </div>
+  <div class="dropdown-divider"></div>
+  <a href="#" (click)="navigateTo('profile')">
+    <i class="fas fa-user"></i> My Profile
+  </a>
+  <a href="#" (click)="navigateTo('settings')">
+    <i class="fas fa-cog"></i> Settings
+  </a>
+  <div class="dropdown-divider"></div>
+  <a href="#" (click)="logout()" class="logout-link">
+    <i class="fas fa-sign-out-alt"></i> Logout
+  </a>
+</div>

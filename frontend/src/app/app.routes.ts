@@ -1,3 +1,34 @@
 import { Routes } from '@angular/router';
+import { Login } from '../components/login/login';
+import { Home } from '../components/home/home';
+import { Layout } from '../components/layout/layout';
+import { Onboarding } from '../components/onboarding/onboarding';
+import { Products } from '../components/products/products';
+import { Categories } from '../components/categories/categories';
+import { Users } from '../components/users/users';
+import { Roles } from '../components/roles/roles';
+import { Stores } from '../components/stores/stores';
+import { Warehouses } from '../components/warehouses/warehouses';
+import { Purchasein } from '../components/purchasein/purchasein';
+import { Purchaseout } from '../components/purchaseout/purchaseout';
 
-export const routes: Routes = [];
+export const routes: Routes = [
+    { path: '', redirectTo: 'login', pathMatch: 'full' },
+    { path: 'login', component: Login },
+    {
+        path:'',
+        component: Layout,
+        children: [
+            {path: 'home', component: Home },
+            {path: 'onboarding',component:Onboarding},
+            {path: 'products',component: Products},
+            {path: 'categories',component:Categories},
+            {path: 'users',component:Users},
+            {path: 'roles',component:Roles},
+            {path: 'stores',component:Stores},
+            {path: 'warehouse',component:Warehouses},
+            {path: 'purchasein',component: Purchasein},
+            {path: 'purchaseout',component: Purchaseout}
+        ]
+    }
+];
