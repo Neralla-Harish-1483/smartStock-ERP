@@ -1,6 +1,7 @@
 import os
 import smtplib
 from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
 from dotenv import load_dotenv
 
 loaded = load_dotenv()
@@ -12,47 +13,200 @@ print("ENV Loaded :", loaded)
 print("EMAIL :", os.getenv("EMAIL_ADDRESS"))
 print("PASSWORD :", os.getenv("EMAIL_PASSWORD"))
 
-def send_master_password(receiver, password):
 
+def send_email(to_email: str, subject: str, html_content: str, plain_content: str = None):
+    """
+    Generic function to send emails with both HTML and plain text versions
+    """
+    try:
+        # Create message container - the correct MIME type is multipart/alternative
+        msg = MIMEMultipart('alternative')
+        msg['From'] = EMAIL
+        msg['To'] = to_email
+        msg['Subject'] = subject
+
+        # Add plain text version
+        if plain_content:
+            part1 = MIMEText(plain_content, 'plain')
+            msg.attach(part1)
+
+        # Add HTML version
+        part2 = MIMEText(html_content, 'html')
+        msg.attach(part2)
+
+        # Send email
+        server = smtplib.SMTP("smtp.gmail.com", 587)
+        server.starttls()
+        server.login(EMAIL, PASSWORD)
+        server.send_message(msg)
+        server.quit()
+        
+        print(f"✅ Email sent successfully to {to_email}")
+        return True
+        
+    except Exception as e:
+        print(f"❌ Mail Error : {e}")
+        return False
+
+
+def send_master_password(receiver, password):
+    """
+    Send master user temporary password
+    """
     print("Receiver :", receiver)
     print("EMAIL :", EMAIL)
     print("PASSWORD :", PASSWORD)
 
-    subject = "SmartStock ERP - Login Password"
+    subject = "🔐 SmartStock ERP - Temporary Password"
 
-    body = f"""
-Hello Master,
+    html_content = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <style>
+            body {{ font-family: Arial, sans-serif; line-height: 1.6; color: #333; }}
+            .container {{ max-width: 600px; margin: 0 auto; padding: 20px; }}
+            .header {{ background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); 
+                      color: white; padding: 30px; text-align: center; border-radius: 5px 5px 0 0; }}
+            .content {{ background: #f9f9f9; padding: 30px; border-radius: 0 0 5px 5px; }}
+            .password-box {{ background: white; padding: 20px; border-radius: 5px; 
+                           border-left: 4px solid #667eea; margin: 20px 0; 
+                           font-size: 24px; font-weight: bold; text-align: center; 
+                           color: #2d3748; letter-spacing: 2px; }}
+            .footer {{ text-align: center; margin-top: 20px; color: #666; font-size: 12px; }}
+        </style>
+    </head>
+    <body>
+        <div class="container">
+            <div class="header">
+                <h1>🔄 SmartStock ERP</h1>
+                <p>Your Temporary Password</p>
+            </div>
+            <div class="content">
+                <h2>Hello Master User,</h2>
+                <p>Your password has been reset. Please use the following temporary password to log in:</p>
+                <div class="password-box">{password}</div>
+                <p><strong>Important:</strong></p>
+                <ul>
+                    <li>This password is temporary and will be required for your next login</li>
+                    <li>Please change your password after logging in</li>
+                    <li>If you didn't request this, please contact support immediately</li>
+                </ul>
+                <p>Best regards,<br><strong>SmartStock ERP Team</strong></p>
+            </div>
+            <div class="footer">
+                <p>This is an automated message. Please do not reply to this email.</p>
+                <p>&copy; 2024 SmartStock ERP. All rights reserved.</p>
+            </div>
+        </div>
+    </body>
+    </html>
+    """
+    
+    plain_content = f"""
+    SmartStock ERP - Temporary Password
+    ===================================
+    
+    Hello Master User,
+    
+    Your password has been reset. Please use the following temporary password to log in:
+    
+    Temporary Password: {password}
+    
+    Important:
+    - This password is temporary and will be required for your next login
+    - Please change your password after logging in
+    - If you didn't request this, please contact support immediately
+    
+    Best regards,
+    SmartStock ERP Team
+    """
+    
+    return send_email(receiver, subject, html_content, plain_content)
 
-Your temporary login password is:
 
-{password}
-
-This password is valid for 5 minutes.
-
-Regards,
-SmartStock ERP
-"""
-
-    msg = MIMEText(body)
-
-    msg["Subject"] = subject
-    msg["From"] = EMAIL
-    msg["To"] = receiver
-
-    try:
-
-        server = smtplib.SMTP("smtp.gmail.com", 587)
-
-        server.starttls()
-
-        server.login(EMAIL, PASSWORD)
-
-        server.send_message(msg)
-
-        server.quit()
-
-        print("✅ Email Sent Successfully")
-
-    except Exception as e:
-
-        print("❌ Mail Error :", e)
+def send_password_reset_confirmation(to_email: str, firstname: str = "User"):
+    """
+    Send password reset confirmation email to regular users
+    """
+    subject = "✅ SmartStock ERP - Password Reset Confirmation"
+    
+    html_content = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <style>
+            body {{ font-family: Arial, sans-serif; line-height: 1.6; color: #333; }}
+            .container {{ max-width: 600px; margin: 0 auto; padding: 20px; }}
+            .header {{ background: linear-gradient(135deg, #48bb78 0%, #38a169 100%); 
+                      color: white; padding: 30px; text-align: center; border-radius: 5px 5px 0 0; }}
+            .content {{ background: #f9f9f9; padding: 30px; border-radius: 0 0 5px 5px; }}
+            .success-icon {{ font-size: 48px; text-align: center; margin: 20px 0; }}
+            .button {{ display: inline-block; padding: 12px 30px; background: #667eea; 
+                      color: white; text-decoration: none; border-radius: 5px; 
+                      margin: 20px 0; font-weight: bold; }}
+            .footer {{ text-align: center; margin-top: 20px; color: #666; font-size: 12px; }}
+        </style>
+    </head>
+    <body>
+        <div class="container">
+            <div class="header">
+                <h1>✅ Password Reset Successful</h1>
+                <p>Your password has been updated</p>
+            </div>
+            <div class="content">
+                <div class="success-icon">🔐</div>
+                <h2>Hello {firstname},</h2>
+                <p>We're writing to confirm that your password has been successfully reset for your SmartStock ERP account.</p>
+                <p>Your account is now secure with your new password.</p>
+                
+                <div style="background: #ebf8ff; padding: 15px; border-radius: 5px; margin: 20px 0; border-left: 4px solid #3182ce;">
+                    <p style="margin: 0;"><strong>📌 Security Tips:</strong></p>
+                    <ul>
+                        <li>Never share your password with anyone</li>
+                        <li>Use a strong, unique password</li>
+                        <li>Enable two-factor authentication if available</li>
+                        <li>Change your password periodically</li>
+                    </ul>
+                </div>
+                
+                <div style="text-align: center;">
+                    <a href="http://localhost:4200/login" class="button">🔑 Login to SmartStock ERP</a>
+                </div>
+                
+                <p>If you didn't request this password reset, please contact our support team immediately.</p>
+                
+                <p>Best regards,<br><strong>SmartStock ERP Team</strong></p>
+            </div>
+            <div class="footer">
+                <p>This is an automated confirmation. Please do not reply to this email.</p>
+                <p>&copy; 2024 SmartStock ERP. All rights reserved.</p>
+            </div>
+        </div>
+    </body>
+    </html>
+    """
+    
+    plain_content = f"""
+    Password Reset Confirmation
+    ===========================
+    
+    Hello {firstname},
+    
+    Your password has been successfully reset for your SmartStock ERP account.
+    
+    Your account is now secure with your new password.
+    
+    Security Tips:
+    - Never share your password with anyone
+    - Use a strong, unique password
+    - Enable two-factor authentication if available
+    - Change your password periodically
+    
+    If you didn't request this password reset, please contact our support team immediately.
+    
+    Best regards,
+    SmartStock ERP Team
+    """
+    
+    return send_email(to_email, subject, html_content, plain_content)

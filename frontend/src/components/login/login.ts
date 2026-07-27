@@ -1,281 +1,394 @@
-// login.component.ts
-import { Component } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { Component, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { Services } from '../services';
-import {MatSnackBar} from '@angular/material/snack-bar';
-
-// Simulated database of users
-interface User {
-  email: string;
-  password: string;
-  name: string;
-  role: string;
-}
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { AuthService } from '../../services/login.service/auth.service';
 
 @Component({
   selector: 'app-login',
-  imports: [FormsModule, CommonModule],
+  standalone: true,
+  imports: [CommonModule, FormsModule],
   templateUrl: './login.html',
-  styleUrl: './login.css',
+  styleUrl: './login.css'
 })
 export class Login {
+
   username: string = '';
   password: string = '';
+
   rememberMe: boolean = true;
   passwordVisible: boolean = false;
+  confirmPassword: string = '';
+  confirmPasswordVisible: boolean = false;
+
   isLoading: boolean = false;
-  passwordFetched: boolean = false;
+
   emailError: string = '';
   passwordError: string = '';
   loginError: string = '';
-  emailExists: boolean = false;
 
-  // Simulated database with sample users
-  private userDatabase: User[] = [
-    {
-      email: 'master@gmail.com',
-      password: 'Master@123',
-      name: 'System Administrator',
-      role: 'Admin'
-    },
-    {
-      email: 'john.doe@company.com',
-      password: 'John@2024',
-      name: 'John Doe',
-      role: 'Manager'
-    },
-    {
-      email: 'jane.smith@company.com',
-      password: 'Jane@2024',
-      name: 'Jane Smith',
-      role: 'Inventory Specialist'
-    },
-    {
-      email: 'raj.kumar@company.com',
-      password: 'Raj@2024',
-      name: 'Raj Kumar',
-      role: 'Warehouse Associate'
-    },
-    {
-      email: 'sarah.wilson@company.com',
-      password: 'Sarah@2024',
-      name: 'Sarah Wilson',
-      role: 'Procurement Officer'
-    }
-  ];
+  isMasterUser: boolean = false;
+  loginforgotToggling = signal(false);
+  emailValid = signal(false);
+  emailExists = signal(false);
+  isMasterAccount = signal(false);
+  resultStatus = signal(false);
+  resultIsMaster = signal(false);
+  
+  // Track if email check is in progress
+  isCheckingEmail: boolean = false;
 
-  constructor(private router: Router,
-    apiService: Services,
-    private snackBar : MatSnackBar
+  constructor(
+    private router: Router,
+    private apiService: AuthService,
+    private snackBar: MatSnackBar
   ) {}
 
   get isValidEmail(): boolean {
-    const emailPattern = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-    return emailPattern.test(this.username);
+    const pattern = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+    return pattern.test(this.username);
   }
 
-  /**
-   * Check if email exists in database
-   */
-  private findUserByEmail(email: string): User | undefined {
-    return this.userDatabase.find(user => 
-      user.email.toLowerCase() === email.toLowerCase()
-    );
+  isPasswordValid(): boolean {
+    return this.password.length >= 6 && this.password === this.confirmPassword;
   }
 
-  /**
-   * Check if email exists (without fetching password)
-   */
-  checkEmailExists(): void {
-    if (!this.isValidEmail) {
-      this.emailError = 'Please enter a valid email address';
-      this.emailExists = false;
-      return;
-    }
-
-    const user = this.findUserByEmail(this.username);
-    this.emailExists = !!user;
-    
-    if (!user) {
-      this.emailError = 'Email not registered. Please sign up.';
-      this.password = '';
-      this.passwordFetched = false;
-    } else {
-      this.emailError = '';
-      this.passwordFetched = false;
-      this.password = ''; // Clear password field
-    }
-  }
-
-  /**
-   * Handle email input change
-   */
   onEmailChange(): void {
     this.emailError = '';
     this.passwordError = '';
     this.loginError = '';
-    this.passwordFetched = false;
-    this.emailExists = false;
-    this.password = ''; // Clear password when email changes
+    this.isMasterUser = false;
+    this.isMasterAccount.set(false);
     
-    if (this.username && !this.isValidEmail) {
-      this.emailError = 'Please enter a valid email address';
+    // Reset email verification states
+    this.emailValid.set(false);
+    this.emailExists.set(false);
+    
+    // Reset password fields in forgot password mode
+    if (this.loginforgotToggling()) {
+      this.password = '';
+      this.confirmPassword = '';
     }
   }
 
-  /**
-   * Handle email blur - check if email exists
-   */
   onEmailBlur(): void {
-    if (this.isValidEmail && this.username) {
+    if (!this.username) {
+      return;
+    }
+
+    if (!this.isValidEmail) {
+      this.emailError = 'Please enter a valid email address';
+      this.emailValid.set(false);
+      this.emailExists.set(false);
+      return;
+    }
+
+    // Always check email existence for both login and forgot password modes
+    if (!this.isCheckingEmail && !this.emailValid()) {
       this.checkEmailExists();
     }
   }
 
-  /**
-   * Fetch password for the entered email - ONLY on button click
-   */
-  fetchPassword(): void {
-    if (!this.isValidEmail) {
-      this.emailError = 'Please enter a valid email address';
-      return;
-    }
-
-    // Check if email exists first
-    const user = this.findUserByEmail(this.username);
-    if (!user) {
-      this.emailError = 'Email not registered. Please sign up.';
-      this.password = '';
-      this.passwordFetched = false;
-      return;
-    }
-
+  checkEmailExists(): void {
+    this.isCheckingEmail = true;
     this.isLoading = true;
-    this.emailError = '';
-    this.passwordError = '';
-    this.loginError = '';
-    this.passwordFetched = false;
+    this.emailValid.set(false);
+    this.emailExists.set(false);
+    this.isMasterAccount.set(false);
 
-    // Simulate API call with 500ms delay
-    setTimeout(() => {
-      const foundUser = this.findUserByEmail(this.username);
-
-      if (foundUser) {
-        // Email found in database - set password
-        this.password = foundUser.password;
-        this.passwordFetched = true;
-        this.emailError = '';
-        this.passwordError = '';
-        this.emailExists = true;
+    this.apiService.checkEmail({
+      email: this.username
+    }).subscribe({
+      next: (res: any) => {
+        this.isCheckingEmail = false;
+        this.isLoading = false;
         
-        console.log(`🔑 Password fetched for ${this.username}`);
-      } else {
-        // Email not found
-        this.password = '';
-        this.passwordFetched = false;
-        this.emailError = 'This email is not registered';
-        this.emailExists = false;
+        console.log('Email check response:', res);
+        
+        if (res.isMaster) {
+          // This is a master account
+          this.isMasterAccount.set(true);
+          this.emailValid.set(true); // Mark as valid for login
+          this.emailExists.set(true);
+          this.resultIsMaster.set(true);
+          
+          // For master accounts, we don't show email verification message
+          // They can directly login with the temporary password
+          this.snackBar.open(
+            "Master account detected. Please login with your temporary password.",
+            "Close",
+            { duration: 3000 }
+          );
+          
+          // Clear any email error
+          this.emailError = '';
+          
+        } else if (res.status === true) {
+          // Regular user - email exists
+          this.emailValid.set(true);
+          this.emailExists.set(true);
+          this.resultStatus.set(res.status);
+          this.resultIsMaster.set(false);
+          this.isMasterAccount.set(false);
+          
+          console.log('Email verified successfully');
+          
+          // Show different messages based on mode
+          if (this.loginforgotToggling()) {
+            this.snackBar.open(
+              "Email verified. Please enter your new password.",
+              "Close",
+              { duration: 2000 }
+            );
+          } else {
+            this.snackBar.open(
+              "Email verified. Please enter your password.",
+              "Close",
+              { duration: 1500 }
+            );
+          }
+        } else {
+          // Email doesn't exist
+          this.emailExists.set(false);
+          this.emailValid.set(false);
+          this.isMasterAccount.set(false);
+          this.emailError = 'Email address not found in our system';
+          this.snackBar.open(
+            "Email not found. Please check and try again.",
+            "Close",
+            { duration: 3000 }
+          );
+        }
+      },
+      error: (error) => {
+        this.isCheckingEmail = false;
+        this.isLoading = false;
+        this.emailExists.set(false);
+        this.emailValid.set(false);
+        this.isMasterAccount.set(false);
+        this.snackBar.open(
+          "Error checking email. Please try again.",
+          "Close",
+          { duration: 3000 }
+        );
+        console.error('Email check error:', error);
       }
-      
-      this.isLoading = false;
-    }, 500);
+    });
   }
 
-  /**
-   * Toggle password visibility
-   */
   togglePasswordVisibility(): void {
     this.passwordVisible = !this.passwordVisible;
   }
 
-  /**
-   * Handle login form submission
-   */
-  onLogin(): void {
-    // Reset errors
-    this.emailError = '';
-    this.passwordError = '';
-    this.loginError = '';
-
-    // Validate email
-    if (!this.username) {
-      this.emailError = 'Please enter your email address';
-      return;
-    }
-
-    if (!this.isValidEmail) {
-      this.emailError = 'Please enter a valid email address';
-      return;
-    }
-
-    // Check if email exists in database
-    const user = this.findUserByEmail(this.username);
-    
-    if (!user) {
-      this.emailError = 'Email not registered. Please sign up.';
-      return;
-    }
-
-    // Validate password
-    if (!this.password) {
-      this.passwordError = 'Please enter your password';
-      return;
-    }
-
-    // Verify password against database
-    if (this.password !== user.password) {
-      this.passwordError = 'Incorrect password. Please try again.';
-      return;
-    }
-
-    // Login successful - Store user data
-    const userData = {
-      email: this.username,
-      name: user.name,
-      role: user.role,
-      isLoggedIn: true
-    }
-
-    // Show success message
-    console.log('✅ Login successful', userData);
-
-    // Navigate to home page
-    this.router.navigate(['/home']);
+  checkPasswordMatch(): void {
+    // This is called on input to update UI
   }
 
-  /**
-   * Handle forgot password link click
-   */
+  onLogin() {
+    // Validate email format
+    if (!this.username || !this.isValidEmail) {
+      this.snackBar.open(
+        "Please enter a valid email address",
+        "Close",
+        { duration: 3000 }
+      );
+      return;
+    }
+
+    // For master accounts, skip email verification check
+    if (this.isMasterAccount()) {
+      // Proceed directly to login for master accounts
+      this.proceedWithLogin();
+      return;
+    }
+
+    // For regular users, check if email exists
+    if (!this.emailValid()) {
+      // Try checking email again
+      this.checkEmailExists();
+      
+      // Wait a bit and then check again before proceeding
+      setTimeout(() => {
+        if (!this.emailValid()) {
+          this.snackBar.open(
+            "Please verify your email address first",
+            "Close",
+            { duration: 3000 }
+          );
+          return;
+        }
+        this.proceedWithLogin();
+      }, 500);
+    } else {
+      this.proceedWithLogin();
+    }
+  }
+
+  private proceedWithLogin(): void {
+    // Validate password
+    if (!this.password || this.password.length < 6) {
+      this.snackBar.open(
+        "Please enter a valid password (minimum 6 characters)",
+        "Close",
+        { duration: 3000 }
+      );
+      return;
+    }
+
+    const data = {
+      username: this.username,
+      password: this.password
+    };
+
+    this.isLoading = true;
+
+    this.apiService.login(data).subscribe({
+      next: (res: any) => {
+        this.isLoading = false;
+        
+        if (res.status) {
+          localStorage.setItem("currentUser", JSON.stringify(res.user));
+          
+          if (this.rememberMe) {
+            localStorage.setItem("rememberMe", "true");
+          }
+
+          this.snackBar.open(
+            "Login Successful",
+            "Close",
+            { duration: 3000 }
+          );
+
+          this.router.navigate(['/home']);
+        } else {
+          this.snackBar.open(
+            res.message || "Invalid credentials",
+            "Close",
+            { duration: 3000 }
+          );
+        }
+      },
+      error: (error) => {
+        this.isLoading = false;
+        this.snackBar.open(
+          "Server Error. Please try again later.",
+          "Close",
+          { duration: 3000 }
+        );
+        console.error('Login error:', error);
+      }
+    });
+  }
+
+  onResetPassword() {
+    // Validate password
+    if (!this.password || this.password.length < 6) {
+      this.snackBar.open(
+        "Password must be at least 6 characters long",
+        "Close",
+        { duration: 3000 }
+      );
+      return;
+    }
+
+    if (this.password !== this.confirmPassword) {
+      this.snackBar.open(
+        "Password and Confirm Password do not match",
+        "Close",
+        { duration: 3000 }
+      );
+      return;
+    }
+
+    const resetData = {
+      email: this.username,
+      password: this.password
+    };
+
+    this.isLoading = true;
+
+    this.apiService.resetPassword(resetData).subscribe({
+      next: (res: any) => {
+        this.isLoading = false;
+        
+        if (res.status) {
+          this.snackBar.open(
+            "Password reset successful! Please login with your new password.",
+            "Close",
+            { duration: 4000 }
+          );
+          
+          // Reset to login mode
+          this.loginforgotToggling.set(false);
+          this.password = '';
+          this.confirmPassword = '';
+          this.emailExists.set(false);
+          this.emailValid.set(false);
+          this.isMasterAccount.set(false);
+          
+          // Navigate to login
+          this.router.navigate(['/login']);
+        } else {
+          this.snackBar.open(
+            res.message || "Failed to reset password",
+            "Close",
+            { duration: 3000 }
+          );
+        }
+      },
+      error: (error) => {
+        this.isLoading = false;
+        this.snackBar.open(
+          "Server Error. Please try again later.",
+          "Close",
+          { duration: 3000 }
+        );
+        console.error('Reset password error:', error);
+      }
+    });
+  }
+
   onForgotPassword(event: Event): void {
     event.preventDefault();
-    if (this.username && this.isValidEmail) {
-      const user = this.findUserByEmail(this.username);
-      if (user) {
-        alert(`🔑 Password reset link sent to ${this.username}\n\nUser: ${user.name}\nRole: ${user.role}`);
-      } else {
-        alert('📧 Please enter your registered email address to reset password.');
-      }
-    } else {
-      alert('📧 Please enter your email address to reset password.');
-    }
+    console.log("Forgot password clicked");
+    
+    // Reset states
+    this.password = '';
+    this.confirmPassword = '';
+    this.emailValid.set(false);
+    this.emailExists.set(false);
+    this.isMasterAccount.set(false);
+    this.emailError = '';
+    
+    // Toggle to forgot mode
+    this.loginforgotToggling.set(true);
   }
 
-  /**
-   * Handle sign up link click
-   */
+  backToLogin(event: Event): void {
+    event.preventDefault();
+    
+    // Reset all states
+    this.loginforgotToggling.set(false);
+    this.password = '';
+    this.confirmPassword = '';
+    this.emailValid.set(false);
+    this.emailExists.set(false);
+    this.isMasterAccount.set(false);
+    this.emailError = '';
+    this.passwordError = '';
+    
+    // Navigate to login page if needed
+    this.router.navigate(['/login']);
+  }
+
   onSignUp(event: Event): void {
     event.preventDefault();
-    alert('✨ Create new SmartStock ERP account\n\nContact your system administrator for access.');
+    this.router.navigate(['/signup']);
   }
 
-  /**
-   * Handle image load error
-   */
   handleImageError(event: Event): void {
     const img = event.target as HTMLImageElement;
     img.style.display = 'none';
-    console.warn('Image failed to load, using fallback background');
   }
 }

@@ -1,6 +1,7 @@
 import { Component, OnInit, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterModule, NavigationEnd } from '@angular/router';
+import { AuthService } from '../../services/login.service/auth.service';
 
 @Component({
   selector: 'app-home',
@@ -16,7 +17,9 @@ export class Home {
   currentPageTitle: string = 'Dashboard';
   isMobile: boolean = false;
 
-  constructor(private router: Router) {}
+  constructor(private router: Router,
+    private apiService:AuthService
+  ) {}
 
   ngOnInit(): void {
     // Check if user is logged in
@@ -118,9 +121,35 @@ export class Home {
    * Logout user
    */
   logout(): void {
-    localStorage.removeItem('currentUser');
-    this.router.navigate(['/login']);
-  }
+
+  const currentUser = JSON.parse(localStorage.getItem('currentUser') || '{}');
+
+  const logoutRequest = {
+    userid: currentUser.userid
+  };
+  
+
+  this.apiService.logout(logoutRequest).subscribe({
+    next: (response) => {
+
+      console.log(response);
+
+      if (response) {
+        localStorage.removeItem('currentUser');
+        this.router.navigate(['/login']);
+      }
+
+    },
+    error: (error) => {
+      console.error("Logout failed", error);
+
+      // Still clear local session
+      localStorage.removeItem('currentUser');
+      this.router.navigate(['/login']);
+    }
+  });
+
+}
 
   /**
    * Close dropdown on outside click

@@ -9,3 +9,7 @@ class EmailRequest(BaseModel):
 
 class LogoutRequest(BaseModel):
     userid: int
+
+class ResetRequest(BaseModel):
+    email: str
+    password: str

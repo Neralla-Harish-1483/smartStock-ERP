@@ -464,3 +464,16 @@
     padding: 0.2rem 0.8rem;
   }
 }
+/* Info message for master accounts */
+.info-message {
+  color: #2b6cb0;
+  font-size: 0.85rem;
+  margin-top: 5px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: #ebf8ff;
+  padding: 8px 12px;
+  border-radius: 5px;
+  border-left: 3px solid #3182ce;
+}

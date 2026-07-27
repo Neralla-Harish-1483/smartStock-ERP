@@ -26,95 +26,246 @@
 
     <!-- RIGHT SIDE: login form -->
     <div class="login-form">
-      <div class="logo-header">
-        <i class="fas fa-cubes" style="color: #3b82f6; font-size: 1.8rem;"></i>
-        <span class="brand">SmartStock ERP</span>
-      </div>
-      <h2>Welcome back</h2>
-      <div class="subhead">
-        <i class="fas fa-chevron-right"></i>
-        sign in to your inventory dashboard
-      </div>
+      <!-- Normal Login Mode -->
+      @if(!loginforgotToggling()){
+        <div class="logo-header">
+          <i class="fas fa-cubes" style="color: #3b82f6; font-size: 1.8rem;"></i>
+          <span class="brand">SmartStock ERP</span>
+        </div>
+        <h2>Welcome back</h2>
+        <div class="subhead">
+          <i class="fas fa-chevron-right"></i>
+          sign in to your inventory dashboard
+        </div>
 
-      <!-- username / email -->
-      <div class="input-group">
-        <label for="username">
-          <i class="far fa-user"></i> Email Address
-        </label>
-        <div class="input-wrapper">
-          <i class="fas fa-envelope"></i>
-          <input 
-            type="email" 
-            id="username" 
-            placeholder="e.g. john.doe@company.com" 
-            [(ngModel)]="username"
-            name="username"
-            autocomplete="email"
-            (blur)="onEmailBlur()"
-            (input)="onEmailChange()"
-          >
+        <!-- username / email -->
+        <!-- In the login mode, show different messages for master accounts -->
+<div class="input-group">
+  <label for="username">
+    <i class="far fa-user"></i> Email Address
+  </label>
+  <div class="input-wrapper">
+    <i class="fas fa-envelope"></i>
+    <input 
+      type="email" 
+      id="username" 
+      placeholder="e.g. john.doe@company.com" 
+      [(ngModel)]="username"
+      name="username"
+      autocomplete="email"
+      (blur)="onEmailBlur()"
+      (input)="onEmailChange()"
+    >
+    @if(isCheckingEmail){
+      <i class="fas fa-spinner spinner" style="position: absolute; right: 12px; color: #3b82f6;"></i>
+    }
+  </div>
+  <!-- Show email error for regular users -->
+  <div *ngIf="emailError && !isMasterAccount()" class="error-message">
+    <i class="fas fa-exclamation-circle"></i> {{ emailError }}
+  </div>
+  <!-- Show success when email is verified for regular users -->
+  @if(emailValid() && emailExists() && !loginforgotToggling() && !isMasterAccount()){
+    <div class="success-message">
+      <i class="fas fa-check-circle"></i> Email verified
+    </div>
+  }
+  <!-- Show master account message -->
+  @if(isMasterAccount() && !loginforgotToggling()){
+    <div class="info-message">
+      <i class="fas fa-shield-alt"></i> Master account - Enter your temporary password
+    </div>
+  }
+</div>
+
+        <!-- Password -->
+        <div class="input-group">
+          <label for="password">
+            <i class="fas fa-lock"></i> Password
+          </label>
+          <div class="input-wrapper">
+            <i class="fas fa-key"></i>
+            <input 
+              [type]="passwordVisible ? 'text' : 'password'" 
+              id="password" 
+              placeholder="Enter your password" 
+              [(ngModel)]="password"
+              name="password"
+              autocomplete="current-password"
+              [class.error]="passwordError"
+            >
+            <button class="toggle-pw" type="button" aria-label="Toggle password visibility" (click)="togglePasswordVisibility()">
+              <i class="fas" [class.fa-eye]="!passwordVisible" [class.fa-eye-slash]="passwordVisible"></i>
+            </button>
+          </div>
+          <div *ngIf="passwordError" class="error-message">
+            <i class="fas fa-exclamation-circle"></i> {{ passwordError }}
+          </div>
+        </div>
+
+        <!-- forgot & remember -->
+        <div class="form-options">
+          <label class="remember-me">
+            <input type="checkbox" [(ngModel)]="rememberMe" name="rememberMe"> Remember me
+          </label>
+          <a href="#" class="forgot-link" (click)="onForgotPassword($event)">Forgot password?</a>
+        </div>
+
+        <!-- login button -->
+        <button class="btn-login" type="submit" (click)="onLogin()" [disabled]="isLoading || isCheckingEmail">
+          @if(isLoading){
+            <i class="fas fa-spinner spinner"></i>
+          }
+          <span>Sign in</span>
+          <i class="fas fa-arrow-right"></i>
+        </button>
+
+        <!-- sign up row -->
+        <div class="signup-row">
+          <span>Don't have an account?</span>
+          <a href="#" class="signup-link" (click)="onSignUp($event)">Sign up <i class="fas fa-user-plus"></i></a>
+        </div>
+      }
+
+      <!-- Forgot Password Mode -->
+      @else {
+        <div class="logo-header">
+          <i class="fas fa-cubes" style="color: #3b82f6; font-size: 1.8rem;"></i>
+          <span class="brand">SmartStock ERP</span>
+        </div>
+        <h2>Reset Password</h2>
+        <div class="subhead">
+          <i class="fas fa-chevron-right"></i>
+          Enter your email to reset your password
+        </div>
+
+        <!-- Email for forgot password -->
+        <div class="input-group">
+          <label for="forgot-email">
+            <i class="far fa-user"></i> Email Address
+          </label>
+          <div class="input-wrapper">
+            <i class="fas fa-envelope"></i>
+            <input 
+              type="email" 
+              id="forgot-email" 
+              placeholder="e.g. john.doe@company.com" 
+              [(ngModel)]="username"
+              name="forgotEmail"
+              autocomplete="email"
+              (blur)="onEmailBlur()"
+              (input)="onEmailChange()"
+            >
+            <!-- Show loading spinner while checking email -->
+            @if(isCheckingEmail){
+              <i class="fas fa-spinner spinner" style="position: absolute; right: 12px; color: #3b82f6;"></i>
+            }
+          </div>
+          <!-- Show email error in forgot mode -->
+          <div *ngIf="emailError" class="error-message">
+            <i class="fas fa-exclamation-circle"></i> {{ emailError }}
+          </div>
+          <!-- Show success when email is verified in forgot mode -->
+          @if(emailValid() && emailExists()){
+            <div class="success-message">
+              <i class="fas fa-check-circle"></i> Email verified successfully!
+            </div>
+          }
+        </div>
+
+        <!-- Show password fields only in forgot password mode AND when email is verified -->
+        @if(emailValid() && emailExists()){
+          <!-- Password -->
+          <div class="input-group">
+            <label for="new-password">
+              <i class="fas fa-lock"></i> New Password
+            </label>
+            <div class="input-wrapper">
+              <i class="fas fa-key"></i>
+              <input
+                [type]="passwordVisible ? 'text' : 'password'"
+                id="new-password"
+                [(ngModel)]="password"
+                placeholder="Enter new password (min 6 characters)"
+                (input)="checkPasswordMatch()"
+              />
+              <button
+                type="button"
+                class="toggle-pw"
+                (click)="passwordVisible = !passwordVisible"
+              >
+                <i
+                  class="fas"
+                  [class.fa-eye]="!passwordVisible"
+                  [class.fa-eye-slash]="passwordVisible">
+                </i>
+              </button>
+            </div>
+            <div *ngIf="password && password.length < 6" class="error-message">
+              <i class="fas fa-exclamation-circle"></i> Password must be at least 6 characters
+            </div>
+          </div>
+
+          <!-- Confirm Password -->
+          <div class="input-group">
+            <label for="confirmPassword">
+              <i class="fas fa-lock"></i> Confirm Password
+            </label>
+            <div class="input-wrapper">
+              <i class="fas fa-key"></i>
+              <input
+                [type]="confirmPasswordVisible ? 'text' : 'password'"
+                id="confirmPassword"
+                [(ngModel)]="confirmPassword"
+                placeholder="Confirm new password"
+                (input)="checkPasswordMatch()"
+              />
+              <button
+                type="button"
+                class="toggle-pw"
+                (click)="confirmPasswordVisible = !confirmPasswordVisible"
+              >
+                <i
+                  class="fas"
+                  [class.fa-eye]="!confirmPasswordVisible"
+                  [class.fa-eye-slash]="confirmPasswordVisible">
+                </i>
+              </button>
+            </div>
+            @if(confirmPassword && password !== confirmPassword) {
+              <div class="error-message">
+                <i class="fas fa-exclamation-circle"></i> Password and Confirm Password do not match.
+              </div>
+            }
+            @if(confirmPassword && password === confirmPassword && password.length >= 6) {
+              <div class="success-message">
+                <i class="fas fa-check-circle"></i> Passwords match!
+              </div>
+            }
+          </div>
+
+          <!-- Reset Password Button -->
           <button 
-            class="fetch-password-btn" 
-            type="button" 
-            (click)="fetchPassword()"
-            [disabled]="!isValidEmail || isLoading"
-            title="Get password for this email"
+            class="btn-login" 
+            type="submit" 
+            (click)="onResetPassword()" 
+            [disabled]="!isPasswordValid() || isLoading || isCheckingEmail"
           >
-            <i class="fas" [class.fa-key]="!isLoading" [class.fa-spinner]="isLoading" [class.fa-spin]="isLoading"></i>
+            @if(isLoading){
+              <i class="fas fa-spinner spinner"></i>
+            }
+            <span>Reset Password</span>
+            <i class="fas fa-sync-alt"></i>
           </button>
-        </div>
-        <div *ngIf="emailError" class="error-message">
-          <i class="fas fa-exclamation-circle"></i> {{ emailError }}
-        </div>
-        <div *ngIf="passwordFetched && !emailError" class="success-message">
-          <i class="fas fa-check-circle"></i> Password retrieved successfully
-        </div>
-      </div>
+        }
 
-      <!-- password -->
-      <div class="input-group">
-        <label for="password">
-          <i class="fas fa-lock"></i> Password
-        </label>
-        <div class="input-wrapper">
-          <i class="fas fa-key"></i>
-          <input 
-            [type]="passwordVisible ? 'text' : 'password'" 
-            id="password" 
-            placeholder="Enter your password" 
-            [(ngModel)]="password"
-            name="password"
-            autocomplete="current-password"
-            [class.error]="passwordError"
-          >
-          <button class="toggle-pw" type="button" aria-label="Toggle password visibility" (click)="togglePasswordVisibility()">
-            <i class="fas" [class.fa-eye]="!passwordVisible" [class.fa-eye-slash]="passwordVisible"></i>
-          </button>
+        <!-- Back to login link -->
+        <div class="signup-row" style="margin-top: 20px;">
+          <a href="#" class="signup-link" (click)="backToLogin($event)">
+            <i class="fas fa-arrow-left"></i> Back to Login
+          </a>
         </div>
-        <div *ngIf="passwordError" class="error-message">
-          <i class="fas fa-exclamation-circle"></i> {{ passwordError }}
-        </div>
-      </div>
-
-      <!-- forgot & remember -->
-      <div class="form-options">
-        <label class="remember-me">
-          <input type="checkbox" [(ngModel)]="rememberMe" name="rememberMe"> Remember me
-        </label>
-        <a href="#" class="forgot-link" (click)="onForgotPassword($event)">Forgot password?</a>
-      </div>
-
-      <!-- login button -->
-      <button class="btn-login" type="submit" (click)="onLogin()" [disabled]="isLoading">
-        <span>Sign in</span>
-        <i class="fas fa-arrow-right"></i>
-      </button>
-
-      <!-- sign up row -->
-      <div class="signup-row">
-        <span>Don't have an account?</span>
-        <a href="#" class="signup-link" (click)="onSignUp($event)">Sign up <i class="fas fa-user-plus"></i></a>
-      </div>
+      }
     </div>
   </div>
 </div>

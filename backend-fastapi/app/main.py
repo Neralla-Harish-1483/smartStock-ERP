@@ -8,8 +8,8 @@ import bcrypt
 from app.env import get_db
 from app.db_models import TUsers
 from app.utils.password import generate_password
-from app.utils.mail import send_master_password
-from app.models.loginModels.login import LoginRequest,EmailRequest,LogoutRequest
+from app.utils.mail import send_master_password,send_password_reset_confirmation
+from app.models.loginModels.login import LoginRequest,EmailRequest,LogoutRequest,ResetRequest
 
 load_dotenv()
 
@@ -104,6 +104,65 @@ def check_email(
 
         db.close()
 
+
+@app.post("/resetPassword")
+def reset_password(
+    request: ResetRequest,
+    db: Session = Depends(get_db)
+):
+    print("Reset Password Api Called", request)
+    
+    try:
+        # Find the user by email
+        user = db.query(TUsers).filter(
+            TUsers.username == request.email
+        ).first()
+        
+        if user is None:
+            return {
+                "status": False,
+                "message": "User not found"
+            }
+        
+        # Hash the new password
+        hashed_password = hash_password(request.password)
+        
+        # Update user's password
+        user.password = hashed_password
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+        
+        print(f"Password reset successfully for user: {user.username}")
+        
+        # Send password reset confirmation email
+        email_sent = send_password_reset_confirmation(
+            user.username,
+            user.firstname
+        )
+        
+        if not email_sent:
+            print(f"Warning: Failed to send confirmation email to {user.username}")
+            # Still return success since password was reset, but note email failure
+            return {
+                "status": True,
+                "message": "Password reset successful, but confirmation email could not be sent"
+            }
+        
+        return {
+            "status": True,
+            "message": "Password reset successful. Confirmation email has been sent."
+        }
+        
+    except Exception as e:
+        db.rollback()
+        print(f"Error in reset_password: {str(e)}")
+        return {
+            "status": False,
+            "message": f"Error resetting password: {str(e)}"
+        }
+    finally:
+        db.close()
 
 
 @app.post("/login")
