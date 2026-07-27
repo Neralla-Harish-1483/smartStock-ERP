@@ -1,6 +1,6 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
+import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
 
@@ -67,12 +67,13 @@ interface User {
 
 @Component({
   selector: 'app-warehouses',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule,ReactiveFormsModule],
   templateUrl: './warehouses.html',
   styleUrl: './warehouses.css',
 })
 export class Warehouses {
    // Data
+  // Data
   warehouses: Warehouse[] = [];
   filteredWarehouses: Warehouse[] = [];
   managers: Manager[] = [];
@@ -88,15 +89,11 @@ export class Warehouses {
   filterType: string = '';
   filterStatus: string = '';
   
-  // Form
-  warehouseForm: Warehouse = this.getEmptyWarehouseForm();
+  // Form Groups
+  warehouseForm!: FormGroup;
+  staffForm!: FormGroup;
+  
   selectedWarehouse: Warehouse | null = null;
-  newStaff: any = {
-    user_id: '',
-    role_id: '',
-    assigned_date: '',
-    is_active: true
-  };
   
   // Stats
   activeWarehouses: number = 0;
@@ -105,8 +102,11 @@ export class Warehouses {
 
   constructor(
     private router: Router,
-    private snackBar: MatSnackBar
-  ) {}
+    private snackBar: MatSnackBar,
+    private fb: FormBuilder
+  ) {
+    this.initForms();
+  }
 
   ngOnInit(): void {
     this.loadWarehouses();
@@ -115,36 +115,54 @@ export class Warehouses {
     this.loadWarehouseStaff();
   }
 
-  getEmptyWarehouseForm(): Warehouse {
-    return {
-      warehouse_name: '',
-      warehouse_code: '',
-      warehouse_type: '',
-      description: '',
-      contact_person: '',
-      contact_number: '',
-      email: '',
-      address_line1: '',
-      address_line2: '',
-      city: '',
-      state: '',
-      country: 'India',
-      pincode: '',
-      latitude: 0,
-      longitude: 0,
-      total_area_sqft: 0,
-      storage_capacity: 0,
-      storage_unit: '',
-      number_of_racks: 0,
-      number_of_sections: 0,
-      temperature_control: false,
-      cold_storage_available: false,
-      security_available: false,
-      warehouse_manager_id: 0,
-      opening_date: '',
-      operating_hours: '',
-      is_active: true
-    };
+  initForms(): void {
+    // Warehouse Form
+    this.warehouseForm = this.fb.group({
+      warehouse_id: [null],
+      warehouse_name: ['', [Validators.required, Validators.minLength(2)]],
+      warehouse_code: ['', [Validators.required, Validators.minLength(3)]],
+      warehouse_type: [''],
+      description: [''],
+      contact_person: [''],
+      contact_number: [''],
+      email: ['', [Validators.email]],
+      address_line1: [''],
+      address_line2: [''],
+      city: ['', Validators.required],
+      state: ['', Validators.required],
+      country: ['India'],
+      pincode: [''],
+      latitude: [0],
+      longitude: [0],
+      total_area_sqft: [0],
+      storage_capacity: [0, Validators.min(0)],
+      storage_unit: [''],
+      number_of_racks: [0],
+      number_of_sections: [0],
+      temperature_control: [false],
+      cold_storage_available: [false],
+      security_available: [false],
+      warehouse_manager_id: [null],
+      opening_date: [''],
+      operating_hours: [''],
+      is_active: [true]
+    });
+
+    // Staff Form
+    this.staffForm = this.fb.group({
+      user_id: ['', Validators.required],
+      role_id: ['', Validators.required],
+      assigned_date: ['', Validators.required],
+      is_active: [true]
+    });
+  }
+
+  get f() {
+    return this.warehouseForm.controls;
+  }
+
+  get sf() {
+    return this.staffForm.controls;
   }
 
   loadWarehouses(): void {
@@ -216,7 +234,6 @@ export class Warehouses {
   }
 
   loadManagers(): void {
-    // Mock data - Replace with actual API call
     this.managers = [
       { user_id: 2, firstname: 'Ramesh', lastname: 'Kumar', email: 'ramesh.kumar@smartstock.com', role: 'Manager' },
       { user_id: 3, firstname: 'Priya', lastname: 'Sharma', email: 'priya.sharma@smartstock.com', role: 'Manager' },
@@ -225,7 +242,6 @@ export class Warehouses {
   }
 
   loadUsers(): void {
-    // Mock data - Replace with actual API call
     this.allUsers = [
       { user_id: 1, firstname: 'Admin', lastname: 'User', email: 'admin@smartstock.com', role: 'Admin', is_active: true },
       { user_id: 2, firstname: 'Ramesh', lastname: 'Kumar', email: 'ramesh.kumar@smartstock.com', role: 'Manager', is_active: true },
@@ -238,7 +254,6 @@ export class Warehouses {
   }
 
   loadWarehouseStaff(): void {
-    // Mock data - Replace with actual API call
     this.warehouseStaff = [
       { warehouse_user_id: 1, warehouse_id: 1, user_id: 2, role_id: 'Manager', assigned_date: '2024-01-01', is_active: true },
       { warehouse_user_id: 2, warehouse_id: 1, user_id: 5, role_id: 'Staff', assigned_date: '2024-01-15', is_active: true },
@@ -274,7 +289,6 @@ export class Warehouses {
   }
 
   get availableUsers(): User[] {
-    // Get users not already assigned to this warehouse
     const assignedUserIds = this.warehouseStaff
       .filter(s => s.warehouse_id === this.selectedWarehouse?.warehouse_id)
       .map(s => s.user_id);
@@ -284,17 +298,14 @@ export class Warehouses {
 
   applyFilter(): void {
     this.filteredWarehouses = this.warehouses.filter(warehouse => {
-      // Search filter
       const searchMatch = !this.searchTerm || 
         warehouse.warehouse_name.toLowerCase().includes(this.searchTerm.toLowerCase()) ||
         warehouse.warehouse_code.toLowerCase().includes(this.searchTerm.toLowerCase()) ||
         warehouse.city.toLowerCase().includes(this.searchTerm.toLowerCase());
 
-      // Type filter
       const typeMatch = !this.filterType || 
         warehouse.warehouse_type === this.filterType;
 
-      // Status filter
       const statusMatch = !this.filterStatus ||
         (this.filterStatus === 'active' && warehouse.is_active) ||
         (this.filterStatus === 'inactive' && !warehouse.is_active);
@@ -309,14 +320,26 @@ export class Warehouses {
 
   openCreateWarehouse(): void {
     this.isEditMode = false;
-    this.warehouseForm = this.getEmptyWarehouseForm();
+    this.warehouseForm.reset({
+      country: 'India',
+      is_active: true,
+      temperature_control: false,
+      cold_storage_available: false,
+      security_available: false,
+      latitude: 0,
+      longitude: 0,
+      total_area_sqft: 0,
+      storage_capacity: 0,
+      number_of_racks: 0,
+      number_of_sections: 0
+    });
     this.activeTab = 'basic';
     this.showModal = true;
   }
 
   editWarehouse(warehouse: Warehouse): void {
     this.isEditMode = true;
-    this.warehouseForm = { ...warehouse };
+    this.warehouseForm.patchValue(warehouse);
     this.activeTab = 'basic';
     this.showModal = true;
   }
@@ -328,45 +351,36 @@ export class Warehouses {
   manageStaff(warehouse: Warehouse): void {
     this.selectedWarehouse = warehouse;
     this.warehouseStaff = this.warehouseStaff.filter(s => s.warehouse_id === warehouse.warehouse_id);
-    this.newStaff = {
-      user_id: '',
-      role_id: '',
-      assigned_date: new Date().toISOString().split('T')[0],
-      is_active: true
-    };
+    this.staffForm.reset({
+      is_active: true,
+      assigned_date: new Date().toISOString().split('T')[0]
+    });
     this.showStaffModal = true;
   }
 
   addStaffToWarehouse(): void {
-    if (!this.newStaff.user_id) {
-      this.snackBar.open('Please select a user', 'Close', { duration: 3000 });
-      return;
-    }
-    if (!this.newStaff.role_id) {
-      this.snackBar.open('Please select a role', 'Close', { duration: 3000 });
+    if (this.staffForm.invalid) {
+      this.snackBar.open('Please fill all required fields', 'Close', { duration: 3000 });
       return;
     }
 
+    const staffData = this.staffForm.value;
     const newStaffMember: WarehouseStaff = {
       warehouse_id: this.selectedWarehouse!.warehouse_id!,
-      user_id: this.newStaff.user_id,
-      role_id: this.newStaff.role_id,
-      assigned_date: this.newStaff.assigned_date || new Date().toISOString().split('T')[0],
-      is_active: this.newStaff.is_active
+      user_id: staffData.user_id,
+      role_id: staffData.role_id,
+      assigned_date: staffData.assigned_date || new Date().toISOString().split('T')[0],
+      is_active: staffData.is_active
     };
 
     this.warehouseStaff.push(newStaffMember);
     this.updateStaffCount();
     
     this.snackBar.open('Staff member added successfully', 'Close', { duration: 3000 });
-    
-    // Reset form
-    this.newStaff = {
-      user_id: '',
-      role_id: '',
-      assigned_date: new Date().toISOString().split('T')[0],
-      is_active: true
-    };
+    this.staffForm.reset({
+      is_active: true,
+      assigned_date: new Date().toISOString().split('T')[0]
+    });
   }
 
   toggleStaffStatus(staff: WarehouseStaff): void {
@@ -402,7 +416,6 @@ export class Warehouses {
 
   deleteWarehouse(warehouse: Warehouse): void {
     if (confirm(`Are you sure you want to delete warehouse "${warehouse.warehouse_name}"?`)) {
-      // Also remove associated staff
       this.warehouseStaff = this.warehouseStaff.filter(s => s.warehouse_id !== warehouse.warehouse_id);
       
       const index = this.warehouses.indexOf(warehouse);
@@ -417,23 +430,30 @@ export class Warehouses {
   }
 
   saveWarehouse(): void {
-    // Validate required fields
-    if (!this.warehouseForm.warehouse_name || !this.warehouseForm.warehouse_code) {
-      this.snackBar.open('Warehouse Name and Code are required', 'Close', { duration: 3000 });
+    if (this.warehouseForm.invalid) {
+      // Mark all fields as touched to show validation errors
+      Object.keys(this.warehouseForm.controls).forEach(key => {
+        const control = this.warehouseForm.get(key);
+        control?.markAsTouched();
+      });
+      
+      this.snackBar.open('Please fill all required fields', 'Close', { duration: 3000 });
       return;
     }
 
+    const formData = this.warehouseForm.value;
+
     if (this.isEditMode) {
       // Update existing warehouse
-      const index = this.warehouses.findIndex(w => w.warehouse_id === this.warehouseForm.warehouse_id);
+      const index = this.warehouses.findIndex(w => w.warehouse_id === formData.warehouse_id);
       if (index > -1) {
-        this.warehouses[index] = { ...this.warehouseForm };
+        this.warehouses[index] = { ...formData };
         this.snackBar.open('Warehouse updated successfully', 'Close', { duration: 3000 });
       }
     } else {
       // Create new warehouse
       const newWarehouse: Warehouse = {
-        ...this.warehouseForm,
+        ...formData,
         warehouse_id: this.warehouses.length + 1,
         created_date: new Date().toISOString()
       };
@@ -452,7 +472,7 @@ export class Warehouses {
 
   closeModal(): void {
     this.showModal = false;
-    this.warehouseForm = this.getEmptyWarehouseForm();
+    this.warehouseForm.reset();
   }
 
   onModalBackdropClick(event: MouseEvent): void {
@@ -465,6 +485,7 @@ export class Warehouses {
     this.showStaffModal = false;
     this.selectedWarehouse = null;
     this.warehouseStaff = [];
+    this.staffForm.reset();
   }
 
   onStaffModalBackdrop(event: MouseEvent): void {
@@ -479,5 +500,27 @@ export class Warehouses {
     this.loadUsers();
     this.loadWarehouseStaff();
     this.snackBar.open('Data refreshed', 'Close', { duration: 2000 });
+  }
+
+  // Helper methods for validation
+  isFieldInvalid(fieldName: string): boolean {
+    const field = this.warehouseForm.get(fieldName);
+    return field ? (field.invalid && (field.dirty || field.touched)) : false;
+  }
+
+  getFieldError(fieldName: string): string {
+    const field = this.warehouseForm.get(fieldName);
+    if (field?.errors) {
+      if (field.errors['required']) {
+        return 'This field is required';
+      }
+      if (field.errors['minlength']) {
+        return `Minimum ${field.errors['minlength'].requiredLength} characters required`;
+      }
+      if (field.errors['email']) {
+        return 'Please enter a valid email address';
+      }
+    }
+    return '';
   }
 }

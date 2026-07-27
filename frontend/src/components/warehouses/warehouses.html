@@ -186,24 +186,46 @@
       </div>
 
       <!-- Tab Content -->
-      <div class="tab-content">
+      <form [formGroup]="warehouseForm">
         <!-- Basic Info Tab -->
         <div *ngIf="activeTab === 'basic'" class="tab-pane">
           <div class="form-row">
             <div class="form-group">
-              <label><span class="material-icons">warehouse</span> Warehouse Name *</label>
-              <input type="text" [(ngModel)]="warehouseForm.warehouse_name" placeholder="Enter warehouse name">
+              <label>
+                <span class="material-icons">warehouse</span> 
+                Warehouse Name *
+              </label>
+              <input 
+                type="text" 
+                formControlName="warehouse_name" 
+                placeholder="Enter warehouse name"
+                [class.error]="isFieldInvalid('warehouse_name')"
+              >
+              <div *ngIf="isFieldInvalid('warehouse_name')" class="error-message">
+                {{ getFieldError('warehouse_name') }}
+              </div>
             </div>
             <div class="form-group">
-              <label><span class="material-icons">confirmation_number</span> Warehouse Code *</label>
-              <input type="text" [(ngModel)]="warehouseForm.warehouse_code" placeholder="e.g., WH001">
+              <label>
+                <span class="material-icons">confirmation_number</span> 
+                Warehouse Code *
+              </label>
+              <input 
+                type="text" 
+                formControlName="warehouse_code" 
+                placeholder="e.g., WH001"
+                [class.error]="isFieldInvalid('warehouse_code')"
+              >
+              <div *ngIf="isFieldInvalid('warehouse_code')" class="error-message">
+                {{ getFieldError('warehouse_code') }}
+              </div>
             </div>
           </div>
 
           <div class="form-row">
             <div class="form-group">
               <label><span class="material-icons">sell</span> Warehouse Type</label>
-              <select [(ngModel)]="warehouseForm.warehouse_type">
+              <select formControlName="warehouse_type">
                 <option value="">Select Type</option>
                 <option value="Central Warehouse">Central Warehouse</option>
                 <option value="Regional Warehouse">Regional Warehouse</option>
@@ -213,13 +235,13 @@
             </div>
             <div class="form-group">
               <label><span class="material-icons">event</span> Opening Date</label>
-              <input type="date" [(ngModel)]="warehouseForm.opening_date">
+              <input type="date" formControlName="opening_date">
             </div>
           </div>
 
           <div class="form-group">
             <label><span class="material-icons">description</span> Description</label>
-            <textarea rows="3" [(ngModel)]="warehouseForm.description" placeholder="Enter warehouse description"></textarea>
+            <textarea rows="3" formControlName="description" placeholder="Enter warehouse description"></textarea>
           </div>
         </div>
 
@@ -228,60 +250,92 @@
           <div class="form-row">
             <div class="form-group">
               <label><span class="material-icons">home</span> Address Line 1</label>
-              <input type="text" [(ngModel)]="warehouseForm.address_line1" placeholder="Street address">
+              <input type="text" formControlName="address_line1" placeholder="Street address">
             </div>
             <div class="form-group">
               <label><span class="material-icons">home</span> Address Line 2</label>
-              <input type="text" [(ngModel)]="warehouseForm.address_line2" placeholder="Apartment, suite, etc.">
+              <input type="text" formControlName="address_line2" placeholder="Apartment, suite, etc.">
             </div>
           </div>
 
           <div class="form-row">
             <div class="form-group">
-              <label><span class="material-icons">location_city</span> City *</label>
-              <input type="text" [(ngModel)]="warehouseForm.city" placeholder="City">
+              <label>
+                <span class="material-icons">location_city</span> 
+                City *
+              </label>
+              <input 
+                type="text" 
+                formControlName="city" 
+                placeholder="City"
+                [class.error]="isFieldInvalid('city')"
+              >
+              <div *ngIf="isFieldInvalid('city')" class="error-message">
+                {{ getFieldError('city') }}
+              </div>
             </div>
             <div class="form-group">
-              <label><span class="material-icons">map</span> State *</label>
-              <input type="text" [(ngModel)]="warehouseForm.state" placeholder="State">
+              <label>
+                <span class="material-icons">map</span> 
+                State *
+              </label>
+              <input 
+                type="text" 
+                formControlName="state" 
+                placeholder="State"
+                [class.error]="isFieldInvalid('state')"
+              >
+              <div *ngIf="isFieldInvalid('state')" class="error-message">
+                {{ getFieldError('state') }}
+              </div>
             </div>
           </div>
 
           <div class="form-row">
             <div class="form-group">
               <label><span class="material-icons">public</span> Country</label>
-              <input type="text" [(ngModel)]="warehouseForm.country" placeholder="Country">
+              <input type="text" formControlName="country" placeholder="Country">
             </div>
             <div class="form-group">
               <label><span class="material-icons">mail</span> Pincode</label>
-              <input type="text" [(ngModel)]="warehouseForm.pincode" placeholder="Pincode">
+              <input type="text" formControlName="pincode" placeholder="Pincode">
             </div>
           </div>
 
           <div class="form-row">
             <div class="form-group">
               <label><span class="material-icons">explore</span> Latitude</label>
-              <input type="number" step="0.00000001" [(ngModel)]="warehouseForm.latitude" placeholder="e.g., 17.3850">
+              <input type="number" step="0.00000001" formControlName="latitude" placeholder="e.g., 17.3850">
             </div>
             <div class="form-group">
               <label><span class="material-icons">explore</span> Longitude</label>
-              <input type="number" step="0.00000001" [(ngModel)]="warehouseForm.longitude" placeholder="e.g., 78.4867">
+              <input type="number" step="0.00000001" formControlName="longitude" placeholder="e.g., 78.4867">
             </div>
           </div>
 
           <div class="form-group">
             <label><span class="material-icons">person_outline</span> Contact Person</label>
-            <input type="text" [(ngModel)]="warehouseForm.contact_person" placeholder="Contact person name">
+            <input type="text" formControlName="contact_person" placeholder="Contact person name">
           </div>
 
           <div class="form-row">
             <div class="form-group">
               <label><span class="material-icons">phone</span> Contact Number</label>
-              <input type="text" [(ngModel)]="warehouseForm.contact_number" placeholder="Phone number">
+              <input type="text" formControlName="contact_number" placeholder="Phone number">
             </div>
             <div class="form-group">
-              <label><span class="material-icons">email</span> Email</label>
-              <input type="email" [(ngModel)]="warehouseForm.email" placeholder="Email address">
+              <label>
+                <span class="material-icons">email</span> Email
+              </label>
+              <input 
+                type="email" 
+                formControlName="email" 
+                placeholder="Email address"
+                [class.error]="isFieldInvalid('email')"
+              >
+              <div *ngIf="isFieldInvalid('email')" class="error-message">
+                {{ getFieldError('email') }}
+              </div>
             </div>
           </div>
         </div>
@@ -291,18 +345,29 @@
           <div class="form-row">
             <div class="form-group">
               <label><span class="material-icons">square_foot</span> Total Area (Sqft)</label>
-              <input type="number" [(ngModel)]="warehouseForm.total_area_sqft" placeholder="Area in sqft">
+              <input type="number" formControlName="total_area_sqft" placeholder="Area in sqft">
             </div>
             <div class="form-group">
-              <label><span class="material-icons">inventory_2</span> Storage Capacity *</label>
-              <input type="number" [(ngModel)]="warehouseForm.storage_capacity" placeholder="Maximum capacity">
+              <label>
+                <span class="material-icons">inventory_2</span> 
+                Storage Capacity *
+              </label>
+              <input 
+                type="number" 
+                formControlName="storage_capacity" 
+                placeholder="Maximum capacity"
+                [class.error]="isFieldInvalid('storage_capacity')"
+              >
+              <div *ngIf="isFieldInvalid('storage_capacity')" class="error-message">
+                {{ getFieldError('storage_capacity') }}
+              </div>
             </div>
           </div>
 
           <div class="form-row">
             <div class="form-group">
               <label><span class="material-icons">straighten</span> Storage Unit</label>
-              <select [(ngModel)]="warehouseForm.storage_unit">
+              <select formControlName="storage_unit">
                 <option value="">Select Unit</option>
                 <option value="Sqft">Square Feet</option>
                 <option value="Rack">Racks</option>
@@ -313,13 +378,13 @@
             </div>
             <div class="form-group">
               <label><span class="material-icons">layers</span> Number of Racks</label>
-              <input type="number" [(ngModel)]="warehouseForm.number_of_racks" placeholder="Total racks">
+              <input type="number" formControlName="number_of_racks" placeholder="Total racks">
             </div>
           </div>
 
           <div class="form-group">
             <label><span class="material-icons">grid_on</span> Number of Sections</label>
-            <input type="number" [(ngModel)]="warehouseForm.number_of_sections" placeholder="Total sections/zones">
+            <input type="number" formControlName="number_of_sections" placeholder="Total sections/zones">
           </div>
         </div>
 
@@ -328,7 +393,7 @@
           <div class="facilities-grid">
             <div class="facility-item">
               <label class="toggle-label">
-                <input type="checkbox" [(ngModel)]="warehouseForm.temperature_control">
+                <input type="checkbox" formControlName="temperature_control">
                 <span class="toggle-slider"></span>
                 <span class="toggle-text">
                   <span class="material-icons">thermostat</span>
@@ -339,7 +404,7 @@
 
             <div class="facility-item">
               <label class="toggle-label">
-                <input type="checkbox" [(ngModel)]="warehouseForm.cold_storage_available">
+                <input type="checkbox" formControlName="cold_storage_available">
                 <span class="toggle-slider"></span>
                 <span class="toggle-text">
                   <span class="material-icons">ac_unit</span>
@@ -350,7 +415,7 @@
 
             <div class="facility-item">
               <label class="toggle-label">
-                <input type="checkbox" [(ngModel)]="warehouseForm.security_available">
+                <input type="checkbox" formControlName="security_available">
                 <span class="toggle-slider"></span>
                 <span class="toggle-text">
                   <span class="material-icons">security</span>
@@ -362,7 +427,7 @@
 
           <div class="form-group">
             <label><span class="material-icons">schedule</span> Operating Hours</label>
-            <input type="text" [(ngModel)]="warehouseForm.operating_hours" placeholder="e.g., 9:00 AM - 6:00 PM">
+            <input type="text" formControlName="operating_hours" placeholder="e.g., 9:00 AM - 6:00 PM">
           </div>
         </div>
 
@@ -370,7 +435,7 @@
         <div *ngIf="activeTab === 'management'" class="tab-pane">
           <div class="form-group">
             <label><span class="material-icons">person_outline</span> Warehouse Manager</label>
-            <select [(ngModel)]="warehouseForm.warehouse_manager_id">
+            <select formControlName="warehouse_manager_id">
               <option value="">Select Manager</option>
               <option *ngFor="let manager of managers" [value]="manager.user_id">
                 {{ manager.firstname }} {{ manager.lastname }} ({{ manager.email }})
@@ -380,20 +445,20 @@
 
           <div class="form-group">
             <label><span class="material-icons">power_settings_new</span> Status</label>
-            <select [(ngModel)]="warehouseForm.is_active">
+            <select formControlName="is_active">
               <option [value]="true">Active</option>
               <option [value]="false">Inactive</option>
             </select>
           </div>
         </div>
-      </div>
+      </form>
     </div>
 
     <div class="modal-footer">
       <button class="btn btn-secondary" (click)="closeModal()">
         <span class="material-icons">close</span> Cancel
       </button>
-      <button class="btn btn-primary" (click)="saveWarehouse()">
+      <button class="btn btn-primary" (click)="saveWarehouse()" [disabled]="warehouseForm.invalid">
         <span class="material-icons">save</span>
         {{ isEditMode ? 'Update' : 'Create' }} Warehouse
       </button>
@@ -418,44 +483,74 @@
       <!-- Add Staff Form -->
       <div class="add-staff-form">
         <h3><span class="material-icons">person_add</span> Add New Staff Member</h3>
-        <div class="form-row">
-          <div class="form-group">
-            <label><span class="material-icons">person</span> Select User</label>
-            <select [(ngModel)]="newStaff.user_id">
-              <option value="">Select a user</option>
-              <option *ngFor="let user of availableUsers" [value]="user.user_id">
-                {{ user.firstname }} {{ user.lastname }} - {{ user.role }}
-              </option>
-            </select>
+        <form [formGroup]="staffForm">
+          <div class="form-row">
+            <div class="form-group">
+              <label>
+                <span class="material-icons">person</span> 
+                Select User *
+              </label>
+              <select 
+                formControlName="user_id"
+                [class.error]="sf['user_id'].invalid && sf['user_id'].touched"
+              >
+                <option value="">Select a user</option>
+                <option *ngFor="let user of availableUsers" [value]="user.user_id">
+                  {{ user.firstname }} {{ user.lastname }} - {{ user.role }}
+                </option>
+              </select>
+              <div *ngIf="sf['user_id'].invalid && sf['user_id'].touched" class="error-message">
+                Please select a user
+              </div>
+            </div>
+            <div class="form-group">
+              <label>
+                <span class="material-icons">work</span> 
+                Role in Warehouse *
+              </label>
+              <select 
+                formControlName="role_id"
+                [class.error]="sf['role_id'].invalid && sf['role_id'].touched"
+              >
+                <option value="">Select Role</option>
+                <option value="Manager">Warehouse Manager</option>
+                <option value="Supervisor">Supervisor</option>
+                <option value="Staff">Staff</option>
+                <option value="Delivery">Delivery Staff</option>
+                <option value="Maintenance">Maintenance</option>
+              </select>
+              <div *ngIf="sf['role_id'].invalid && sf['role_id'].touched" class="error-message">
+                Please select a role
+              </div>
+            </div>
           </div>
-          <div class="form-group">
-            <label><span class="material-icons">work</span> Role in Warehouse</label>
-            <select [(ngModel)]="newStaff.role_id">
-              <option value="">Select Role</option>
-              <option value="Manager">Warehouse Manager</option>
-              <option value="Supervisor">Supervisor</option>
-              <option value="Staff">Staff</option>
-              <option value="Delivery">Delivery Staff</option>
-              <option value="Maintenance">Maintenance</option>
-            </select>
+          <div class="form-row">
+            <div class="form-group">
+              <label>
+                <span class="material-icons">event</span> 
+                Assigned Date *
+              </label>
+              <input 
+                type="date" 
+                formControlName="assigned_date"
+                [class.error]="sf['assigned_date'].invalid && sf['assigned_date'].touched"
+              >
+              <div *ngIf="sf['assigned_date'].invalid && sf['assigned_date'].touched" class="error-message">
+                Please select a date
+              </div>
+            </div>
+            <div class="form-group">
+              <label><span class="material-icons">power_settings_new</span> Status</label>
+              <select formControlName="is_active">
+                <option [value]="true">Active</option>
+                <option [value]="false">Inactive</option>
+              </select>
+            </div>
           </div>
-        </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label><span class="material-icons">event</span> Assigned Date</label>
-            <input type="date" [(ngModel)]="newStaff.assigned_date">
-          </div>
-          <div class="form-group">
-            <label><span class="material-icons">power_settings_new</span> Status</label>
-            <select [(ngModel)]="newStaff.is_active">
-              <option [value]="true">Active</option>
-              <option [value]="false">Inactive</option>
-            </select>
-          </div>
-        </div>
-        <button class="btn btn-primary" (click)="addStaffToWarehouse()">
-          <span class="material-icons">person_add</span> Add Staff
-        </button>
+          <button class="btn btn-primary" (click)="addStaffToWarehouse()" [disabled]="staffForm.invalid">
+            <span class="material-icons">person_add</span> Add Staff
+          </button>
+        </form>
       </div>
 
       <!-- Staff List -->
@@ -473,7 +568,10 @@
             <div class="staff-details">
               <h4>{{ getStaffName(staff.user_id) }}</h4>
               <span class="staff-role">{{ staff.role_id }}</span>
-              <span class="staff-date"><span class="material-icons" style="font-size: 12px;">event</span> Joined: {{ staff.assigned_date | date:'mediumDate' }}</span>
+              <span class="staff-date">
+                <span class="material-icons" style="font-size: 12px;">event</span> 
+                Joined: {{ staff.assigned_date | date:'mediumDate' }}
+              </span>
             </div>
           </div>
           <div class="staff-actions">
