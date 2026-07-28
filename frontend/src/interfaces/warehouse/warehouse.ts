@@ -1,0 +1,34 @@
+export interface Warehouse {
+  warehouse_id?: number;
+  warehouse_name: string;
+  warehouse_code: string;
+  warehouse_type: string;
+  description: string;
+  contact_person: string;
+  contact_number: string;
+  email: string;
+  address_line1: string;
+  address_line2: string;
+  city: string;
+  state: string;
+  country: string;
+  pincode: string;
+  latitude: number;
+  longitude: number;
+  total_area_sqft: number;
+  storage_capacity: number;
+  storage_unit: string;
+  number_of_racks: number;
+  number_of_sections: number;
+  temperature_control: boolean;
+  cold_storage_available: boolean;
+  security_available: boolean;
+  warehouse_manager_id: number;
+  opening_date: string;
+  operating_hours: string;
+  is_active: boolean;
+  created_by?: number;
+  created_date?: string;
+  modified_by?: number;
+  modified_date?: string;
+}

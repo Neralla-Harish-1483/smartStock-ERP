@@ -1,5 +1,6 @@
 import os
 import smtplib
+import ssl
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from dotenv import load_dotenv
@@ -35,8 +36,11 @@ def send_email(to_email: str, subject: str, html_content: str, plain_content: st
         msg.attach(part2)
 
         # Send email
+        print("1. Creating SMTP")
         server = smtplib.SMTP("smtp.gmail.com", 587)
+        print("2. Starting TLS")
         server.starttls()
+        print("3. Logging in")
         server.login(EMAIL, PASSWORD)
         server.send_message(msg)
         server.quit()
