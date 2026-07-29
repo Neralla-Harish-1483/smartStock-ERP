@@ -248,11 +248,7 @@ export class Login {
         this.isLoading = false;
         
         if (res.status) {
-          localStorage.setItem("currentUser", JSON.stringify(res.user));
-          
-          if (this.rememberMe) {
-            localStorage.setItem("rememberMe", "true");
-          }
+          localStorage.setItem("token", res.access_token);
 
           this.snackBar.open(
             "Login Successful",
@@ -260,7 +256,10 @@ export class Login {
             { duration: 3000 }
           );
 
+          console.log("Routing started");
           this.router.navigate(['/home']);
+          console.log("Routing Failed");
+          
         } else {
           this.snackBar.open(
             res.message || "Invalid credentials",

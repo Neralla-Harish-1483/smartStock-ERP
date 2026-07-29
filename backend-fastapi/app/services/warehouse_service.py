@@ -176,6 +176,7 @@ def GenerateWarehouseUniqueCode(db: Session):
         "status": True,
         "uniquecode": f"WH{next_id:03d}"
     }
+    
 def GetWarehouseType(db: Session):
     warehouse_types = (
         db.query(

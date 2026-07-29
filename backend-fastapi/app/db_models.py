@@ -1,17 +1,111 @@
-from sqlalchemy import (
-    Column,
-    Integer,
-    String,
-    Boolean,
-    DateTime,
-    Date,
-    Float
-)
+from sqlalchemy import (Column,Integer,String,Boolean,DateTime,Date,Float,ForeignKey)
+from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.env import Base
 from app.env import Base
 from sqlalchemy.sql import func
 
+class TRoles(Base):
+
+    __tablename__ = "t_roles"
+
+    role_id = Column(Integer, primary_key=True, index=True)
+    role_name = Column(String(100), unique=True, nullable=False)
+    role_description = Column(String(255))
+    is_active = Column(Boolean, default=True)
+
+    created_by = Column(Integer)
+
+    created_date = Column(
+        DateTime(timezone=True),
+        server_default=func.now()
+    )
+
+    modified_by = Column(Integer)
+
+    modified_date = Column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now()
+    )
+
+    restrict_role = Column(Boolean, default=False)
+
+    role_permissions = relationship(
+        "TRolePermissions",
+        back_populates="role"
+    )
+
+    users = relationship(
+        "TUsers",
+        back_populates="role_master"
+    )
+class TPermissions(Base):
+
+    __tablename__ = "t_permissions"
+
+    permission_id = Column(
+        Integer,
+        primary_key=True,
+        index=True
+    )
+
+    permission_name = Column(
+        String(150),
+        nullable=False
+    )
+
+    module_name = Column(
+        String(150),
+        nullable=False
+    )
+
+    description = Column(
+        String(255)
+    )
+
+    role_permissions = relationship(
+        "TRolePermissions",
+        back_populates="permission"
+    )
+    
+class TRolePermissions(Base):
+
+    __tablename__ = "t_role_permissions"
+
+    role_permission_id = Column(Integer, primary_key=True, index=True)
+
+    role_id = Column(
+        Integer,
+        ForeignKey("t_roles.role_id"),
+        nullable=False
+    )
+
+    permission_id = Column(
+        Integer,
+        ForeignKey("t_permissions.permission_id"),
+        nullable=False
+    )
+
+    can_view = Column(Boolean, default=False)
+    can_add = Column(Boolean, default=False)
+    can_edit = Column(Boolean, default=False)
+    can_delete = Column(Boolean, default=False)
+    can_approve = Column(Boolean, default=False)
+
+    # -----------------------------
+    # Relationships
+    # -----------------------------
+
+    role = relationship(
+        "TRoles",
+        back_populates="role_permissions"
+    )
+
+    permission = relationship(
+        "TPermissions",
+        back_populates="role_permissions"
+    )
 
 class TUsers(Base):
 
@@ -19,28 +113,29 @@ class TUsers(Base):
 
     userid = Column(Integer, primary_key=True, index=True)
 
-    username = Column(String(150), unique=True, nullable=False)
+    username = Column(String(150), unique=True)
 
-    firstname = Column(String(100), nullable=False)
+    firstname = Column(String(100))
 
     lastname = Column(String(100))
 
     mobilenumber = Column(String(15))
 
-    password = Column(String(255), nullable=False)
+    password = Column(String(255))
 
-    role = Column(String(50), nullable=False)
+    role = Column(String(50))
+
+    role_id = Column(
+        Integer,
+        ForeignKey("t_roles.role_id")
+    )
 
     isactive = Column(Boolean, default=True)
 
-    createddate = Column(DateTime(timezone=True), server_default=func.now())
-
-    modifieddate = Column(
-        DateTime(timezone=True),
-        server_default=func.now(),
-        onupdate=func.now()
+    role_master = relationship(
+        "TRoles",
+        back_populates="users"
     )
-
 
 class TWarehouse(Base):
 
