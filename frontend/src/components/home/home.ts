@@ -5,29 +5,54 @@ import { AuthService } from '../../services/login.service/auth.service';
 
 @Component({
   selector: 'app-home',
-  imports: [CommonModule,RouterModule],
+  imports: [CommonModule, RouterModule],
   templateUrl: './home.html',
   styleUrl: './home.css',
 })
-export class Home {
-   isSidebarCollapsed: boolean = false;
+export class Home implements OnInit {
+  isSidebarCollapsed: boolean = false;
   isSidebarOpen: boolean = true;
   showUserMenu: boolean = false;
   userData: any = null;
   currentPageTitle: string = 'Dashboard';
   isMobile: boolean = false;
 
-  constructor(private router: Router,
-    private apiService:AuthService
+  constructor(
+    private router: Router,
+    private apiService: AuthService
   ) {}
 
   ngOnInit(): void {
-    // Check if user is logged in
-    const userData = localStorage.getItem('currentUser');
-    if (userData) {
-      this.userData = JSON.parse(userData);
-    } else {
+    const token = localStorage.getItem('token');
+    if (!token) {
       this.router.navigate(['/login']);
+      return;
+    }
+
+    try {
+      const decodedToken = this.decodeToken(token);
+      if (decodedToken) {
+        this.userData = {
+          userid: decodedToken.userid,
+          username: decodedToken.username,
+          firstname: decodedToken.firstname,
+          lastname: decodedToken.lastname,
+          mobilenumber: decodedToken.mobilenumber,
+          role: decodedToken.role,
+          isactive: decodedToken.isactive
+        };
+        console.log('User data from token:', this.userData);
+      } else {
+        // Invalid token
+        localStorage.removeItem('token');
+        this.router.navigate(['/login']);
+        return;
+      }
+    } catch (error) {
+      console.error('Error decoding token:', error);
+      localStorage.removeItem('token');
+      this.router.navigate(['/login']);
+      return;
     }
 
     // Update page title on route change
@@ -39,6 +64,59 @@ export class Home {
 
     // Check if mobile
     this.checkMobile();
+  }
+
+  private decodeToken(token: string): any {
+    try {
+      // Split the token into parts
+      const parts = token.split('.');
+      if (parts.length !== 3) {
+        throw new Error('Invalid token format');
+      }
+
+      // Decode the payload (second part)
+      const payload = parts[1];
+      const decoded = atob(payload);
+      return JSON.parse(decoded);
+    } catch (error) {
+      console.error('Error decoding token:', error);
+      return null;
+    }
+  }
+
+  getUserDisplayName(): string {
+    if (this.userData) {
+      return `${this.userData.firstname || ''} ${this.userData.lastname || ''}`.trim() || this.userData.username || 'User';
+    }
+    return 'User';
+  }
+  getUserInitials(): string {
+    if (this.userData) {
+      const first = this.userData.firstname?.charAt(0) || '';
+      const last = this.userData.lastname?.charAt(0) || '';
+      return (first + last).toUpperCase() || 'U';
+    }
+    return 'U';
+  }
+
+  getRoleBadgeClass(): string {
+    if (!this.userData) return 'badge-secondary';
+    
+    const role = this.userData.role?.toUpperCase() || '';
+    switch(role) {
+      case 'ADMIN':
+      case 'SUPER ADMIN':
+        return 'badge-danger';
+      case 'MANAGER':
+        return 'badge-warning';
+      case 'WAREHOUSE MANAGER':
+      case 'INVENTORY MANAGER':
+        return 'badge-info';
+      case 'EMPLOYEE':
+        return 'badge-success';
+      default:
+        return 'badge-secondary';
+    }
   }
 
   @HostListener('window:resize')
@@ -72,9 +150,6 @@ export class Home {
     this.currentPageTitle = titles[url] || 'Dashboard';
   }
 
-  /**
-   * Toggle sidebar collapse
-   */
   toggleSidebar(): void {
     if (this.isMobile) {
       this.isSidebarOpen = !this.isSidebarOpen;
@@ -83,77 +158,56 @@ export class Home {
     }
   }
 
-  /**
-   * Toggle user menu dropdown
-   */
   toggleUserMenu(): void {
     this.showUserMenu = !this.showUserMenu;
   }
 
-  /**
-   * Close user menu
-   */
   closeUserMenu(): void {
     this.showUserMenu = false;
   }
 
-  /**
-   * Handle search
-   */
   onSearch(event: any): void {
     const query = event.target.value.trim();
     if (query) {
       console.log('Searching for:', query);
-      // Implement search logic here
     }
   }
 
-  /**
-   * Navigate to section
-   */
   navigateTo(section: string): void {
     this.showUserMenu = false;
-    // Handle navigation for profile/settings
     console.log('Navigate to:', section);
   }
 
-  /**
-   * Logout user
-   */
   logout(): void {
+    // Get userid from decoded token
+    const token = localStorage.getItem('token');
+    let userid = null;
+    
+    if (token) {
+      const decoded = this.decodeToken(token);
+      userid = decoded?.userid || null;
+    }
 
-  const currentUser = JSON.parse(localStorage.getItem('currentUser') || '{}');
+    const logoutRequest = {
+      userid: userid
+    };
 
-  const logoutRequest = {
-    userid: currentUser.userid
-  };
-  
-
-  this.apiService.logout(logoutRequest).subscribe({
-    next: (response) => {
-
-      console.log(response);
-
-      if (response) {
-        localStorage.removeItem('currentUser');
+    this.apiService.logout(logoutRequest).subscribe({
+      next: (response) => {
+        console.log('Logout response:', response);
+        // Clear token regardless of response
+        localStorage.removeItem('token');
+        this.router.navigate(['/login']);
+      },
+      error: (error) => {
+        console.error('Logout failed', error);
+        // Still clear local session
+        localStorage.removeItem('token');
         this.router.navigate(['/login']);
       }
+    });
+  }
 
-    },
-    error: (error) => {
-      console.error("Logout failed", error);
-
-      // Still clear local session
-      localStorage.removeItem('currentUser');
-      this.router.navigate(['/login']);
-    }
-  });
-
-}
-
-  /**
-   * Close dropdown on outside click
-   */
   @HostListener('document:click', ['$event'])
   onDocumentClick(event: MouseEvent): void {
     const target = event.target as HTMLElement;

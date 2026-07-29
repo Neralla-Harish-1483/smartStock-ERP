@@ -1,0 +1,35 @@
+import { Injectable } from "@angular/core";
+import {ApiService} from "../api.service"
+import { HttpClient } from '@angular/common/http';
+
+@Injectable({
+    providedIn: 'root'
+})
+export class WarehouseService{
+    constructor(private api:ApiService,private http:HttpClient){}
+
+    createWarehouse(data:any){
+        return this.api.post("/createwh",data);
+    }
+
+    getWarehouseDetails(){
+        return this.api.get("/getwh")
+    }
+
+    generatedWarehouseCode(){
+        return this.api.get("/getwc")
+    }
+    warehouseTypes(){
+        return this.api.get("/getwt")
+    }
+    validatePincode(pincode: string) {
+        return this.http.get(`https://api.postalpincode.in/pincode/${pincode}`);
+    }
+    checkingexistPincode(pincode: string){
+        return this.api.post("/existpc",{ pincode })
+    }
+    deletewarehouse(warehouse_id: number){
+        return this.api.post("/dwh",{warehouse_id})
+    }
+}
+

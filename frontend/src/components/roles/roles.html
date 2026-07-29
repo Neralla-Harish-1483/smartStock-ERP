@@ -1,1 +1,235 @@
-<p>roles works!</p>
+<!-- role-management.component.html -->
+<div class="role-container">
+  <!-- Header -->
+  <div class="page-header">
+    <div class="header-left">
+      <h1>
+        <span class="material-icons">admin_panel_settings</span>
+        Role Management
+      </h1>
+      <p class="subtitle">Manage user roles and their permissions</p>
+    </div>
+    <div class="header-right">
+      <button class="btn btn-primary" (click)="openCreateRole()">
+        <span class="material-icons">add</span> New Role
+      </button>
+      <button class="btn btn-outline" (click)="refreshData()">
+        <span class="material-icons">refresh</span> Refresh
+      </button>
+    </div>
+  </div>
+
+  <!-- Stats Cards -->
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-icon" style="background: #ebf5ff; color: #3b82f6;">
+        <span class="material-icons">admin_panel_settings</span>
+      </div>
+      <div class="stat-info">
+        <h3>{{ totalRoles }}</h3>
+        <p>Total Roles</p>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon" style="background: #f0fdf4; color: #22c55e;">
+        <span class="material-icons">check_circle</span>
+      </div>
+      <div class="stat-info">
+        <h3>{{ activeRoles }}</h3>
+        <p>Active Roles</p>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon" style="background: #fee2e2; color: #ef4444;">
+        <span class="material-icons">cancel</span>
+      </div>
+      <div class="stat-info">
+        <h3>{{ inactiveRoles }}</h3>
+        <p>Inactive Roles</p>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon" style="background: #fef3c7; color: #f59e0b;">
+        <span class="material-icons">people</span>
+      </div>
+      <div class="stat-info">
+        <h3>{{ totalRoles * 2 }}</h3>
+        <p>Total Users</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Search & Filter -->
+  <div class="search-filter-bar">
+    <div class="search-box">
+      <span class="material-icons">search</span>
+      <input 
+        type="text" 
+        placeholder="Search roles..." 
+        [(ngModel)]="searchTerm"
+        (input)="onSearch()"
+      >
+    </div>
+    <div class="filter-group">
+      <select [(ngModel)]="filterStatus" (change)="onFilterChange()">
+        <option value="">All Status</option>
+        <option value="active">Active</option>
+        <option value="inactive">Inactive</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Loading State -->
+  <div *ngIf="isLoading" class="loading-state">
+    <span class="material-icons spinning">refresh</span>
+    <p>Loading roles...</p>
+  </div>
+
+  <!-- Role Grid -->
+  <div *ngIf="!isLoading" class="role-grid">
+    <div *ngFor="let role of filteredRoles" class="role-card">
+      <div class="card-header">
+        <div class="role-info">
+          <div class="role-icon">
+            <span class="material-icons">shield</span>
+          </div>
+          <div class="role-details">
+            <h3>{{ role.role_name }}</h3>
+            <span class="role-id">ID: {{ role.role_id }}</span>
+          </div>
+        </div>
+        <span class="status-badge" [class.active]="role.is_active">
+          {{ role.is_active ? 'Active' : 'Inactive' }}
+        </span>
+      </div>
+      
+      <div class="card-body">
+        <p class="role-description">{{ role.role_description }}</p>
+        <div class="role-meta">
+          <span class="meta-item" *ngIf="role.restrict_role">
+            <span class="material-icons">lock</span>
+            System Role
+          </span>
+          <span class="meta-item">
+            <span class="material-icons">people</span>
+            {{ getRoleUsers(role.role_id!) }} Users
+          </span>
+          <span class="meta-item">
+            <span class="material-icons">calendar_today</span>
+            {{ role.created_date | date:'mediumDate' }}
+          </span>
+        </div>
+      </div>
+
+      <div class="card-footer">
+        <button class="btn-icon btn-icon-view" (click)="viewRole(role)" title="View Details">
+          <span class="material-icons">visibility</span>
+        </button>
+        <button class="btn-icon btn-icon-edit" (click)="editRole(role)" title="Edit" [disabled]="role.restrict_role">
+          <span class="material-icons">edit</span>
+        </button>
+        <button class="btn-icon" [class.btn-icon-toggle-on]="role.is_active" [class.btn-icon-toggle-off]="!role.is_active" 
+                (click)="toggleRoleStatus(role)" 
+                [title]="role.is_active ? 'Deactivate' : 'Activate'"
+                [disabled]="role.restrict_role">
+          <span class="material-icons">{{ role.is_active ? 'toggle_on' : 'toggle_off' }}</span>
+        </button>
+        <button class="btn-icon btn-icon-delete" (click)="deleteRole(role)" title="Delete" [disabled]="role.restrict_role">
+          <span class="material-icons">delete</span>
+        </button>
+      </div>
+    </div>
+
+    <div *ngIf="filteredRoles.length === 0" class="empty-state">
+      <span class="material-icons" style="font-size: 48px;">admin_panel_settings</span>
+      <h3>No Roles Found</h3>
+      <p>Click "New Role" to create your first role</p>
+    </div>
+  </div>
+</div>
+
+<!-- Create/Edit Role Modal -->
+<div class="modal" *ngIf="showModal" (click)="onModalBackdropClick($event)">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2>
+        <span class="material-icons">admin_panel_settings</span>
+        {{ isEditMode ? 'Edit Role' : 'Create New Role' }}
+      </h2>
+      <button class="close-btn" (click)="closeModal()">
+        <span class="material-icons">close</span>
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <form [formGroup]="roleForm">
+        <div class="form-group">
+          <label>
+            <span class="material-icons">badge</span> 
+            Role Name *
+          </label>
+          <input 
+            type="text" 
+            formControlName="role_name" 
+            placeholder="Enter role name (e.g., Warehouse Manager)"
+            [class.error]="isFieldInvalid('role_name')"
+          >
+          <div *ngIf="isFieldInvalid('role_name')" class="error-message">
+            {{ getFieldError('role_name') }}
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>
+            <span class="material-icons">description</span> 
+            Role Description *
+          </label>
+          <textarea 
+            rows="4" 
+            formControlName="role_description" 
+            placeholder="Describe the role and its responsibilities"
+            [class.error]="isFieldInvalid('role_description')"
+          ></textarea>
+          <div *ngIf="isFieldInvalid('role_description')" class="error-message">
+            {{ getFieldError('role_description') }}
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label><span class="material-icons">power_settings_new</span> Status</label>
+            <select formControlName="is_active">
+              <option [value]="true">Active</option>
+              <option [value]="false">Inactive</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label><span class="material-icons">lock</span> Restrict Role</label>
+            <select formControlName="restrict_role">
+              <option [value]="false">No</option>
+              <option [value]="true">Yes (Cannot be deleted/modified)</option>
+            </select>
+          </div>
+        </div>
+
+        <div *ngIf="isEditMode" class="form-info">
+          <span class="material-icons">info</span>
+          <div>
+            <p><strong>Role ID:</strong> {{ roleForm.get('role_id')?.value }}</p>
+            <p><strong>Created:</strong> {{ roleForm.get('created_date')?.value | date:'medium' }}</p>
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn btn-secondary" (click)="closeModal()">
+        <span class="material-icons">close</span> Cancel
+      </button>
+      <button class="btn btn-primary" (click)="saveRole()" [disabled]="roleForm.invalid">
+        <span class="material-icons">save</span>
+        {{ isEditMode ? 'Update' : 'Create' }} Role
+      </button>
+    </div>
+  </div>
+</div>

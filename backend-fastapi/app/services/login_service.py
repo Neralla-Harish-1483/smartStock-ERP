@@ -1,7 +1,8 @@
 from sqlalchemy.orm import Session
 import bcrypt
+from app.utils.token import create_access_token
 
-from app.db_models import TUsers
+from app.db_models import TUsers,TRolePermissions
 from app.models.loginModels.login import (
     EmailRequest,
     LoginRequest,
@@ -159,7 +160,6 @@ def reset_password_service(
 ###########################################################
 # LOGIN
 ###########################################################
-
 def login_service(
     request: LoginRequest,
     db: Session
@@ -169,6 +169,7 @@ def login_service(
 
     try:
 
+        # Check User
         user = (
             db.query(TUsers)
             .filter(TUsers.username == request.username)
@@ -176,42 +177,90 @@ def login_service(
         )
 
         if user is None:
-
             return {
                 "status": False,
                 "message": "User Not Found"
             }
 
+        # Validate Password
         password_valid = bcrypt.checkpw(
             request.password.encode(),
             user.password.encode()
         )
 
         if not password_valid:
-
             return {
                 "status": False,
                 "message": "Invalid Password"
             }
 
+        # Update Login Status
         user.isactive = True
 
         db.add(user)
         db.commit()
         db.refresh(user)
 
+        # ---------------------------------------------
+        # Fetch Role Permissions
+        # ---------------------------------------------
+
+        role_permissions = (
+            db.query(TRolePermissions)
+            .filter(TRolePermissions.role_id == user.role_id)
+            .all()
+        )
+
+        permissions = []
+
+        for permission in role_permissions:
+
+            permissions.append({
+
+                "role_permission_id": permission.role_permission_id,
+
+                "role_id": permission.role_id,
+
+                "permission_id": permission.permission_id,
+
+                "can_view": permission.can_view,
+
+                "can_add": permission.can_add,
+
+                "can_edit": permission.can_edit,
+
+                "can_delete": permission.can_delete,
+
+                "can_approve": permission.can_approve
+
+            })
+
+        # ---------------------------------------------
+        # Create JWT Token
+        # ---------------------------------------------
+
+        token_data = {
+            "userid": user.userid,
+            "username": user.username,
+            "firstname": user.firstname,
+            "lastname": user.lastname,
+            "mobilenumber": user.mobilenumber,
+            "role_id": user.role_id,
+            "permissions": permissions
+        }
+
+        access_token = create_access_token(token_data)
+
         return {
+
             "status": True,
+
             "message": "Login Successful",
-            "user": {
-                "userid": user.userid,
-                "username": user.username,
-                "firstname": user.firstname,
-                "lastname": user.lastname,
-                "mobilenumber": user.mobilenumber,
-                "role": user.role,
-                "isactive": user.isactive,
-            }
+
+            "access_token": access_token,
+
+            "token_type": "Bearer"
+
         }
 
     except Exception as e:
@@ -219,10 +268,12 @@ def login_service(
         db.rollback()
 
         return {
-            "status": False,
-            "message": str(e)
-        }
 
+            "status": False,
+
+            "message": str(e)
+
+        }
 
 ###########################################################
 # LOGOUT
