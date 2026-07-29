@@ -53,3 +53,9 @@ class WarehouseResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+class PincodeResponse(BaseModel):
+    pincode : str
+
+class DeleteWarehouseResponse(BaseModel):
+    warehouse_id : int

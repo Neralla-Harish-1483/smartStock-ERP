@@ -34,7 +34,7 @@ export class Warehouses implements OnInit {
   searchTerm: string = '';
   filterType: string = '';
   filterStatus: string = '';
-  
+
   // Form Groups
   warehouseForm!: FormGroup;
   staffForm!: FormGroup;
@@ -399,20 +399,62 @@ export class Warehouses implements OnInit {
     this.applyFilter(); // ✅ Refresh the list
   }
 
-  deleteWarehouse(warehouse: Warehouse): void {
-    if (confirm(`Are you sure you want to delete warehouse "${warehouse.warehouse_name}"?`)) {
-      this.warehouseStaff = this.warehouseStaff.filter(s => s.warehouse_id !== warehouse.warehouse_id);
-      
-      const index = this.warehouses.indexOf(warehouse);
-      if (index > -1) {
-        this.warehouses.splice(index, 1);
-        this.applyFilter();
-        this.updateStats();
-        this.updateStaffCount();
-        this.snackBar.open('Warehouse deleted successfully', 'Close', { duration: 3000 });
-      }
-    }
+  deleteWarehouse(warehouse_id: number): void {
+
+  const warehouse = this.warehouses.find(
+    w => w.warehouse_id === warehouse_id
+  );
+
+  if (!warehouse) {
+    return;
   }
+
+  if (confirm(`Are you sure you want to delete warehouse "${warehouse.warehouse_name}"?`)) {
+
+    // Call backend API here
+    this.apiService.deletewarehouse(warehouse_id).subscribe({
+      next: (res: any) => {
+
+        if (res.status) {
+
+          this.warehouseStaff = this.warehouseStaff.filter(
+            s => s.warehouse_id !== warehouse_id
+          );
+
+          this.warehouses = this.warehouses.filter(
+            w => w.warehouse_id !== warehouse_id
+          );
+
+          this.applyFilter();
+          this.updateStats();
+          this.updateStaffCount();
+
+          this.snackBar.open(
+            "Warehouse deleted successfully",
+            "Close",
+            { duration: 3000 }
+          );
+
+        } else {
+
+          this.snackBar.open(
+            res.message,
+            "Close",
+            { duration: 3000 }
+          );
+
+        }
+      },
+      error: () => {
+        this.snackBar.open(
+          "Error deleting warehouse",
+          "Close",
+          { duration: 3000 }
+        );
+      }
+    });
+  }
+}
 
   saveWarehouse(): void {
     if (this.warehouseForm.invalid) {
@@ -593,9 +635,21 @@ validatePincode(): void {
 
       if (res[0].Status === "Success") {
 
-        this.snackBar.open("Valid PIN Code", "OK", {
-          duration: 2000
-        });
+        this.apiService.checkingexistPincode(pincode).subscribe({
+          next:(res:any)=>{
+            if(!res.status){
+              this.snackBar.open("PIN Code Already Exists","Ok",{duration:2000})
+            }
+            else{
+              this.snackBar.open("Valid PIN Code", "OK", {
+                duration: 2000
+              });
+            }
+          },
+          error:()=>{
+            this.snackBar.open("Error Processing Request","Ok",{duration:2000})
+          }
+        })
 
       } else {
 

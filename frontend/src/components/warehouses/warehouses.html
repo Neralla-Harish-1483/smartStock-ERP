@@ -138,7 +138,10 @@
                 [title]="warehouse.is_active ? 'Deactivate' : 'Activate'">
           <span class="material-icons">{{ warehouse.is_active ? 'toggle_on' : 'toggle_off' }}</span>
         </button>
-        <button class="btn-icon btn-icon-delete" (click)="deleteWarehouse(warehouse)" title="Delete">
+        <button
+          class="btn-icon btn-icon-delete"
+          (click)="deleteWarehouse(warehouse.warehouse_id!)"
+          title="Delete">
           <span class="material-icons">delete</span>
         </button>
       </div>

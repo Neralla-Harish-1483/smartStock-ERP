@@ -25,5 +25,11 @@ export class WarehouseService{
     validatePincode(pincode: string) {
         return this.http.get(`https://api.postalpincode.in/pincode/${pincode}`);
     }
+    checkingexistPincode(pincode: string){
+        return this.api.post("/existpc",{ pincode })
+    }
+    deletewarehouse(warehouse_id: number){
+        return this.api.post("/dwh",{warehouse_id})
+    }
 }
 

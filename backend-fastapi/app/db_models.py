@@ -106,6 +106,8 @@ class TWarehouse(Base):
 
     is_active = Column(Boolean, default=True)
 
+    is_deleted = Column(Boolean, default = False)
+
     created_by = Column(Integer)
 
     created_date = Column(

@@ -4,10 +4,10 @@ from sqlalchemy.orm import Session
 from app.env import get_db
 
 from app.models.warehouses.models_warehouses import(
-    WarehouseResponse
+    WarehouseResponse,PincodeResponse,DeleteWarehouseResponse
 )
 
-from app.services.warehouse_service import (CreateWarehouse,GetWarehouseDetails,GenerateWarehouseUniqueCode,GetWarehouseType)
+from app.services.warehouse_service import (CreateWarehouse,GetWarehouseDetails,GenerateWarehouseUniqueCode,GetWarehouseType,CheckingExistingPincode,DeleteWarehouse)
 
 router = APIRouter()
 
@@ -28,3 +28,11 @@ def generateWarehouseCode(db: Session = Depends(get_db)):
 @router.get("/getwt")
 def getWarehouseTypes(db: Session = Depends(get_db)):
     return GetWarehouseType(db)
+
+@router.post("/existpc")
+def checkExistingPincode(request: PincodeResponse,db: Session = Depends(get_db)):
+    return CheckingExistingPincode(request,db)
+
+@router.post("/dwh")
+def deleteWarehouse(request: DeleteWarehouseResponse, db: Session = Depends(get_db)):
+    return DeleteWarehouse(request,db)

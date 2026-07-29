@@ -1,6 +1,6 @@
 from sqlalchemy.orm import Session
 
-from app.models.warehouses.models_warehouses import (WarehouseResponse)
+from app.models.warehouses.models_warehouses import (WarehouseResponse,PincodeResponse,DeleteWarehouseResponse)
 from app.db_models import TWarehouse,TWarehouseTypes
 
 def CreateWarehouse(request: WarehouseResponse, db: Session):
@@ -80,7 +80,11 @@ def GetWarehouseDetails(db: Session):
 
     try:
 
-        warehouses = db.query(TWarehouse).all()
+        warehouses = (
+            db.query(TWarehouse)
+            .filter(TWarehouse.is_deleted == False)
+            .all()
+        )
 
         if not warehouses:
             return {
@@ -192,3 +196,75 @@ def GetWarehouseType(db: Session):
             for warehouse in warehouse_types
         ]
     }
+
+
+def CheckingExistingPincode(request: PincodeResponse, db: Session):
+
+    print("Checking Existing Pincode Service Called")
+
+    try:
+
+        warehouse = (
+            db.query(TWarehouse)
+            .filter(TWarehouse.pincode == request.pincode)
+            .first()
+        )
+
+        if warehouse:
+
+            return {
+                "status": False,
+                "message": "Pincode already exists"
+            }
+
+        return {
+            "status": True,
+            "message": "Valid Pincode"
+        }
+
+    except Exception as e:
+
+        return {
+            "status": False,
+            "message": str(e)
+        }
+
+def DeleteWarehouse(request: DeleteWarehouseResponse, db: Session):
+
+    print("Delete Warehouse Service Called")
+
+    try:
+
+        warehouse = (
+            db.query(TWarehouse)
+            .filter(
+                TWarehouse.warehouse_id == request.warehouse_id
+            )
+            .first()
+        )
+
+        if warehouse is None:
+            return {
+                "status": False,
+                "message": "Warehouse not found"
+            }
+
+        warehouse.is_deleted = True
+
+        db.add(warehouse)
+        db.commit()
+        db.refresh(warehouse)
+
+        return {
+            "status": True,
+            "message": "Warehouse deactivated successfully"
+        }
+
+    except Exception as e:
+
+        db.rollback()
+
+        return {
+            "status": False,
+            "message": str(e)
+        }
