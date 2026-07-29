@@ -86,3 +86,31 @@ def get_category_types():
 def get_units():
     print("get_units is calling from the routes")
     return get_units_service()
+
+# ============================================================
+# GET CATEGORY IDs AND CODES (lightweight)
+# ============================================================
+@router.get("/categories/ids")
+def get_category_ids_and_codes(
+    limit: Optional[int] = Query(10, description="Number of latest categories to return"),
+    db: Session = Depends(get_db)
+):
+    print(f"/categories/ids called with limit={limit}")
+    try:
+        categories = (
+            db.query(TCategory.category_id, TCategory.category_code)
+            .filter(TCategory.is_active == True)
+            .order_by(TCategory.category_id.desc())
+            .limit(limit)
+            .all()
+        )
+        return {
+            "status": True,
+            "message": "Category IDs and codes fetched successfully",
+            "data": [{"category_id": c[0], "category_code": c[1]} for c in categories]
+        }
+    except Exception as e:
+        return {
+            "status": False,
+            "message": str(e)
+        }
