@@ -225,3 +225,96 @@ class TWarehouseTypes(Base):
     warehouse_type_id = Column(Integer, primary_key=True, index=True)
     warehouse_description = Column(String)
     is_active = Column(Boolean)
+
+# ============================================================
+# NEW CATEGORY MODELS (Add this at the bottom of db_models.py)
+# ============================================================
+
+from sqlalchemy import Table, ForeignKey, Text, DECIMAL
+from sqlalchemy.orm import relationship
+
+# Association table for many-to-many (Category <-> Tags)
+category_tags = Table(
+    't_category_tags',
+    Base.metadata,
+    Column('category_id', Integer, ForeignKey('t_category.category_id', ondelete='CASCADE'), primary_key=True),
+    Column('tag_id', Integer, ForeignKey('t_tags.tag_id', ondelete='CASCADE'), primary_key=True)
+)
+
+class TCategory(Base):
+    __tablename__ = "t_category"
+    
+    # Primary Key
+    category_id = Column(Integer, primary_key=True, index=True)
+    
+    # Category Information
+    category_name = Column(String(255), nullable=False, unique=True)
+    category_type = Column(String(100), nullable=False, default='General')
+    category_code = Column(String(50), unique=True)
+    display_order = Column(Integer, default=0)
+    is_active = Column(Boolean, default=True)
+    description = Column(Text)
+    
+    # Image
+    image_url = Column(String(500))
+    
+    # Inventory Settings
+    default_unit = Column(String(50), default='Pieces')
+    low_stock_alert = Column(Integer, default=0)
+    reorder_level = Column(Integer, default=0)
+    is_barcode_required = Column(Boolean, default=False)
+    is_batch_required = Column(Boolean, default=False)
+    is_expiry_required = Column(Boolean, default=False)
+    is_manufacturing_required = Column(Boolean, default=False)
+    is_stock_tracking_enabled = Column(Boolean, default=True)
+    
+    # Tax Information
+    is_gst_applicable = Column(Boolean, default=False)
+    gst_percentage = Column(DECIMAL(5,2), default=0.00)
+    hsn_code = Column(String(20))
+    
+    # Marketplace Settings
+    is_marketplace_visible = Column(Boolean, default=True)
+    is_featured = Column(Boolean, default=False)
+    is_discount_allowed = Column(Boolean, default=True)
+    is_return_allowed = Column(Boolean, default=True)
+    
+    # Additional Information
+    sort_priority = Column(Integer, default=0)
+    remarks = Column(Text)
+    
+    # Parent Category (Hierarchy)
+    parent_category_id = Column(Integer, ForeignKey('t_category.category_id', ondelete='SET NULL'))
+    
+    # Audit Fields
+    created_by = Column(Integer)
+    created_date = Column(DateTime, server_default=func.now())
+    modified_by = Column(Integer)
+    modified_date = Column(DateTime, onupdate=func.now())
+    
+    # Relationships
+    parent = relationship("TCategory", remote_side=[category_id], backref="subcategories")
+    tags = relationship("TTag", secondary=category_tags, backref="categories")
+
+
+class TTag(Base):
+    __tablename__ = "t_tags"
+    
+    tag_id = Column(Integer, primary_key=True, index=True)
+    tag_name = Column(String(100), nullable=False, unique=True)
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime, server_default=func.now())
+
+# ============================================================
+# APPEND THIS TO db_models.py (bottom of file)
+# ============================================================
+
+class TUnit(Base):
+    __tablename__ = "t_units"
+
+    unit_id = Column(Integer, primary_key=True, index=True)
+    unit_name = Column(String(50), nullable=False, unique=True)
+    abbreviation = Column(String(10))
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime, server_default=func.now())
+    modified_at = Column(DateTime, onupdate=func.now())
