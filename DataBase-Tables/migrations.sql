@@ -311,3 +311,4 @@ VALUES
 ('Personal Care','Cosmetics & Personal Care',1),
 
 ('Cleaning','Cleaning Products',1);
+
