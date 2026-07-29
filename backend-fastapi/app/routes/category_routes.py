@@ -15,7 +15,8 @@ from app.services.category_service import (
     delete_category_service,
     get_tag_suggestions_service,
     get_category_types_service,
-    get_units_service
+    get_units_service,
+    get_category_ids_and_codes_service  # <-- ADDED THIS
 )
 
 router = APIRouter()
@@ -86,3 +87,15 @@ def get_category_types():
 def get_units():
     print("get_units is calling from the routes")
     return get_units_service()
+
+
+# ============================================================
+# GET CATEGORY IDs AND CODES (lightweight route)
+# ============================================================
+@router.get("/categories/ids")
+def get_category_ids_and_codes(
+    limit: Optional[int] = Query(10, description="Number of latest categories to return"),
+    db: Session = Depends(get_db)
+):
+    print("get_category_ids_and_codes is calling from the routes")
+    return get_category_ids_and_codes_service(limit, db)
