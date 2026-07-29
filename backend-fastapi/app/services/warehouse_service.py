@@ -1,0 +1,194 @@
+from sqlalchemy.orm import Session
+
+from app.models.warehouses.models_warehouses import (WarehouseResponse)
+from app.db_models import TWarehouse,TWarehouseTypes
+
+def CreateWarehouse(request: WarehouseResponse, db: Session):
+
+    print("Create Warehouse API has been called")
+
+    try:
+
+        warehouse = TWarehouse(
+
+            warehouse_name=request.warehouse_name,
+            warehouse_code=request.warehouse_code,
+            warehouse_type=request.warehouse_type,
+
+            description=request.description,
+
+            contact_person=request.contact_person,
+            contact_number=request.contact_number,
+            email=request.email,
+
+            address_line1=request.address_line1,
+            address_line2=request.address_line2,
+
+            city=request.city,
+            state=request.state,
+            country=request.country,
+            pincode=request.pincode,
+
+            latitude=request.latitude,
+            longitude=request.longitude,
+
+            total_area_sqft=request.total_area_sqft,
+            storage_capacity=request.storage_capacity,
+            storage_unit=request.storage_unit,
+
+            number_of_racks=request.number_of_racks,
+            number_of_sections=request.number_of_sections,
+
+            temperature_control=request.temperature_control,
+            cold_storage_available=request.cold_storage_available,
+            security_available=request.security_available,
+
+            opening_date=request.opening_date,
+            operating_hours=request.operating_hours,
+
+            is_active=request.is_active,
+
+            created_by=1,          # Replace with logged-in user id
+            modified_by=1          # Replace with logged-in user id
+        )
+
+        db.add(warehouse)
+        db.commit()
+        db.refresh(warehouse)
+
+        return {
+            "status": True,
+            "message": "Warehouse created successfully",
+            "warehouse_id": warehouse.warehouse_id
+        }
+
+    except Exception as e:
+
+        db.rollback()
+
+        print("Create Warehouse Error :", str(e))
+
+        return {
+            "status": False,
+            "message": str(e)
+        }
+
+
+def GetWarehouseDetails(db: Session):
+
+    print("Get Warehouse Details API called")
+
+    try:
+
+        warehouses = db.query(TWarehouse).all()
+
+        if not warehouses:
+            return {
+                "status": False,
+                "message": "No warehouse records found",
+                "data": []
+            }
+
+        warehouse_list = []
+
+        for warehouse in warehouses:
+
+            warehouse_list.append({
+
+                "warehouse_id": warehouse.warehouse_id,
+                "warehouse_name": warehouse.warehouse_name,
+                "warehouse_code": warehouse.warehouse_code,
+                "warehouse_type": warehouse.warehouse_type,
+                "description": warehouse.description,
+
+                "contact_person": warehouse.contact_person,
+                "contact_number": warehouse.contact_number,
+                "email": warehouse.email,
+
+                "address_line1": warehouse.address_line1,
+                "address_line2": warehouse.address_line2,
+                "city": warehouse.city,
+                "state": warehouse.state,
+                "country": warehouse.country,
+                "pincode": warehouse.pincode,
+
+                "latitude": warehouse.latitude,
+                "longitude": warehouse.longitude,
+
+                "total_area_sqft": warehouse.total_area_sqft,
+                "storage_capacity": warehouse.storage_capacity,
+                "storage_unit": warehouse.storage_unit,
+
+                "number_of_racks": warehouse.number_of_racks,
+                "number_of_sections": warehouse.number_of_sections,
+
+                "temperature_control": warehouse.temperature_control,
+                "cold_storage_available": warehouse.cold_storage_available,
+                "security_available": warehouse.security_available,
+
+                "opening_date": warehouse.opening_date,
+                "operating_hours": warehouse.operating_hours,
+
+                "is_active": warehouse.is_active,
+
+                "created_by": warehouse.created_by,
+                "created_date": warehouse.created_date,
+                "modified_by": warehouse.modified_by,
+                "modified_date": warehouse.modified_date
+
+            })
+
+        return {
+            "status": True,
+            "message": "Warehouse details fetched successfully",
+            "data": warehouse_list
+        }
+
+    except Exception as e:
+
+        print("Get Warehouse Error :", str(e))
+
+        return {
+            "status": False,
+            "message": str(e),
+            "data": []
+        }
+
+
+def GenerateWarehouseUniqueCode(db: Session):
+
+    warehouse_id = (
+        db.query(TWarehouse.warehouse_id)
+        .order_by(TWarehouse.warehouse_id.desc())
+        .first()
+    )
+
+    if warehouse_id:
+        next_id = warehouse_id[0] + 1
+    else:
+        next_id = 1
+
+    return {
+        "status": True,
+        "uniquecode": f"WH{next_id:03d}"
+    }
+def GetWarehouseType(db: Session):
+    warehouse_types = (
+        db.query(
+            TWarehouseTypes.warehouse_type_id,
+            TWarehouseTypes.warehouse_description
+        )
+        .order_by(TWarehouseTypes.warehouse_type_id.asc())
+        .all()
+    )
+
+    return {
+        "status": True,
+        "data": [
+            {
+                "warehouse_type_id": warehouse.warehouse_type_id,
+                "warehouse_description": warehouse.warehouse_description
+            }
+            for warehouse in warehouse_types
+        ]
+    }

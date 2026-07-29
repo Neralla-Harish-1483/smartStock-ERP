@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -8,21 +8,23 @@ import { Warehouse } from '../../interfaces/warehouse/warehouse';
 import { Manager } from '../../interfaces/warehouse/manager';
 import { WarehouseStaff } from '../../interfaces/warehouse/warehousestaff';
 import { User } from '../../interfaces/warehouse/user';
+import { WarehouseService } from '../../services/warehouses/warehouses';
+import { WarehouseTypes } from '../../interfaces/warehouse/warehouseTypes';
 
 @Component({
   selector: 'app-warehouses',
-  imports: [CommonModule, FormsModule,ReactiveFormsModule],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule],
   templateUrl: './warehouses.html',
   styleUrl: './warehouses.css',
 })
-export class Warehouses {
-   // Data
+export class Warehouses implements OnInit {
   // Data
   warehouses: Warehouse[] = [];
   filteredWarehouses: Warehouse[] = [];
   managers: Manager[] = [];
   allUsers: User[] = [];
   warehouseStaff: WarehouseStaff[] = [];
+  warehousetypes:  WarehouseTypes[] = [];
   
   // UI State
   showModal: boolean = false;
@@ -44,15 +46,25 @@ export class Warehouses {
   totalCapacity: number = 0;
   totalStaff: number = 0;
 
+  // Loading state
+  isLoading: boolean = false;
+
   constructor(
     private router: Router,
     private snackBar: MatSnackBar,
-    private fb: FormBuilder
+    private fb: FormBuilder,
+    private apiService: WarehouseService,
+    private cdr: ChangeDetectorRef  // ✅ Added ChangeDetectorRef
   ) {
     this.initForms();
   }
 
   ngOnInit(): void {
+    this.loadAllData();
+  }
+
+  loadAllData(): void {
+    this.isLoading = true;
     this.loadWarehouses();
     this.loadManagers();
     this.loadUsers();
@@ -110,74 +122,41 @@ export class Warehouses {
   }
 
   loadWarehouses(): void {
-    // Mock data - Replace with actual API call
-    this.warehouses = [
-      {
-        warehouse_id: 1,
-        warehouse_name: 'SmartStock Central Warehouse',
-        warehouse_code: 'WH001',
-        warehouse_type: 'Central Warehouse',
-        description: 'Main inventory storage facility for SmartStock',
-        contact_person: 'Ramesh Kumar',
-        contact_number: '9876543210',
-        email: 'warehouse@smartstock.com',
-        address_line1: '123 Industrial Area',
-        address_line2: 'Phase 2',
-        city: 'Hyderabad',
-        state: 'Telangana',
-        country: 'India',
-        pincode: '500001',
-        latitude: 17.3850,
-        longitude: 78.4867,
-        total_area_sqft: 50000,
-        storage_capacity: 100000,
-        storage_unit: 'Pallet',
-        number_of_racks: 200,
-        number_of_sections: 10,
-        temperature_control: true,
-        cold_storage_available: true,
-        security_available: true,
-        warehouse_manager_id: 2,
-        opening_date: '2024-01-01',
-        operating_hours: '9:00 AM - 6:00 PM',
-        is_active: true
+    console.log("loadWarehouses called");
+
+    this.apiService.getWarehouseDetails().subscribe({
+      next: (res: any) => {
+        console.log("API Response :", res);
+        this.isLoading = false;
+
+        if (res.status) {
+          this.warehouses = res.data || [];
+          console.log("Warehouses loaded:", this.warehouses.length);
+          console.log("Warehouses data:", this.warehouses);
+          
+          // ✅ Apply filter to display data
+          this.applyFilter();
+          
+          // Update stats
+          this.updateStats();
+          
+          // ✅ Force change detection
+          this.cdr.detectChanges();
+        } else {
+          this.snackBar.open(res.message || 'Failed to load warehouses', 'Close', { duration: 3000 });
+        }
       },
-      {
-        warehouse_id: 2,
-        warehouse_name: 'SmartStock Regional Hub',
-        warehouse_code: 'WH002',
-        warehouse_type: 'Regional Warehouse',
-        description: 'Regional distribution center for South India',
-        contact_person: 'Priya Sharma',
-        contact_number: '9876543211',
-        email: 'regional@smartstock.com',
-        address_line1: '456 Business Park',
-        address_line2: 'Floor 3',
-        city: 'Bangalore',
-        state: 'Karnataka',
-        country: 'India',
-        pincode: '560001',
-        latitude: 12.9716,
-        longitude: 77.5946,
-        total_area_sqft: 30000,
-        storage_capacity: 50000,
-        storage_unit: 'Rack',
-        number_of_racks: 150,
-        number_of_sections: 6,
-        temperature_control: false,
-        cold_storage_available: false,
-        security_available: true,
-        warehouse_manager_id: 3,
-        opening_date: '2024-02-15',
-        operating_hours: '8:00 AM - 8:00 PM',
-        is_active: true
+      error: (error) => {
+        this.isLoading = false;
+        console.error('Error loading warehouses:', error);
+        this.snackBar.open('Error loading warehouses. Please try again.', 'Close', { duration: 3000 });
+        this.cdr.detectChanges();
       }
-    ];
-    this.applyFilter();
-    this.updateStats();
+    });
   }
 
   loadManagers(): void {
+    // TODO: Replace with actual API call
     this.managers = [
       { user_id: 2, firstname: 'Ramesh', lastname: 'Kumar', email: 'ramesh.kumar@smartstock.com', role: 'Manager' },
       { user_id: 3, firstname: 'Priya', lastname: 'Sharma', email: 'priya.sharma@smartstock.com', role: 'Manager' },
@@ -186,6 +165,7 @@ export class Warehouses {
   }
 
   loadUsers(): void {
+    // TODO: Replace with actual API call
     this.allUsers = [
       { user_id: 1, firstname: 'Admin', lastname: 'User', email: 'admin@smartstock.com', role: 'Admin', is_active: true },
       { user_id: 2, firstname: 'Ramesh', lastname: 'Kumar', email: 'ramesh.kumar@smartstock.com', role: 'Manager', is_active: true },
@@ -198,6 +178,7 @@ export class Warehouses {
   }
 
   loadWarehouseStaff(): void {
+    // TODO: Replace with actual API call
     this.warehouseStaff = [
       { warehouse_user_id: 1, warehouse_id: 1, user_id: 2, role_id: 'Manager', assigned_date: '2024-01-01', is_active: true },
       { warehouse_user_id: 2, warehouse_id: 1, user_id: 5, role_id: 'Staff', assigned_date: '2024-01-15', is_active: true },
@@ -209,53 +190,76 @@ export class Warehouses {
   }
 
   updateStats(): void {
-    this.activeWarehouses = this.warehouses.filter(w => w.is_active).length;
-    this.totalCapacity = this.warehouses.reduce((sum, w) => sum + (w.storage_capacity || 0), 0);
+    this.activeWarehouses = this.warehouses.filter(w => w.is_active === true).length;
+    this.totalCapacity = this.warehouses.reduce((sum, w) => {
+      const capacity = typeof w.storage_capacity === 'string' 
+        ? parseFloat(w.storage_capacity) 
+        : (w.storage_capacity || 0);
+      return sum + (isNaN(capacity) ? 0 : capacity);
+    }, 0);
   }
 
   updateStaffCount(): void {
-    this.totalStaff = this.warehouseStaff.filter(s => s.is_active).length;
+    this.totalStaff = this.warehouseStaff.filter(s => s.is_active === true).length;
   }
 
   getManagerName(managerId: number): string {
+    if (!managerId) return 'Not Assigned';
     const manager = this.managers.find(m => m.user_id === managerId);
     return manager ? `${manager.firstname} ${manager.lastname}` : 'Not Assigned';
   }
 
   getStaffCount(warehouseId?: number): number {
     if (!warehouseId) return 0;
-    return this.warehouseStaff.filter(s => s.warehouse_id === warehouseId && s.is_active).length;
+    return this.warehouseStaff.filter(s => s.warehouse_id === warehouseId && s.is_active === true).length;
   }
 
   getStaffName(userId: number): string {
+    if (!userId) return 'Unknown User';
     const user = this.allUsers.find(u => u.user_id === userId);
     return user ? `${user.firstname} ${user.lastname}` : 'Unknown User';
   }
 
   get availableUsers(): User[] {
+    if (!this.selectedWarehouse) return [];
+    
     const assignedUserIds = this.warehouseStaff
       .filter(s => s.warehouse_id === this.selectedWarehouse?.warehouse_id)
       .map(s => s.user_id);
     
-    return this.allUsers.filter(u => !assignedUserIds.includes(u.user_id) && u.is_active);
+    return this.allUsers.filter(u => !assignedUserIds.includes(u.user_id) && u.is_active === true);
   }
 
   applyFilter(): void {
+    console.log("applyFilter called with warehouses:", this.warehouses.length);
+    
+    if (!this.warehouses || this.warehouses.length === 0) {
+      this.filteredWarehouses = [];
+      console.log("No warehouses to filter");
+      return;
+    }
+
     this.filteredWarehouses = this.warehouses.filter(warehouse => {
       const searchMatch = !this.searchTerm || 
-        warehouse.warehouse_name.toLowerCase().includes(this.searchTerm.toLowerCase()) ||
-        warehouse.warehouse_code.toLowerCase().includes(this.searchTerm.toLowerCase()) ||
-        warehouse.city.toLowerCase().includes(this.searchTerm.toLowerCase());
+        (warehouse.warehouse_name && warehouse.warehouse_name.toLowerCase().includes(this.searchTerm.toLowerCase())) ||
+        (warehouse.warehouse_code && warehouse.warehouse_code.toLowerCase().includes(this.searchTerm.toLowerCase())) ||
+        (warehouse.city && warehouse.city.toLowerCase().includes(this.searchTerm.toLowerCase()));
 
       const typeMatch = !this.filterType || 
-        warehouse.warehouse_type === this.filterType;
+        (warehouse.warehouse_type && warehouse.warehouse_type === this.filterType);
 
       const statusMatch = !this.filterStatus ||
-        (this.filterStatus === 'active' && warehouse.is_active) ||
-        (this.filterStatus === 'inactive' && !warehouse.is_active);
+        (this.filterStatus === 'active' && warehouse.is_active === true) ||
+        (this.filterStatus === 'inactive' && warehouse.is_active === false);
 
       return searchMatch && typeMatch && statusMatch;
     });
+    
+    console.log('Filtered warehouses count:', this.filteredWarehouses.length);
+    console.log('Filtered warehouses data:', this.filteredWarehouses);
+    
+    // ✅ Force change detection after filtering
+    this.cdr.detectChanges();
   }
 
   onSearch(): void {
@@ -263,6 +267,42 @@ export class Warehouses {
   }
 
   openCreateWarehouse(): void {
+
+    this.apiService.generatedWarehouseCode().subscribe({
+      next:(res:any)=>{
+        if(res.status){
+          this.warehouseForm.patchValue({
+          warehouse_code: res.uniquecode
+        });
+        }
+        else{
+          this.snackBar.open("Unique Code is not Generated","Ok",{duration:2000})
+        }
+      },
+      error:()=>{
+        this.snackBar.open("Error Processing Request","Ok",{duration:2000})
+      }
+    })
+
+    this.apiService.warehouseTypes().subscribe({
+      next: (res: any) => {
+        if (res.status) {
+          this.warehousetypes = res.data;
+        } else {
+          this.snackBar.open("Failed to load warehouse types", "Ok", {
+            duration: 2000
+          });
+        }
+      },
+      error: () => {
+        this.snackBar.open("Error Processing Request", "Ok", {
+          duration: 2000
+        });
+      }
+    });
+
+    this.getCurrentLocation();
+    
     this.isEditMode = false;
     this.warehouseForm.reset({
       country: 'India',
@@ -356,6 +396,7 @@ export class Warehouses {
       { duration: 3000 }
     );
     this.updateStats();
+    this.applyFilter(); // ✅ Refresh the list
   }
 
   deleteWarehouse(warehouse: Warehouse): void {
@@ -375,7 +416,6 @@ export class Warehouses {
 
   saveWarehouse(): void {
     if (this.warehouseForm.invalid) {
-      // Mark all fields as touched to show validation errors
       Object.keys(this.warehouseForm.controls).forEach(key => {
         const control = this.warehouseForm.get(key);
         control?.markAsTouched();
@@ -389,25 +429,54 @@ export class Warehouses {
 
     if (this.isEditMode) {
       // Update existing warehouse
-      const index = this.warehouses.findIndex(w => w.warehouse_id === formData.warehouse_id);
-      if (index > -1) {
-        this.warehouses[index] = { ...formData };
-        this.snackBar.open('Warehouse updated successfully', 'Close', { duration: 3000 });
-      }
+      // this.apiService.updateWarehouse(formData.warehouse_id, formData).subscribe({
+      //   next: (res: any) => {
+      //     if (res.status) {
+      //       const index = this.warehouses.findIndex(w => w.warehouse_id === formData.warehouse_id);
+      //       if (index > -1) {
+      //         this.warehouses[index] = { ...formData };
+      //         this.applyFilter();
+      //         this.updateStats();
+      //         this.snackBar.open('Warehouse updated successfully', 'Close', { duration: 3000 });
+      //         this.closeModal();
+      //       }
+      //     } else {
+      //       this.snackBar.open(res.message || 'Error updating warehouse', 'Close', { duration: 3000 });
+      //     }
+      //   },
+      //   error: () => {
+      //     this.snackBar.open('Error processing request', 'Ok', { duration: 2000 });
+      //   }
+      // });
     } else {
       // Create new warehouse
       const newWarehouse: Warehouse = {
         ...formData,
         warehouse_id: this.warehouses.length + 1,
-        created_date: new Date().toISOString()
+        created_by: 1,
+        created_date: new Date().toISOString(),
+        modified_by: 1,
+        modified_date: new Date().toISOString()
       };
-      this.warehouses.push(newWarehouse);
-      this.snackBar.open('Warehouse created successfully', 'Close', { duration: 3000 });
+      
+      this.apiService.createWarehouse(newWarehouse).subscribe({
+        next: (res: any) => {
+          if (res.status) {
+            // Add the new warehouse to the list
+            this.warehouses.push(res.data || newWarehouse);
+            this.applyFilter();
+            this.updateStats();
+            this.snackBar.open('Warehouse created successfully', 'Close', { duration: 3000 });
+            this.closeModal();
+          } else {
+            this.snackBar.open(res.message || 'Error creating warehouse', 'Close', { duration: 3000 });
+          }
+        },
+        error: () => {
+          this.snackBar.open('Error processing request', 'Ok', { duration: 2000 });
+        }
+      });
     }
-
-    this.applyFilter();
-    this.updateStats();
-    this.closeModal();
   }
 
   setActiveTab(tab: string): void {
@@ -417,9 +486,11 @@ export class Warehouses {
   closeModal(): void {
     this.showModal = false;
     this.warehouseForm.reset();
+    this.cdr.detectChanges();
   }
 
   onModalBackdropClick(event: MouseEvent): void {
+    console.log("Modal backdrop clicked");
     if ((event.target as HTMLElement).classList.contains('modal')) {
       this.closeModal();
     }
@@ -439,10 +510,7 @@ export class Warehouses {
   }
 
   refreshData(): void {
-    this.loadWarehouses();
-    this.loadManagers();
-    this.loadUsers();
-    this.loadWarehouseStaff();
+    this.loadAllData();
     this.snackBar.open('Data refreshed', 'Close', { duration: 2000 });
   }
 
@@ -467,4 +535,83 @@ export class Warehouses {
     }
     return '';
   }
+
+
+  getCurrentLocation(): void {
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        console.log('Latitude:', position.coords.latitude);
+        console.log('Longitude:', position.coords.longitude);
+
+        this.warehouseForm.patchValue({
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude
+        });
+      },
+      (error) => {
+        console.error(error);
+
+        switch (error.code) {
+          case error.PERMISSION_DENIED:
+            this.snackBar.open("Location permission denied", "OK", { duration: 2000 });
+            break;
+
+          case error.POSITION_UNAVAILABLE:
+            this.snackBar.open("Location unavailable", "OK", { duration: 2000 });
+            break;
+
+          case error.TIMEOUT:
+            this.snackBar.open("Location request timed out", "OK", { duration: 2000 });
+            break;
+
+          default:
+            this.snackBar.open("Unable to get location", "OK", { duration: 2000 });
+        }
+      }
+    );
+  } else {
+    this.snackBar.open("Geolocation is not supported by this browser", "OK", {
+      duration: 2000
+    });
+  }
+}
+
+validatePincode(): void {
+
+  const pincode = this.warehouseForm.get('pincode')?.value;
+
+  if (!pincode || pincode.length !== 6) {
+    this.snackBar.open("Please enter a valid 6-digit PIN code", "OK", {
+      duration: 2000
+    });
+    return;
+  }
+
+  this.apiService.validatePincode(pincode).subscribe({
+    next: (res: any) => {
+
+      if (res[0].Status === "Success") {
+
+        this.snackBar.open("Valid PIN Code", "OK", {
+          duration: 2000
+        });
+
+      } else {
+
+        this.snackBar.open("Invalid PIN Code", "OK", {
+          duration: 2000
+        });
+
+      }
+
+    },
+    error: () => {
+      this.snackBar.open("Unable to validate PIN Code", "OK", {
+        duration: 2000
+      });
+    }
+  });
+
+}
 }
