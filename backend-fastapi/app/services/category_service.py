@@ -308,3 +308,29 @@ def get_units_service():
             "status": False,
             "message": str(e)
         }
+
+
+# ============================================================
+# GET CATEGORY IDs AND CODES (lightweight service)
+# ============================================================
+def get_category_ids_and_codes_service(limit: int, db: Session):
+    print(f"/categories/ids service called with limit={limit}")
+    try:
+        categories = (
+            db.query(TCategory.category_id, TCategory.category_code)
+            .filter(TCategory.is_active == True)
+            .order_by(TCategory.category_id.desc())
+            .limit(limit)
+            .all()
+        )
+        return {
+            "status": True,
+            "message": "Category IDs and codes fetched successfully",
+            "data": [{"category_id": c[0], "category_code": c[1]} for c in categories]
+        }
+    except Exception as e:
+        return {
+            "status": False,
+            "message": str(e)
+        }
+

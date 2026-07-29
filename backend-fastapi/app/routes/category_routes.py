@@ -15,7 +15,8 @@ from app.services.category_service import (
     delete_category_service,
     get_tag_suggestions_service,
     get_category_types_service,
-    get_units_service
+    get_units_service,
+    get_category_ids_and_codes_service  # <-- ADDED THIS
 )
 
 router = APIRouter()
@@ -87,30 +88,14 @@ def get_units():
     print("get_units is calling from the routes")
     return get_units_service()
 
+
 # ============================================================
-# GET CATEGORY IDs AND CODES (lightweight)
+# GET CATEGORY IDs AND CODES (lightweight route)
 # ============================================================
 @router.get("/categories/ids")
 def get_category_ids_and_codes(
     limit: Optional[int] = Query(10, description="Number of latest categories to return"),
     db: Session = Depends(get_db)
 ):
-    print(f"/categories/ids called with limit={limit}")
-    try:
-        categories = (
-            db.query(TCategory.category_id, TCategory.category_code)
-            .filter(TCategory.is_active == True)
-            .order_by(TCategory.category_id.desc())
-            .limit(limit)
-            .all()
-        )
-        return {
-            "status": True,
-            "message": "Category IDs and codes fetched successfully",
-            "data": [{"category_id": c[0], "category_code": c[1]} for c in categories]
-        }
-    except Exception as e:
-        return {
-            "status": False,
-            "message": str(e)
-        }
+    print("get_category_ids_and_codes is calling from the routes")
+    return get_category_ids_and_codes_service(limit, db)
