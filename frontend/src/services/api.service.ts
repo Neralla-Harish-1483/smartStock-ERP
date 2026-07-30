@@ -6,6 +6,9 @@ import { Observable } from 'rxjs';
   providedIn:'root'
 })
 export class ApiService{
+    patch(arg0: string, arg1: {}): Observable<any> {
+        throw new Error("Method not implemented.");
+    }
 
     api="http://localhost:8000";
 

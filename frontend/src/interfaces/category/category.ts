@@ -1,0 +1,35 @@
+export interface Category {
+  category_id: number;
+  categoryName: string;
+  categoryCode: string;
+  parentCategoryId: number | null;
+  parentCategoryName?: string;
+  categoryType: string;
+  description: string;
+  categoryImage: File | string | null;
+  displayOrder: number | null;
+  status: 'active' | 'inactive';
+  defaultUnit: string;
+  barcodeRequired: boolean;
+  batchRequired: boolean;
+  expiryRequired: boolean;
+  manufacturingDateRequired: boolean;
+  stockTracking: boolean;
+  lowStockAlert: number | null;
+  reorderLevel: number | null;
+  gstApplicable: boolean;
+  gstPercentage: number | null;
+  hsnCode: string;
+  marketplaceVisible: boolean;
+  featuredCategory: boolean;
+  allowDiscount: boolean;
+  returnAllowed: boolean;
+  remarks: string;
+  tags: string[];
+  sortPriority: number | null;
+  createdBy?: string;
+  createdDate?: Date;
+  modifiedBy?: string;
+  modifiedDate?: Date;
+  productCount?: number;
+}

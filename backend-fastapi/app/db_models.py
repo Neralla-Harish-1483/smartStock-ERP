@@ -13,6 +13,7 @@ class TRoles(Base):
     role_name = Column(String(100), unique=True, nullable=False)
     role_description = Column(String(255))
     is_active = Column(Boolean, default=True)
+    is_deleted = Column(Boolean, default = False)
 
     created_by = Column(Integer)
 

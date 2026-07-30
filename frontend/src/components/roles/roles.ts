@@ -4,6 +4,7 @@ import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators } 
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { RolesServices } from '../../services/roles/roles';
+import { jwtDecode } from 'jwt-decode';
 
 // Interfaces
 import { Role } from '../../interfaces/roles/roles';
@@ -33,6 +34,7 @@ export class Roles implements OnInit {
   totalRoles: number = 0;
   activeRoles: number = 0;
   inactiveRoles: number = 0;
+  jwtService: any;
 
   constructor(
     private fb: FormBuilder,
@@ -47,6 +49,15 @@ export class Roles implements OnInit {
   ngOnInit(): void {
     this.loadRoles();
   }
+  getCurrentUser(): any {
+  const token = localStorage.getItem('token');
+
+  if (!token) {
+    return null;
+  }
+
+  return jwtDecode(token);
+}
 
   initForm(): void {
     this.roleForm = this.fb.group({
@@ -63,162 +74,49 @@ export class Roles implements OnInit {
   }
 
   loadRoles(): void {
-    this.isLoading = true;
+  this.isLoading = true;
+  console.log('Loading roles from API...');
+  const currentUser = this.getCurrentUser();
 
-    this.apiServices.loadAllRoles().subscribe({
-      next:(res:any)=>{
-
-      },
-      error:()=>{
-        
-      }
-    })
-
-
-    
-    // Mock data - Replace with actual API call
-    setTimeout(() => {
-      this.roles = [
-        {
-          role_id: 1,
-          role_name: 'Super Admin',
-          role_description: 'Complete access to all ERP modules and system settings.',
-          is_active: true,
-          restrict_role: false,
-          created_by: 1,
-          created_date: '2024-01-01T10:00:00',
-          modified_by: 1,
-          modified_date: '2024-01-01T10:00:00'
-        },
-        {
-          role_id: 2,
-          role_name: 'Admin',
-          role_description: 'Manages users, warehouses, inventory and business operations.',
-          is_active: true,
-          restrict_role: false,
-          created_by: 1,
-          created_date: '2024-01-02T10:00:00',
-          modified_by: 1,
-          modified_date: '2024-01-02T10:00:00'
-        },
-        {
-          role_id: 3,
-          role_name: 'Warehouse Manager',
-          role_description: 'Responsible for warehouse operations and stock management.',
-          is_active: true,
-          restrict_role: false,
-          created_by: 1,
-          created_date: '2024-01-03T10:00:00',
-          modified_by: 1,
-          modified_date: '2024-01-03T10:00:00'
-        },
-        {
-          role_id: 4,
-          role_name: 'Inventory Manager',
-          role_description: 'Maintains inventory, stock adjustments and transfers.',
-          is_active: true,
-          restrict_role: false,
-          created_by: 1,
-          created_date: '2024-01-04T10:00:00',
-          modified_by: 1,
-          modified_date: '2024-01-04T10:00:00'
-        },
-        {
-          role_id: 5,
-          role_name: 'Purchase Manager',
-          role_description: 'Handles suppliers and purchase order processing.',
-          is_active: true,
-          restrict_role: false,
-          created_by: 1,
-          created_date: '2024-01-05T10:00:00',
-          modified_by: 1,
-          modified_date: '2024-01-05T10:00:00'
-        },
-        {
-          role_id: 6,
-          role_name: 'Sales Manager',
-          role_description: 'Manages customers, sales orders and invoices.',
-          is_active: true,
-          restrict_role: false,
-          created_by: 1,
-          created_date: '2024-01-06T10:00:00',
-          modified_by: 1,
-          modified_date: '2024-01-06T10:00:00'
-        },
-        {
-          role_id: 7,
-          role_name: 'Store Manager',
-          role_description: 'Manages store operations and product availability.',
-          is_active: true,
-          restrict_role: false,
-          created_by: 1,
-          created_date: '2024-01-07T10:00:00',
-          modified_by: 1,
-          modified_date: '2024-01-07T10:00:00'
-        },
-        {
-          role_id: 8,
-          role_name: 'Finance Manager',
-          role_description: 'Handles accounting, payments and financial reporting.',
-          is_active: true,
-          restrict_role: false,
-          created_by: 1,
-          created_date: '2024-01-08T10:00:00',
-          modified_by: 1,
-          modified_date: '2024-01-08T10:00:00'
-        },
-        {
-          role_id: 9,
-          role_name: 'Delivery Manager',
-          role_description: 'Coordinates dispatch and delivery operations.',
-          is_active: true,
-          restrict_role: false,
-          created_by: 1,
-          created_date: '2024-01-09T10:00:00',
-          modified_by: 1,
-          modified_date: '2024-01-09T10:00:00'
-        },
-        {
-          role_id: 10,
-          role_name: 'Quality Inspector',
-          role_description: 'Performs quality inspections and approvals.',
-          is_active: true,
-          restrict_role: false,
-          created_by: 1,
-          created_date: '2024-01-10T10:00:00',
-          modified_by: 1,
-          modified_date: '2024-01-10T10:00:00'
-        },
-        {
-          role_id: 11,
-          role_name: 'Auditor',
-          role_description: 'Read-only access for auditing and compliance.',
-          is_active: true,
-          restrict_role: false,
-          created_by: 1,
-          created_date: '2024-01-11T10:00:00',
-          modified_by: 1,
-          modified_date: '2024-01-11T10:00:00'
-        },
-        {
-          role_id: 12,
-          role_name: 'Employee',
-          role_description: 'Standard user with limited access based on assigned permissions.',
-          is_active: true,
-          restrict_role: false,
-          created_by: 1,
-          created_date: '2024-01-12T10:00:00',
-          modified_by: 1,
-          modified_date: '2024-01-12T10:00:00'
-        }
-      ];
-      
+  this.apiServices.loadAllRoles(currentUser.role_id).subscribe({
+    next: (res: any) => {
+      console.log('API Response:', res);
       this.isLoading = false;
-      this.applyFilter();
-      this.updateStats();
+      
+      if (res.status && res.data) {
+        // Map API response to your role structure
+        this.roles = res.data.map((item: any) => ({
+          role_id: item.role_id,
+          role_name: item.role_name,
+          role_description: item.role_description || '',
+          is_active: item.is_active === true || item.is_active === 1,
+          restrict_role: item.restrict_role === true || item.restrict_role === 1,
+          created_by: item.created_by,
+          created_date: item.created_date,
+          modified_by: item.modified_by,
+          modified_date: item.modified_date
+        }));
+        
+        console.log('Roles loaded:', this.roles.length);
+        
+        // Apply filter and update stats
+        this.applyFilter();
+        this.updateStats();
+        this.cdr.detectChanges();
+        
+      } else {
+        this.snackBar.open(res.message || 'Failed to load roles', 'Close', { duration: 3000 });
+        this.cdr.detectChanges();
+      }
+    },
+    error: (error) => {
+      this.isLoading = false;
+      console.error('Error loading roles:', error);
+      this.snackBar.open('Error loading roles. Please try again.', 'Close', { duration: 3000 });
       this.cdr.detectChanges();
-    }, 500);
-  }
+    }
+  });
+}
 
   updateStats(): void {
     this.totalRoles = this.roles.length;
@@ -270,80 +168,185 @@ export class Roles implements OnInit {
     this.showModal = true;
   }
 
-  viewRole(role: Role): void {
-    this.snackBar.open(`Viewing role: ${role.role_name}`, 'Close', { duration: 3000 });
-  }
-
   toggleRoleStatus(role: Role): void {
     role.is_active = !role.is_active;
-    this.snackBar.open(
-      `Role ${role.is_active ? 'activated' : 'deactivated'} successfully`,
-      'Close',
-      { duration: 3000 }
-    );
-    this.updateStats();
-    this.applyFilter();
+
+    const currentUser = this.getCurrentUser()
+    
+    const payload = {
+      "role_id" : role.role_id,
+      "modified_by" : currentUser.userid,
+      "is_active" : role.is_active
+    }
+    this.apiServices.roleActiveUpdate(payload).subscribe({
+      next:(res:any)=>{
+        if(res.status){
+          this.snackBar.open(
+            `Role ${role.is_active ? 'activated' : 'deactivated'} successfully`,
+            'Close',
+            { duration: 3000 }
+          );
+          this.updateStats();
+          this.applyFilter();
+        }
+        else{
+          this.snackBar.open("Error While Updating Status","Ok",{duration: 2000})
+        }
+      },
+      error:()=>{
+        this.snackBar.open("Error Processing Request","Ok",{duration: 2000})
+      }
+    })
   }
 
   deleteRole(role: Role): void {
-    if (role.restrict_role) {
-      this.snackBar.open('This is a system role and cannot be deleted!', 'Close', { duration: 3000 });
-      return;
-    }
-
-    if (confirm(`Are you sure you want to delete role "${role.role_name}"?`)) {
-      const index = this.roles.indexOf(role);
-      if (index > -1) {
-        this.roles.splice(index, 1);
-        this.applyFilter();
-        this.updateStats();
-        this.snackBar.open('Role deleted successfully', 'Close', { duration: 3000 });
-      }
-    }
+  // ✅ Check if role is restricted (system role)
+  if (role.restrict_role) {
+    this.snackBar.open('This is a system role and cannot be deleted!', 'Close', { duration: 3000 });
+    return;
   }
 
-  saveRole(): void {
-    if (this.roleForm.invalid) {
-      Object.keys(this.roleForm.controls).forEach(key => {
-        const control = this.roleForm.get(key);
-        control?.markAsTouched();
-      });
-      
-      this.snackBar.open('Please fill all required fields', 'Close', { duration: 3000 });
-      return;
-    }
-
-    const formData = this.roleForm.value;
-
-    if (this.isEditMode) {
-      // Update existing role
-      const index = this.roles.findIndex(r => r.role_id === formData.role_id);
-      if (index > -1) {
-        this.roles[index] = { 
-          ...formData,
-          modified_by: 1,
-          modified_date: new Date().toISOString()
-        };
-        this.snackBar.open('Role updated successfully', 'Close', { duration: 3000 });
-      }
-    } else {
-      // Create new role
-      const newRole: Role = {
-        ...formData,
-        role_id: this.roles.length + 1,
-        created_by: 1,
-        created_date: new Date().toISOString(),
-        modified_by: 1,
-        modified_date: new Date().toISOString()
-      };
-      this.roles.push(newRole);
-      this.snackBar.open('Role created successfully', 'Close', { duration: 3000 });
-    }
-
-    this.applyFilter();
-    this.updateStats();
-    this.closeModal();
+  // ✅ Check if it's the Master role (role_id = 1)
+  if (role.role_id === 1) {
+    this.snackBar.open('Cannot delete the Master role!', 'Close', { duration: 3000 });
+    return;
   }
+
+  if (confirm(`Are you sure you want to delete role "${role.role_name}"?`)) {
+    // ✅ Call API to delete
+    const currentUser = this.getCurrentUser();
+    const payload = {
+      "role_id" : role.role_id,
+      "modified_by" : currentUser.userid
+    }
+    // console.log("delete payload: ",payload);
+    
+    this.apiServices.deleteRole(payload).subscribe({
+      next: (res: any) => {
+        if (res.status) {
+          // ✅ Remove from local array
+          const index = this.roles.findIndex(r => r.role_id === role.role_id);
+          if (index > -1) {
+            this.roles.splice(index, 1);
+            this.applyFilter();
+            this.updateStats();
+            this.snackBar.open('Role deleted successfully', 'Close', { duration: 3000 });
+            this.cdr.detectChanges();
+          }
+        } else {
+          this.snackBar.open(res.message || 'Error while deleting role', 'Ok', { duration: 2000 });
+        }
+      },
+      error: (error) => {
+        console.error('Error deleting role:', error);
+        this.snackBar.open('Error deleting role. Please try again.', 'Close', { duration: 3000 });
+      }
+    });
+  }
+}
+
+ saveRole(): void {
+  if (this.roleForm.invalid) {
+    Object.keys(this.roleForm.controls).forEach(key => {
+      this.roleForm.get(key)?.markAsTouched();
+    });
+
+    this.snackBar.open(
+      'Please fill all required fields',
+      'Close',
+      { duration: 3000 }
+    );
+
+    return;
+  }
+
+  const currentUser = this.getCurrentUser();
+  const formData = this.roleForm.value;
+
+  if (this.isEditMode) {
+    // ✅ Update existing role
+    formData.modified_by = currentUser.userid;
+    formData.modified_date = new Date().toISOString();
+
+    const payload = {
+      ...formData,
+      modified_by : currentUser.userid,
+      modified_date : new Date().toISOString(),
+    }
+    
+    console.log("Role update payload: ",payload);
+    
+    this.apiServices.updateRole(payload).subscribe({
+      next: (res: any) => {
+        if (res.status) {
+          this.snackBar.open(
+            "Role Updated Successfully",
+            "Close",
+            { duration: 3000 }
+          );
+          
+          // ✅ Close modal and reload data
+          this.closeModal();
+          this.loadRoles();
+        } else {
+          this.snackBar.open(
+            res.message || 'Failed to update role',
+            'Close',
+            { duration: 3000 }
+          );
+        }
+      },
+      error: () => {
+        this.snackBar.open(
+          'Error updating role. Please try again.',
+          'Close',
+          { duration: 3000 }
+        );
+      }
+    });
+
+  } else {
+    // ✅ Create new role
+    const newRole = {
+      ...formData,
+      created_by: currentUser.userid,
+      created_date: new Date().toISOString(),
+      modified_by: currentUser.userid,
+      modified_date: new Date().toISOString(),
+      is_deleted: false
+    };
+
+    this.apiServices.createRole(newRole).subscribe({
+      next: (res: any) => {
+        if (res.status) {
+          this.snackBar.open(
+            "Role Created Successfully",
+            "Close",
+            { duration: 3000 }
+          );
+          
+          // ✅ Close modal and reload data
+          this.closeModal();
+          this.loadRoles();
+        } else {
+          this.snackBar.open(
+            res.message || 'Failed to create role',
+            'Close',
+            { duration: 3000 }
+          );
+        }
+      },
+      error: (error) => {
+        console.error('Error creating role:', error);
+        this.snackBar.open(
+          'Error creating role. Please try again.',
+          'Close',
+          { duration: 3000 }
+        );
+      }
+    });
+  }
+}
 
   closeModal(): void {
     this.showModal = false;

@@ -1,135 +1,180 @@
 <!-- categories.html -->
 <div class="category-container">
   <div class="category-card">
-    <!-- ==========================================
-         VIEW: LIST
-         ========================================== -->
-    <ng-container *ngIf="viewMode === 'list'">
-      <!-- Page Header -->
-      <div class="page-header list-header">
-        <div class="header-left">
-          <div>
-            <h1>Category Management</h1>
-            <p class="breadcrumb">Manage all product categories</p>
-          </div>
-        </div>
-        <div class="header-right">
-          <button mat-raised-button (click)="addCategory()" class="action-btn">
-            <mat-icon>add</mat-icon>
-            Add Category
-          </button>
-        </div>
+   <!-- categories.html - Only the list view section with pagination -->
+
+<!-- ==========================================
+     VIEW: LIST
+     ========================================== -->
+<ng-container *ngIf="viewMode === 'list'">
+  <!-- Page Header -->
+  <div class="page-header list-header">
+    <div class="header-left">
+      <div>
+        <h1>Category Management</h1>
+        <p class="breadcrumb">Manage all product categories</p>
       </div>
+    </div>
+    <div class="header-right">
+      <button mat-raised-button (click)="addCategory()" class="action-btn">
+        <mat-icon>add</mat-icon>
+        Add Category
+      </button>
+    </div>
+  </div>
 
-      <mat-divider></mat-divider>
+  <mat-divider></mat-divider>
 
-      <!-- Filters -->
-      <div class="filters-section">
-        <div class="filters-row">
-          <div class="search-box">
-            <mat-icon>search</mat-icon>
-            <input
-              type="text"
-              [(ngModel)]="searchQuery"
-              (ngModelChange)="filterCategories()"
-              placeholder="Search categories..."
-              class="search-input"
-            />
-          </div>
-          <div class="filter-group">
-            <select
-              [(ngModel)]="selectedStatus"
-              (ngModelChange)="filterCategories()"
-              class="filter-select"
-            >
-              <option value="all">All Status</option>
-              <option value="active">Active</option>
-              <option value="inactive">Inactive</option>
-            </select>
-            <button class="clear-btn" (click)="clearFilters()" *ngIf="searchQuery || selectedStatus !== 'all'">
-              <mat-icon>close</mat-icon>
-              Clear
+  <!-- Filters -->
+  <div class="filters-section">
+    <div class="filters-row">
+      <div class="search-box">
+        <mat-icon>search</mat-icon>
+        <input
+          type="text"
+          [(ngModel)]="searchQuery"
+          (ngModelChange)="filterCategories()"
+          placeholder="Search categories..."
+          class="search-input"
+        />
+      </div>
+      <div class="filter-group">
+        <select
+          [(ngModel)]="selectedStatus"
+          (ngModelChange)="filterCategories()"
+          class="filter-select"
+        >
+          <option value="all">All Status</option>
+          <option value="active">Active</option>
+          <option value="inactive">Inactive</option>
+        </select>
+        <button class="clear-btn" (click)="clearFilters()" *ngIf="searchQuery || selectedStatus !== 'all'">
+          <mat-icon>close</mat-icon>
+          Clear
+        </button>
+      </div>
+    </div>
+    <div class="stats-info">
+      <span>Showing {{ displayedData.length }} of {{ totalItems }} categories</span>
+    </div>
+  </div>
+
+  <!-- Table -->
+  <div class="table-container">
+    <div class="table-wrapper">
+      <table mat-table [dataSource]="displayedData" matSort class="category-table">
+        <!-- S.No Column -->
+        <ng-container matColumnDef="sno">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>#</th>
+          <td mat-cell *matCellDef="let category; let i = index">
+            {{ (paginator ? paginator.pageIndex * paginator.pageSize : 0) + i + 1 }}
+          </td>
+        </ng-container>
+
+        <!-- Category Name Column -->
+        <ng-container matColumnDef="categoryName">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Category Name</th>
+          <td mat-cell *matCellDef="let category" class="category-name-cell">
+            <div class="category-name-wrapper">
+              <span class="category-name">{{ category.categoryName }}</span>
+              <span class="category-tags" *ngIf="category.tags && category.tags.length > 0">
+                <span class="tag-chip" *ngFor="let tag of category.tags.slice(0, 2)">
+                  {{ tag }}
+                </span>
+                <span *ngIf="category.tags.length > 2" class="tag-more">+{{ category.tags.length - 2 }}</span>
+              </span>
+            </div>
+          </td>
+        </ng-container>
+
+        <!-- Category Code Column -->
+        <ng-container matColumnDef="categoryCode">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Code</th>
+          <td mat-cell *matCellDef="let category">
+            <span class="code-badge">{{ category.categoryCode }}</span>
+          </td>
+        </ng-container>
+
+        <!-- Parent Category Column -->
+        <ng-container matColumnDef="parentCategoryName">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Parent</th>
+          <td mat-cell *matCellDef="let category">{{ category.parentCategoryName || 'None' }}</td>
+        </ng-container>
+
+        <!-- Category Type Column -->
+        <ng-container matColumnDef="categoryType">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Type</th>
+          <td mat-cell *matCellDef="let category">{{ getCategoryTypeDisplay(category.categoryType) }}</td>
+        </ng-container>
+
+        <!-- Status Column -->
+        <ng-container matColumnDef="status">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Status</th>
+          <td mat-cell *matCellDef="let category">
+            <span class="status-badge" [class]="getStatusClass(category.status)">
+              {{ category.status === 'active' ? 'Active' : 'Inactive' }}
+            </span>
+          </td>
+        </ng-container>
+
+        <!-- Product Count Column -->
+        <ng-container matColumnDef="productCount">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Products</th>
+          <td mat-cell *matCellDef="let category">
+            <span class="product-count" [class.has-products]="(category.productCount || 0) > 0">
+              {{ getProductCountDisplay(category.productCount) }}
+            </span>
+          </td>
+        </ng-container>
+
+        <!-- Actions Column -->
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef class="actions-header">Actions</th>
+          <td mat-cell *matCellDef="let category" class="actions-cell">
+            <button mat-icon-button class="action-icon edit" (click)="editCategory(category)" matTooltip="Edit Category">
+              <mat-icon>edit</mat-icon>
             </button>
-          </div>
-        </div>
-        <div class="stats-info">
-          <span>Showing {{ filteredCategories.length }} of {{ categories.length }} categories</span>
-        </div>
+            <button mat-icon-button class="action-icon delete" (click)="deleteCategory(category)" matTooltip="Delete Category">
+              <mat-icon>delete</mat-icon>
+            </button>
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+        <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
+      </table>
+
+      <!-- Loading State -->
+      <div *ngIf="isLoading" class="loading-overlay">
+        <mat-spinner diameter="40"></mat-spinner>
+        <span>Loading categories...</span>
       </div>
 
-      <!-- Table -->
-      <div class="table-container">
-        <div class="table-wrapper">
-          <table class="category-table">
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>Category Name</th>
-                <th>Code</th>
-                <th>Parent</th>
-                <th>Type</th>
-                <th>Status</th>
-                <th>Products</th>
-                <th class="actions-header">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr *ngIf="isLoading">
-                <td colspan="8" class="loading-cell">
-                  <span>Loading categories...</span>
-                </td>
-              </tr>
-              <tr *ngIf="!isLoading && filteredCategories.length === 0">
-                <td colspan="8" class="empty-cell">
-                  <mat-icon>category</mat-icon>
-                  <p>No categories found</p>
-                  <span>Try adjusting your search or filters</span>
-                  <button mat-raised-button color="primary" (click)="addCategory()" class="empty-action-btn">
-                    <mat-icon>add</mat-icon>
-                    Add Category
-                  </button>
-                </td>
-              </tr>
-              <tr *ngFor="let category of filteredCategories; let i = index">
-                <td>{{ i + 1 }}</td>
-                <td class="category-name-cell">
-                  <div class="category-name-wrapper">
-                    <span class="category-name">{{ category.categoryName }}</span>
-                    <span class="category-tags" *ngIf="category.tags && category.tags.length > 0">
-                      <span class="tag-chip" *ngFor="let tag of category.tags.slice(0, 2)">
-                        {{ tag }}
-                      </span>
-                      <span *ngIf="category.tags.length > 2" class="tag-more">+{{ category.tags.length - 2 }}</span>
-                    </span>
-                  </div>
-                </td>
-                <td><span class="code-badge">{{ category.categoryCode }}</span></td>
-                <td>{{ category.parentCategoryName || 'None' }}</td>
-                <td>{{ getCategoryTypeDisplay(category.categoryType) }}</td>
-                <td>
-                  <span class="status-badge" [class]="getStatusClass(category.status)">
-                    {{ category.status === 'active' ? 'Active' : 'Inactive' }}
-                  </span>
-                </td>
-                <td>
-                  <span class="product-count" [class.has-products]="(category.productCount || 0) > 0">
-                    {{ getProductCountDisplay(category.productCount) }}
-                  </span>
-                </td>
-                <td class="actions-cell">
-                  <button mat-icon-button class="action-icon edit" (click)="editCategory(category)" matTooltip="Edit Category">
-                    <mat-icon>edit</mat-icon>
-                  </button>
-                  <button mat-icon-button class="action-icon delete" (click)="deleteCategory(category)" matTooltip="Delete Category">
-                    <mat-icon>delete</mat-icon>
-                  </button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+      <!-- Empty State -->
+      <div *ngIf="!isLoading && displayedData.length === 0" class="empty-state">
+        <mat-icon>category</mat-icon>
+        <p>No categories found</p>
+        <span>Try adjusting your search or filters</span>
+        <button mat-raised-button color="primary" (click)="addCategory()" class="empty-action-btn">
+          <mat-icon>add</mat-icon>
+          Add Category
+        </button>
       </div>
-    </ng-container>
+    </div>
+
+    <!-- ✅ Paginator -->
+    <mat-paginator
+      [length]="totalItems"
+      [pageSize]="pageSize"
+      [pageSizeOptions]="pageSizeOptions"
+      showFirstLastButtons
+      (page)="updateDisplayedData()"
+      aria-label="Select page of categories"
+      class="custom-paginator"
+    >
+    </mat-paginator>
+  </div>
+</ng-container>
 
     <!-- ==========================================
          VIEW: ADD / EDIT
