@@ -257,7 +257,7 @@ export class Login {
           );
 
           console.log("Routing started");
-          this.router.navigate(['/home']);
+          this.router.navigate(['/landingpage']);
           console.log("Routing Failed");
           
         } else {

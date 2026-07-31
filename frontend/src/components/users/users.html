@@ -1,1 +1,503 @@
-<p>users works!</p>
+<!-- users.component.html -->
+<div class="user-container">
+  <!-- Header -->
+  <div class="page-header">
+    <div class="header-left">
+      <h1>
+        <span class="material-icons">people</span>
+        User Management
+      </h1>
+      <p class="subtitle">Manage system users and their roles</p>
+    </div>
+    <div class="header-right">
+      <button class="btn btn-outline" (click)="refreshData()">
+        <span class="material-icons">refresh</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Stats Cards -->
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-icon" style="background: #ebf5ff; color: #3b82f6;">
+        <span class="material-icons">people</span>
+      </div>
+      <div class="stat-info">
+        <h3>{{ totalUsers }}</h3>
+        <p>Total Users</p>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon" style="background: #f0fdf4; color: #22c55e;">
+        <span class="material-icons">check_circle</span>
+      </div>
+      <div class="stat-info">
+        <h3>{{ activeUsers }}</h3>
+        <p>Active Users</p>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon" style="background: #fee2e2; color: #ef4444;">
+        <span class="material-icons">cancel</span>
+      </div>
+      <div class="stat-info">
+        <h3>{{ inactiveUsers }}</h3>
+        <p>Inactive Users</p>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon" style="background: #fef3c7; color: #f59e0b;">
+        <span class="material-icons">admin_panel_settings</span>
+      </div>
+      <div class="stat-info">
+        <h3>{{ roles.length }}</h3>
+        <p>Available Roles</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Search & Filter -->
+  <div class="search-filter-bar">
+    <div class="search-box">
+      <span class="material-icons">search</span>
+      <input 
+        type="text" 
+        placeholder="Search users..." 
+        [(ngModel)]="searchTerm"
+        (input)="onSearch()"
+      >
+    </div>
+    <div class="filter-group">
+      <select [(ngModel)]="filterStatus" (change)="onFilterChange()">
+        <option value="all">All Status</option>
+        <option value="active">Active</option>
+        <option value="inactive">Inactive</option>
+      </select>
+      <select [(ngModel)]="filterRole" (change)="onFilterChange()">
+        <option value="all">All Roles</option>
+        <option *ngFor="let role of roles" [value]="role.role_id">
+          {{ role.role_name }}
+        </option>
+      </select>
+      <button class="clear-btn" (click)="clearFilters()" *ngIf="searchTerm || filterStatus !== 'all' || filterRole !== 'all'">
+        <span class="material-icons">close</span> Clear
+      </button>
+    </div>
+  </div>
+
+  <!-- Loading State -->
+  <div *ngIf="isLoading" class="loading-state">
+    <span class="material-icons spinning">refresh</span>
+    <p>Loading users...</p>
+  </div>
+
+  <!-- User Table -->
+  <div *ngIf="!isLoading" class="table-container">
+    <div class="table-wrapper">
+      <table class="user-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>User</th>
+            <th>Employee Code</th>
+            <th>Role</th>
+            <th>Department</th>
+            <th>Status</th>
+            <th>Last Login</th>
+            <th class="actions-header">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let user of displayedUsers; let i = index">
+            <td>{{ (paginator ? paginator.pageIndex * paginator.pageSize : 0) + i + 1 }}</td>
+            <td>
+              <div class="user-info-cell">
+                <!-- <div class="user-avatar" [style.background]="'#' + (user.userid * 123456 % 16777215).toString(16).padStart(6, '0')">
+                  {{ getUserInitials(user) }}
+                </div> -->
+                <div class="user-details">
+                  <div class="user-name">{{ getFullName(user) }}</div>
+                  <div class="user-email">{{ user.username }}</div>
+                </div>
+              </div>
+            </td>
+            <td><span class="code-badge">{{ user.employee_code }}</span></td>
+            <td>
+              <span class="role-badge" [class]="getRoleColor(user.role_id)">
+                {{ getRoleName(user.role_id) }}
+              </span>
+            </td>
+            <td>{{ user.department || '-' }}</td>
+            <td>
+              <span class="status-badge" [class.active]="user.status">
+                {{ getStatusLabel(user.status) }}
+              </span>
+            </td>
+            <td>{{ user.last_login ? (user.last_login | date:'medium') : 'Never' }}</td>
+            <td class="actions-cell">
+              <button class="btn-icon btn-icon-view" (click)="viewUser(user)" title="View Details">
+                <span class="material-icons">visibility</span>
+              </button>
+              <button class="btn-icon btn-icon-edit" (click)="editUser(user)" title="Edit">
+                <span class="material-icons">edit</span>
+              </button>
+              <button class="btn-icon" [class.btn-icon-toggle-on]="user.status" [class.btn-icon-toggle-off]="!user.status" 
+                      (click)="toggleUserStatus(user)" 
+                      [title]="user.status ? 'Deactivate' : 'Activate'">
+                <span class="material-icons">{{ user.status ? 'toggle_on' : 'toggle_off' }}</span>
+              </button>
+              <button class="btn-icon btn-icon-delete" (click)="deleteUser(user)" title="Delete">
+                <span class="material-icons">delete</span>
+              </button>
+            </td>
+          </tr>
+          <tr *ngIf="displayedUsers.length === 0">
+            <td colspan="8" class="empty-cell">
+              <span class="material-icons" style="font-size: 48px;">people</span>
+              <p>No users found</p>
+              <span>Click the + button to create a new user</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Paginator -->
+    <div class="paginator-wrapper">
+      <mat-paginator
+        [length]="totalItems"
+        [pageSize]="pageSize"
+        [pageSizeOptions]="pageSizeOptions"
+        showFirstLastButtons
+        (page)="updateDisplayedData()"
+        aria-label="Select page of users"
+        class="custom-paginator"
+      >
+      </mat-paginator>
+    </div>
+  </div>
+
+  <!-- Floating Add Button -->
+  <button class="fab-btn" (click)="openCreateUser()" title="Add New User">
+    <span class="material-icons">add</span>
+  </button>
+</div>
+
+<!-- Create/Edit/View User Modal -->
+<div class="modal" *ngIf="showModal" (click)="onModalBackdropClick($event)">
+  <div class="modal-content user-modal">
+    <div class="modal-header">
+      <h2>
+        <span class="material-icons">{{ isViewMode ? 'visibility' : (isEditMode ? 'edit' : 'person_add') }}</span>
+        {{ isViewMode ? 'View User' : (isEditMode ? 'Edit User' : 'Create New User') }}
+        <span *ngIf="isViewMode" class="view-mode-badge">
+          <span class="material-icons">lock</span> Read Only
+        </span>
+      </h2>
+      <button class="close-btn" (click)="closeModal()">
+        <span class="material-icons">close</span>
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <!-- Tab Navigation -->
+      <div class="tab-navigation">
+        <button class="tab-btn" [class.active]="activeTab === 'basic'" (click)="setActiveTab('basic')">
+          <span class="material-icons">person</span> Basic Info
+        </button>
+        <button class="tab-btn" [class.active]="activeTab === 'organization'" (click)="setActiveTab('organization')">
+          <span class="material-icons">business</span> Organization
+        </button>
+        <button class="tab-btn" [class.active]="activeTab === 'security'" (click)="setActiveTab('security')">
+          <span class="material-icons">security</span> Security
+        </button>
+        <button class="tab-btn" [class.active]="activeTab === 'other'" (click)="setActiveTab('other')">
+          <span class="material-icons">more_horiz</span> Other
+        </button>
+      </div>
+
+      <!-- Tab Content -->
+      <form [formGroup]="userForm">
+        <!-- ========================================== -->
+        <!-- BASIC INFO TAB -->
+        <!-- ========================================== -->
+        <div *ngIf="activeTab === 'basic'" class="tab-pane">
+          <div class="form-row">
+            <div class="form-group">
+              <label><span class="material-icons">badge</span> Employee Code *</label>
+              <input 
+                type="text" 
+                formControlName="employee_code" 
+                placeholder="Auto-generated"
+                [class.error]="isFieldInvalid('employee_code')"
+                [disabled]="isViewMode || true"
+                readonly
+              >
+              <div *ngIf="isFieldInvalid('employee_code')" class="error-message">
+                {{ getFieldError('employee_code') }}
+              </div>
+            </div>
+            <div class="form-group">
+              <label><span class="material-icons">event</span> Date of Joining *</label>
+              <input 
+                type="date" 
+                formControlName="date_of_joining"
+                [class.error]="isFieldInvalid('date_of_joining')"
+                [disabled]="isViewMode"
+              >
+              <div *ngIf="isFieldInvalid('date_of_joining')" class="error-message">
+                {{ getFieldError('date_of_joining') }}
+              </div>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label><span class="material-icons">person</span> First Name *</label>
+              <input 
+                type="text" 
+                formControlName="firstname" 
+                placeholder="Enter first name"
+                [class.error]="isFieldInvalid('firstname')"
+                [disabled]="isViewMode"
+              >
+              <div *ngIf="isFieldInvalid('firstname')" class="error-message">
+                {{ getFieldError('firstname') }}
+              </div>
+            </div>
+            <div class="form-group">
+              <label><span class="material-icons">person</span> Last Name *</label>
+              <input 
+                type="text" 
+                formControlName="lastname" 
+                placeholder="Enter last name"
+                [class.error]="isFieldInvalid('lastname')"
+                [disabled]="isViewMode"
+              >
+              <div *ngIf="isFieldInvalid('lastname')" class="error-message">
+                {{ getFieldError('lastname') }}
+              </div>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label><span class="material-icons">email</span> Email *</label>
+              <input 
+                type="email" 
+                formControlName="username" 
+                placeholder="Enter email address"
+                [class.error]="isFieldInvalid('username')"
+                [disabled]="isViewMode"
+              >
+              <div *ngIf="isFieldInvalid('username')" class="error-message">
+                {{ getFieldError('username') }}
+              </div>
+            </div>
+            <div class="form-group">
+              <label><span class="material-icons">phone</span> Mobile Number *</label>
+              <input 
+                type="text" 
+                formControlName="mobilenumber" 
+                placeholder="Enter 10-digit mobile number"
+                [class.error]="isFieldInvalid('mobilenumber')"
+                [disabled]="isViewMode"
+              >
+              <div *ngIf="isFieldInvalid('mobilenumber')" class="error-message">
+                {{ getFieldError('mobilenumber') }}
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label><span class="material-icons">image</span> Profile Image</label>
+            <input type="file" accept="image/*" class="file-input" [disabled]="isViewMode">
+          </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- ORGANIZATION TAB -->
+        <!-- ========================================== -->
+        <div *ngIf="activeTab === 'organization'" class="tab-pane">
+          <div class="form-row">
+            <div class="form-group">
+              <label><span class="material-icons">admin_panel_settings</span> Role *</label>
+              <select 
+                formControlName="role_id"
+                [class.error]="isFieldInvalid('role_id')"
+                [disabled]="isViewMode"
+              >
+                <option value="">Select Role</option>
+                <option *ngFor="let role of roles" [value]="role.role_id">
+                  {{ role.role_name }}
+                </option>
+              </select>
+              <div *ngIf="isFieldInvalid('role_id')" class="error-message">
+                {{ getFieldError('role_id') }}
+              </div>
+            </div>
+            <div class="form-group">
+            <label>
+              <span class="material-icons">business_center</span>
+              Department
+            </label>
+
+            <select formControlName="department" [disabled]="isViewMode">
+              <option value="">Select Department</option>
+
+              <option
+                *ngFor="let dept of departments"
+                [value]="dept.department_id">
+
+                {{ dept.department_name }}
+
+              </option>
+
+            </select>
+          </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label><span class="material-icons">work</span> Designation</label>
+              <select formControlName="designation" [disabled]="isViewMode">
+                <option value="">Select Designation</option>
+                <option *ngFor="let desig of designations" [value]="desig">
+                  {{ desig.designation_name }}
+                </option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label><span class="material-icons">supervisor_account</span> Reporting User</label>
+              <select formControlName="parent_user" [disabled]="isViewMode">
+                <option value="">Select Manager</option>
+                <option *ngFor="let manager of getAvailableManagers()" [value]="manager.userid">
+                  {{ getFullName(manager) }} ({{ manager.employee_code }})
+                </option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- SECURITY TAB -->
+        <!-- ========================================== -->
+        <div *ngIf="activeTab === 'security'" class="tab-pane">
+          <div class="form-row">
+            <div class="form-group">
+              <label><span class="material-icons">lock</span> Password</label>
+              <div class="password-wrapper">
+                <input 
+                  [type]="showPassword ? 'text' : 'password'" 
+                  formControlName="password" 
+                  placeholder="Enter password (min 6 chars)"
+                  [class.error]="isFieldInvalid('password')"
+                  [disabled]="isViewMode"
+                >
+                <button type="button" class="toggle-pw" (click)="togglePasswordVisibility()" [disabled]="isViewMode">
+                  <span class="material-icons">{{ showPassword ? 'visibility_off' : 'visibility' }}</span>
+                </button>
+              </div>
+              <div *ngIf="isFieldInvalid('password')" class="error-message">
+                {{ getFieldError('password') }}
+              </div>
+            </div>
+            <div class="form-group">
+              <label><span class="material-icons">lock_outline</span> Confirm Password</label>
+              <input 
+                type="password" 
+                formControlName="confirmPassword" 
+                placeholder="Confirm password"
+                [class.error]="isFieldInvalid('confirmPassword')"
+                [disabled]="isViewMode"
+              >
+              <div *ngIf="isFieldInvalid('confirmPassword')" class="error-message">
+                {{ getFieldError('confirmPassword') }}
+              </div>
+            </div>
+          </div>
+
+          <div class="checkbox-group">
+            <label class="checkbox-label">
+              <input type="checkbox" formControlName="restrict_user" [disabled]="isViewMode">
+              <span class="checkbox-text">Restrict User</span>
+            </label>
+            <label class="checkbox-label">
+              <input type="checkbox" formControlName="account_locked" [disabled]="isViewMode">
+              <span class="checkbox-text">Account Locked</span>
+            </label>
+            <label class="checkbox-label">
+              <input type="checkbox" formControlName="email_verified" [disabled]="isViewMode">
+              <span class="checkbox-text">Email Verified</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- OTHER TAB -->
+        <!-- ========================================== -->
+        <div *ngIf="activeTab === 'other'" class="tab-pane">
+          <div class="form-row">
+            <div class="form-group">
+              <label><span class="material-icons">power_settings_new</span> Status</label>
+              <select formControlName="status" [disabled]="isViewMode">
+                <option [value]="true">Active</option>
+                <option [value]="false">Inactive</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label><span class="material-icons">check_circle</span> Login Access</label>
+              <select formControlName="isactive" [disabled]="isViewMode">
+                <option [value]="true">Enabled</option>
+                <option [value]="false">Disabled</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label><span class="material-icons">comment</span> Remarks</label>
+            <textarea rows="3" formControlName="remarks" placeholder="Enter any remarks or notes" [disabled]="isViewMode"></textarea>
+          </div>
+
+          <!-- Audit Information - Shows in Edit and View Mode -->
+          <div *ngIf="isEditMode || isViewMode" class="audit-info">
+            <h4>Audit Information</h4>
+            <div class="audit-grid">
+              <div class="audit-item">
+                <label>Created By</label>
+                <span>{{ userForm.get('created_by')?.value || '-' }}</span>
+              </div>
+              <div class="audit-item">
+                <label>Created Date</label>
+                <span>{{ userForm.get('createddate')?.value }}</span>
+              </div>
+              <div class="audit-item">
+                <label>Modified By</label>
+                <span>{{ userForm.get('modified_by')?.value || '-' }}</span>
+              </div>
+              <div class="audit-item">
+                <label>Modified Date</label>
+                <span>{{ userForm.get('modifieddate')?.value}}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <!-- Modal Footer -->
+    <div class="modal-footer">
+      <!-- Close/Cancel Button -->
+      <button class="btn btn-secondary" (click)="closeModal()">
+        <span class="material-icons">{{ isViewMode ? 'close' : 'close' }}</span>
+        {{ isViewMode ? 'Close' : 'Cancel' }}
+      </button>
+      
+      <!-- Save Button - Only in Create/Edit Mode -->
+      <button *ngIf="!isViewMode" class="btn btn-primary" (click)="saveUser()" [disabled]="isSaving || userForm.invalid">
+        <span class="material-icons">{{ isSaving ? 'hourglass_empty' : 'save' }}</span>
+        {{ isSaving ? 'Saving...' : (isEditMode ? 'Update' : 'Create') }}
+      </button>
+    </div>
+  </div>
+</div>

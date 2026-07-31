@@ -144,7 +144,8 @@ export class Home implements OnInit {
       '/warehouse': 'Warehouses',
       '/purchasein': 'Purchase In',
       '/purchaseout': 'Purchase Out',
-      '/onboarding': 'Onboarding'
+      '/onboarding': 'Onboarding',
+      '/landingpage': 'LandingPage'
     };
 
     this.currentPageTitle = titles[url] || 'Dashboard';
