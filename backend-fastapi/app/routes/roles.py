@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from app.env import get_db
 
 from app.models.rolesModels.roles import (RoleResponse,GetRoleResponse,RoleStatusUpdate,EditRoleDetails)
-from app.services.roles_service import (GetAllRoles,CreateRole,DeleteRole,update_role_status,edit_role_details)
+from app.services.roles_service import (GetAllRoles,CreateRole,DeleteRole,update_role_status,edit_role_details,get_active_roles)
 
 router = APIRouter()
 
@@ -24,3 +24,6 @@ def roleStatusUpdate(request: RoleStatusUpdate,db: Session = Depends(get_db)):
 @router.post("/ur")
 def editRoleDetails(request: EditRoleDetails,db:Session = Depends(get_db)):
     return edit_role_details(request,db)
+@router.get("/getactiveroles")
+def getactivateroles(db:Session = Depends(get_db)):
+    return get_active_roles(db)

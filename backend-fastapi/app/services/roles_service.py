@@ -271,3 +271,37 @@ def edit_role_details(request: EditRoleDetails, db: Session):
             "status": False,
             "message": str(e)
         }
+def get_active_roles(db: Session):
+
+    print("Get active roles calling from the service")
+
+    try:
+
+        active_roles = (
+            db.query(TRoles)
+            .filter(
+                TRoles.is_active == True,
+                TRoles.is_deleted == False
+            )
+            .order_by(TRoles.role_id.asc())
+            .all()
+        )
+
+        return {
+            "status": True,
+            "data": [
+                {
+                    "role_id": role.role_id,
+                    "role_name": role.role_name
+                }
+                for role in active_roles
+            ]
+        }
+
+    except Exception as e:
+
+        return {
+            "status": False,
+            "message": str(e),
+            "data": []
+        }

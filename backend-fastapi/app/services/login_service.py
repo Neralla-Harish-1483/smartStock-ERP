@@ -51,10 +51,10 @@ def check_email_service(
                 "message": "Email not registered"
             }
 
-        print("User Role :", user.role)
+        print("User Role :", user.role_id)
 
         # Master Login
-        if user.role.upper() == "MASTER":
+        if user.role_id == 1:
 
             temporary_password = generate_password()
 

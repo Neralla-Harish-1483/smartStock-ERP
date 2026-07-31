@@ -23,4 +23,7 @@ export class RolesServices{
     updateRole(payload: any){
         return this.api.post('/ur',payload)
     }
+    getActiveRoles(){
+        return this.api.get("/getactiveroles")
+    }
 }

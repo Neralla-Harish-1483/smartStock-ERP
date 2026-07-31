@@ -107,36 +107,139 @@ class TRolePermissions(Base):
         "TPermissions",
         back_populates="role_permissions"
     )
-
 class TUsers(Base):
 
     __tablename__ = "t_users"
 
+    # ==========================
+    # Primary Key
+    # ==========================
     userid = Column(Integer, primary_key=True, index=True)
 
-    username = Column(String(150), unique=True)
+    # ==========================
+    # Employee Details
+    # ==========================
+    employee_code = Column(String(20), unique=True)
 
-    firstname = Column(String(100))
+    username = Column(String(150), unique=True, nullable=False)
+
+    firstname = Column(String(100), nullable=False)
 
     lastname = Column(String(100))
 
     mobilenumber = Column(String(15))
 
-    password = Column(String(255))
+    password = Column(String(255), nullable=False)
 
-    role = Column(String(50))
-
+    # ==========================
+    # Role
+    # ==========================
     role_id = Column(
         Integer,
-        ForeignKey("t_roles.role_id")
+        ForeignKey("t_roles.role_id"),
+        nullable=False
     )
-
-    isactive = Column(Boolean, default=True)
 
     role_master = relationship(
         "TRoles",
         back_populates="users"
     )
+
+    # ==========================
+    # Organization Details
+    # ==========================
+    designation_id = Column(Integer)
+
+    department_id = Column(Integer)
+
+    date_of_joining = Column(Date)
+
+    profile_image = Column(String(255))
+
+    # ==========================
+    # Reporting Manager
+    # ==========================
+    parent_user = Column(
+        Integer,
+        ForeignKey("t_users.userid")
+    )
+
+    reporting_manager = relationship(
+        "TUsers",
+        foreign_keys=[parent_user],
+        remote_side=[userid]
+    )
+
+    # ==========================
+    # Status
+    # ==========================
+    status = Column(Boolean, default=True)
+
+    isactive = Column(Boolean, default=False)
+
+    restrict_user = Column(Boolean, default=False)
+
+    # ==========================
+    # Security
+    # ==========================
+    last_login = Column(DateTime(timezone=True))
+
+    failed_login_attempts = Column(Integer, default=0)
+
+    account_locked = Column(Boolean, default=False)
+
+    password_changed_on = Column(DateTime(timezone=True))
+
+    email_verified = Column(Boolean, default=False)
+
+    # ==========================
+    # Soft Delete
+    # ==========================
+    is_deleted = Column(Boolean, default=False)
+
+    # ==========================
+    # Audit
+    # ==========================
+    created_by = Column(
+        Integer,
+        ForeignKey("t_users.userid")
+    )
+
+    createddate = Column(
+        DateTime(timezone=True),
+        server_default=func.now()
+    )
+
+    modified_by = Column(
+        Integer,
+        ForeignKey("t_users.userid")
+    )
+
+    modifieddate = Column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now()
+    )
+
+    # ==========================
+    # Audit Relationships
+    # ==========================
+    created_user = relationship(
+        "TUsers",
+        foreign_keys=[created_by],
+        remote_side=[userid]
+    )
+
+    modified_user = relationship(
+        "TUsers",
+        foreign_keys=[modified_by],
+        remote_side=[userid]
+    )
+
+    # ==========================
+    # Remarks
+    # ==========================
+    remarks = Column(String(500))
 
 class TWarehouse(Base):
 
@@ -319,3 +422,63 @@ class TUnit(Base):
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, server_default=func.now())
     modified_at = Column(DateTime, onupdate=func.now())
+class TDepartments(Base):
+
+    __tablename__ = "t_departments"
+
+    department_id = Column(Integer, primary_key=True, index=True)
+
+    department_name = Column(String(100), unique=True, nullable=False)
+
+    department_code = Column(String(20), unique=True, nullable=False)
+
+    department_description = Column(String(255))
+
+    is_active = Column(Boolean, default=True)
+
+    is_deleted = Column(Boolean, default=False)
+
+    created_by = Column(Integer)
+
+    created_date = Column(
+        DateTime(timezone=True),
+        server_default=func.now()
+    )
+
+    modified_by = Column(Integer)
+
+    modified_date = Column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now()
+    )
+class TDesignations(Base):
+
+    __tablename__ = "t_designations"
+
+    designation_id = Column(Integer, primary_key=True, index=True)
+
+    designation_name = Column(String(100), unique=True, nullable=False)
+
+    designation_code = Column(String(20), unique=True, nullable=False)
+
+    designation_description = Column(String(255))
+
+    is_active = Column(Boolean, default=True)
+
+    is_deleted = Column(Boolean, default=False)
+
+    created_by = Column(Integer)
+
+    created_date = Column(
+        DateTime(timezone=True),
+        server_default=func.now()
+    )
+
+    modified_by = Column(Integer)
+
+    modified_date = Column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now()
+    )
