@@ -10,6 +10,7 @@ import { WarehouseStaff } from '../../interfaces/warehouse/warehousestaff';
 import { User } from '../../interfaces/warehouse/user';
 import { WarehouseService } from '../../services/warehouses/warehouses';
 import { WarehouseTypes } from '../../interfaces/warehouse/warehouseTypes';
+import { jwtDecode } from 'jwt-decode';
 
 @Component({
   selector: 'app-warehouses',
@@ -24,7 +25,7 @@ export class Warehouses implements OnInit {
   managers: Manager[] = [];
   allUsers: User[] = [];
   warehouseStaff: WarehouseStaff[] = [];
-  warehousetypes:  WarehouseTypes[] = [];
+  warehousetypes: WarehouseTypes[] = [];
   
   // UI State
   showModal: boolean = false;
@@ -49,12 +50,32 @@ export class Warehouses implements OnInit {
   // Loading state
   isLoading: boolean = false;
 
+  // Role mapping
+  private roleMap: { [key: number]: string } = {
+    1: 'Super Admin',
+    2: 'Admin',
+    3: 'Manager',
+    4: 'Supervisor',
+    5: 'Staff',
+    6: 'Delivery',
+    7: 'Maintenance',
+    8: 'Warehouse Manager',
+    9: 'Inventory Manager',
+    10: 'Purchase Manager',
+    11: 'Sales Manager',
+    12: 'Store Manager',
+    13: 'Finance Manager',
+    14: 'Quality Inspector',
+    15: 'Auditor',
+    16: 'Employee'
+  };
+
   constructor(
     private router: Router,
     private snackBar: MatSnackBar,
     private fb: FormBuilder,
     private apiService: WarehouseService,
-    private cdr: ChangeDetectorRef  // ✅ Added ChangeDetectorRef
+    private cdr: ChangeDetectorRef
   ) {
     this.initForms();
   }
@@ -63,16 +84,22 @@ export class Warehouses implements OnInit {
     this.loadAllData();
   }
 
+  getCurrentUser(): any {
+    const token = localStorage.getItem('token');
+    if (!token) {
+      return null;
+    }
+    return jwtDecode(token);
+  }
+
   loadAllData(): void {
     this.isLoading = true;
     this.loadWarehouses();
     this.loadManagers();
-    this.loadUsers();
     this.loadWarehouseStaff();
   }
 
   initForms(): void {
-    // Warehouse Form
     this.warehouseForm = this.fb.group({
       warehouse_id: [null],
       warehouse_name: ['', [Validators.required, Validators.minLength(2)]],
@@ -104,7 +131,6 @@ export class Warehouses implements OnInit {
       is_active: [true]
     });
 
-    // Staff Form
     this.staffForm = this.fb.group({
       user_id: ['', Validators.required],
       role_id: ['', Validators.required],
@@ -132,15 +158,9 @@ export class Warehouses implements OnInit {
         if (res.status) {
           this.warehouses = res.data || [];
           console.log("Warehouses loaded:", this.warehouses.length);
-          console.log("Warehouses data:", this.warehouses);
           
-          // ✅ Apply filter to display data
           this.applyFilter();
-          
-          // Update stats
           this.updateStats();
-          
-          // ✅ Force change detection
           this.cdr.detectChanges();
         } else {
           this.snackBar.open(res.message || 'Failed to load warehouses', 'Close', { duration: 3000 });
@@ -156,37 +176,23 @@ export class Warehouses implements OnInit {
   }
 
   loadManagers(): void {
-    // TODO: Replace with actual API call
-    this.managers = [
-      { user_id: 2, firstname: 'Ramesh', lastname: 'Kumar', email: 'ramesh.kumar@smartstock.com', role: 'Manager' },
-      { user_id: 3, firstname: 'Priya', lastname: 'Sharma', email: 'priya.sharma@smartstock.com', role: 'Manager' },
-      { user_id: 4, firstname: 'Amit', lastname: 'Patel', email: 'amit.patel@smartstock.com', role: 'Manager' }
-    ];
+    this.apiService.getallwarehousemanagers().subscribe({
+      next: (res: any) => {
+        if (res.status) {
+          this.managers = res.data;
+          console.log("Managers loaded:", this.managers);
+        }
+      },
+      error: () => {
+        this.snackBar.open("Error Processing Request", "Ok", { duration: 2000 });
+      }
+    });
   }
 
-  loadUsers(): void {
-    // TODO: Replace with actual API call
-    this.allUsers = [
-      { user_id: 1, firstname: 'Admin', lastname: 'User', email: 'admin@smartstock.com', role: 'Admin', is_active: true },
-      { user_id: 2, firstname: 'Ramesh', lastname: 'Kumar', email: 'ramesh.kumar@smartstock.com', role: 'Manager', is_active: true },
-      { user_id: 3, firstname: 'Priya', lastname: 'Sharma', email: 'priya.sharma@smartstock.com', role: 'Manager', is_active: true },
-      { user_id: 4, firstname: 'Amit', lastname: 'Patel', email: 'amit.patel@smartstock.com', role: 'Manager', is_active: true },
-      { user_id: 5, firstname: 'Suresh', lastname: 'Reddy', email: 'suresh.reddy@smartstock.com', role: 'Staff', is_active: true },
-      { user_id: 6, firstname: 'Deepak', lastname: 'Singh', email: 'deepak.singh@smartstock.com', role: 'Staff', is_active: true },
-      { user_id: 7, firstname: 'Sunita', lastname: 'Verma', email: 'sunita.verma@smartstock.com', role: 'Staff', is_active: true }
-    ];
-  }
 
   loadWarehouseStaff(): void {
-    // TODO: Replace with actual API call
-    this.warehouseStaff = [
-      { warehouse_user_id: 1, warehouse_id: 1, user_id: 2, role_id: 'Manager', assigned_date: '2024-01-01', is_active: true },
-      { warehouse_user_id: 2, warehouse_id: 1, user_id: 5, role_id: 'Staff', assigned_date: '2024-01-15', is_active: true },
-      { warehouse_user_id: 3, warehouse_id: 1, user_id: 6, role_id: 'Staff', assigned_date: '2024-02-01', is_active: true },
-      { warehouse_user_id: 4, warehouse_id: 2, user_id: 3, role_id: 'Manager', assigned_date: '2024-02-15', is_active: true },
-      { warehouse_user_id: 5, warehouse_id: 2, user_id: 7, role_id: 'Staff', assigned_date: '2024-03-01', is_active: true }
-    ];
-    this.updateStaffCount();
+    // This will be populated from manageStaff
+    this.warehouseStaff = [];
   }
 
   updateStats(): void {
@@ -205,7 +211,7 @@ export class Warehouses implements OnInit {
 
   getManagerName(managerId: number): string {
     if (!managerId) return 'Not Assigned';
-    const manager = this.managers.find(m => m.user_id === managerId);
+    const manager = this.managers.find(m => m.userid === managerId);
     return manager ? `${manager.firstname} ${manager.lastname}` : 'Not Assigned';
   }
 
@@ -214,10 +220,64 @@ export class Warehouses implements OnInit {
     return this.warehouseStaff.filter(s => s.warehouse_id === warehouseId && s.is_active === true).length;
   }
 
+  // ✅ NEW: Get staff display name with proper fallback
+  getStaffDisplayName(staff: WarehouseStaff): string {
+    if (staff.user_details) {
+      const firstName = staff.user_details.firstname || '';
+      const lastName = staff.user_details.lastname || '';
+      if (firstName || lastName) {
+        return `${firstName} ${lastName}`.trim();
+      }
+      return staff.user_details.username || 'Unknown User';
+    }
+    
+    // Fallback: try to find in allUsers
+    const user = this.allUsers.find(u => u.user_id === staff.user_id);
+    if (user) {
+      return `${user.firstname} ${user.lastname}`.trim() || user.username || 'Unknown User';
+    }
+    
+    return 'Unknown User';
+  }
+
+  // ✅ NEW: Get staff role display
+  getStaffRoleDisplay(staff: WarehouseStaff): string {
+    // Try to get role from user_details
+    if (staff.user_details?.role_id) {
+      return this.getRoleName(staff.user_details.role_id);
+    }
+    
+    // Try staff.role_id
+    if (staff.role_id) {
+      if (typeof staff.role_id === 'number') {
+        return this.getRoleName(staff.role_id);
+      }
+      return staff.role_id;
+    }
+    
+    return 'Staff';
+  }
+
+  // ✅ Helper: Get role name from role_id
+  getRoleName(roleId: number): string {
+    return this.roleMap[roleId] || 'Staff';
+  }
+
+  // ✅ Get staff name by user_id (for backward compatibility)
   getStaffName(userId: number): string {
     if (!userId) return 'Unknown User';
+    
+    const staff = this.warehouseStaff.find(s => s.user_id === userId);
+    if (staff) {
+      return this.getStaffDisplayName(staff);
+    }
+    
     const user = this.allUsers.find(u => u.user_id === userId);
-    return user ? `${user.firstname} ${user.lastname}` : 'Unknown User';
+    if (user) {
+      return `${user.firstname} ${user.lastname}`.trim() || user.username || 'Unknown User';
+    }
+    
+    return 'Unknown User';
   }
 
   get availableUsers(): User[] {
@@ -235,7 +295,6 @@ export class Warehouses implements OnInit {
     
     if (!this.warehouses || this.warehouses.length === 0) {
       this.filteredWarehouses = [];
-      console.log("No warehouses to filter");
       return;
     }
 
@@ -256,9 +315,6 @@ export class Warehouses implements OnInit {
     });
     
     console.log('Filtered warehouses count:', this.filteredWarehouses.length);
-    console.log('Filtered warehouses data:', this.filteredWarehouses);
-    
-    // ✅ Force change detection after filtering
     this.cdr.detectChanges();
   }
 
@@ -267,37 +323,31 @@ export class Warehouses implements OnInit {
   }
 
   openCreateWarehouse(): void {
-
     this.apiService.generatedWarehouseCode().subscribe({
-      next:(res:any)=>{
-        if(res.status){
+      next: (res: any) => {
+        if (res.status) {
           this.warehouseForm.patchValue({
-          warehouse_code: res.uniquecode
-        });
-        }
-        else{
-          this.snackBar.open("Unique Code is not Generated","Ok",{duration:2000})
+            warehouse_code: res.uniquecode
+          });
+        } else {
+          this.snackBar.open("Unique Code is not Generated", "Ok", { duration: 2000 });
         }
       },
-      error:()=>{
-        this.snackBar.open("Error Processing Request","Ok",{duration:2000})
+      error: () => {
+        this.snackBar.open("Error Processing Request", "Ok", { duration: 2000 });
       }
-    })
+    });
 
     this.apiService.warehouseTypes().subscribe({
       next: (res: any) => {
         if (res.status) {
           this.warehousetypes = res.data;
         } else {
-          this.snackBar.open("Failed to load warehouse types", "Ok", {
-            duration: 2000
-          });
+          this.snackBar.open("Failed to load warehouse types", "Ok", { duration: 2000 });
         }
       },
       error: () => {
-        this.snackBar.open("Error Processing Request", "Ok", {
-          duration: 2000
-        });
+        this.snackBar.open("Error Processing Request", "Ok", { duration: 2000 });
       }
     });
 
@@ -332,14 +382,63 @@ export class Warehouses implements OnInit {
     this.snackBar.open(`Viewing warehouse: ${warehouse.warehouse_name}`, 'Close', { duration: 3000 });
   }
 
+  // ✅ FIXED: manageStaff with proper mapping
   manageStaff(warehouse: Warehouse): void {
-    this.selectedWarehouse = warehouse;
-    this.warehouseStaff = this.warehouseStaff.filter(s => s.warehouse_id === warehouse.warehouse_id);
-    this.staffForm.reset({
-      is_active: true,
-      assigned_date: new Date().toISOString().split('T')[0]
+    console.log("Manage Staff button clicked:", warehouse);
+
+    this.apiService.getstafftowarehouse(warehouse.warehouse_id!).subscribe({
+      next: (res: any) => {
+        console.log("API Response for staff:", res);
+        
+        if (res.status) {
+          this.selectedWarehouse = warehouse;
+          
+          // ✅ Map API response to WarehouseStaff format
+          this.warehouseStaff = res.data.map((item: any) => ({
+            warehouse_user_id: item.warehouse_user_id || null,
+            warehouse_id: warehouse.warehouse_id!,
+            user_id: item.userid,
+            role_id: item.role_id || 'Staff',
+            assigned_date: item.assigned_date || new Date().toISOString().split('T')[0],
+            is_active: item.is_active !== undefined ? item.is_active : true,
+            user_details: {
+              userid: item.userid,
+              employee_code: item.employee_code || '',
+              username: item.username || '',
+              firstname: item.firstname || '',
+              lastname: item.lastname || '',
+              mobilenumber: item.mobilenumber || '',
+              role_id: item.role_id || 0
+            }
+          }));
+
+          console.log("Warehouse Staff mapped:", this.warehouseStaff);
+
+          this.staffForm.reset({
+            is_active: true,
+            assigned_date: new Date().toISOString().split('T')[0]
+          });
+
+          this.showStaffModal = true;
+          this.cdr.detectChanges();
+
+        } else {
+          this.snackBar.open(
+            res.message || "No staff found",
+            "OK",
+            { duration: 3000 }
+          );
+        }
+      },
+      error: (error) => {
+        console.error("Error loading warehouse staff:", error);
+        this.snackBar.open(
+          "Error loading warehouse staff",
+          "OK",
+          { duration: 3000 }
+        );
+      }
     });
-    this.showStaffModal = true;
   }
 
   addStaffToWarehouse(): void {
@@ -349,22 +448,38 @@ export class Warehouses implements OnInit {
     }
 
     const staffData = this.staffForm.value;
-    const newStaffMember: WarehouseStaff = {
-      warehouse_id: this.selectedWarehouse!.warehouse_id!,
+    const payload = {
+      warehouse_id: this.selectedWarehouse!.warehouse_id,
       user_id: staffData.user_id,
       role_id: staffData.role_id,
       assigned_date: staffData.assigned_date || new Date().toISOString().split('T')[0],
       is_active: staffData.is_active
     };
 
-    this.warehouseStaff.push(newStaffMember);
-    this.updateStaffCount();
-    
-    this.snackBar.open('Staff member added successfully', 'Close', { duration: 3000 });
-    this.staffForm.reset({
-      is_active: true,
-      assigned_date: new Date().toISOString().split('T')[0]
-    });
+    // this.apiService.addStaffToWarehouse(payload).subscribe({
+    //   next: (res: any) => {
+    //     if (res.status) {
+    //       // Add the new staff to the list
+    //       const newStaff: WarehouseStaff = {
+    //         ...payload,
+    //         warehouse_user_id: res.data?.warehouse_user_id || Date.now(),
+    //         user_id: payload.user_id
+    //       };
+    //       this.warehouseStaff.push(newStaff);
+    //       this.updateStaffCount();
+    //       this.snackBar.open('Staff member added successfully', 'Close', { duration: 3000 });
+    //       this.staffForm.reset({
+    //         is_active: true,
+    //         assigned_date: new Date().toISOString().split('T')[0]
+    //       });
+    //     } else {
+    //       this.snackBar.open(res.message || 'Failed to add staff', 'Close', { duration: 3000 });
+    //     }
+    //   },
+    //   error: () => {
+    //     this.snackBar.open('Error adding staff member', 'Close', { duration: 3000 });
+    //   }
+    // });
   }
 
   toggleStaffStatus(staff: WarehouseStaff): void {
@@ -396,65 +511,35 @@ export class Warehouses implements OnInit {
       { duration: 3000 }
     );
     this.updateStats();
-    this.applyFilter(); // ✅ Refresh the list
+    this.applyFilter();
   }
 
   deleteWarehouse(warehouse_id: number): void {
+    const warehouse = this.warehouses.find(w => w.warehouse_id === warehouse_id);
+    if (!warehouse) {
+      return;
+    }
 
-  const warehouse = this.warehouses.find(
-    w => w.warehouse_id === warehouse_id
-  );
-
-  if (!warehouse) {
-    return;
-  }
-
-  if (confirm(`Are you sure you want to delete warehouse "${warehouse.warehouse_name}"?`)) {
-
-    // Call backend API here
-    this.apiService.deletewarehouse(warehouse_id).subscribe({
-      next: (res: any) => {
-
-        if (res.status) {
-
-          this.warehouseStaff = this.warehouseStaff.filter(
-            s => s.warehouse_id !== warehouse_id
-          );
-
-          this.warehouses = this.warehouses.filter(
-            w => w.warehouse_id !== warehouse_id
-          );
-
-          this.applyFilter();
-          this.updateStats();
-          this.updateStaffCount();
-
-          this.snackBar.open(
-            "Warehouse deleted successfully",
-            "Close",
-            { duration: 3000 }
-          );
-
-        } else {
-
-          this.snackBar.open(
-            res.message,
-            "Close",
-            { duration: 3000 }
-          );
-
+    if (confirm(`Are you sure you want to delete warehouse "${warehouse.warehouse_name}"?`)) {
+      this.apiService.deletewarehouse(warehouse_id).subscribe({
+        next: (res: any) => {
+          if (res.status) {
+            this.warehouseStaff = this.warehouseStaff.filter(s => s.warehouse_id !== warehouse_id);
+            this.warehouses = this.warehouses.filter(w => w.warehouse_id !== warehouse_id);
+            this.applyFilter();
+            this.updateStats();
+            this.updateStaffCount();
+            this.snackBar.open("Warehouse deleted successfully", "Close", { duration: 3000 });
+          } else {
+            this.snackBar.open(res.message, "Close", { duration: 3000 });
+          }
+        },
+        error: () => {
+          this.snackBar.open("Error deleting warehouse", "Close", { duration: 3000 });
         }
-      },
-      error: () => {
-        this.snackBar.open(
-          "Error deleting warehouse",
-          "Close",
-          { duration: 3000 }
-        );
-      }
-    });
+      });
+    }
   }
-}
 
   saveWarehouse(): void {
     if (this.warehouseForm.invalid) {
@@ -491,20 +576,19 @@ export class Warehouses implements OnInit {
       //   }
       // });
     } else {
-      // Create new warehouse
+      const currentUser = this.getCurrentUser();
       const newWarehouse: Warehouse = {
         ...formData,
         warehouse_id: this.warehouses.length + 1,
-        created_by: 1,
+        created_by: currentUser?.userid || 0,
         created_date: new Date().toISOString(),
-        modified_by: 1,
+        modified_by: currentUser?.userid || 0,
         modified_date: new Date().toISOString()
       };
       
       this.apiService.createWarehouse(newWarehouse).subscribe({
         next: (res: any) => {
           if (res.status) {
-            // Add the new warehouse to the list
             this.warehouses.push(res.data || newWarehouse);
             this.applyFilter();
             this.updateStats();
@@ -543,6 +627,7 @@ export class Warehouses implements OnInit {
     this.selectedWarehouse = null;
     this.warehouseStaff = [];
     this.staffForm.reset();
+    this.cdr.detectChanges();
   }
 
   onStaffModalBackdrop(event: MouseEvent): void {
@@ -556,7 +641,6 @@ export class Warehouses implements OnInit {
     this.snackBar.open('Data refreshed', 'Close', { duration: 2000 });
   }
 
-  // Helper methods for validation
   isFieldInvalid(fieldName: string): boolean {
     const field = this.warehouseForm.get(fieldName);
     return field ? (field.invalid && (field.dirty || field.touched)) : false;
@@ -578,94 +662,71 @@ export class Warehouses implements OnInit {
     return '';
   }
 
-
   getCurrentLocation(): void {
-  if (navigator.geolocation) {
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        console.log('Latitude:', position.coords.latitude);
-        console.log('Longitude:', position.coords.longitude);
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          console.log('Latitude:', position.coords.latitude);
+          console.log('Longitude:', position.coords.longitude);
 
-        this.warehouseForm.patchValue({
-          latitude: position.coords.latitude,
-          longitude: position.coords.longitude
-        });
-      },
-      (error) => {
-        console.error(error);
+          this.warehouseForm.patchValue({
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude
+          });
+        },
+        (error) => {
+          console.error(error);
 
-        switch (error.code) {
-          case error.PERMISSION_DENIED:
-            this.snackBar.open("Location permission denied", "OK", { duration: 2000 });
-            break;
-
-          case error.POSITION_UNAVAILABLE:
-            this.snackBar.open("Location unavailable", "OK", { duration: 2000 });
-            break;
-
-          case error.TIMEOUT:
-            this.snackBar.open("Location request timed out", "OK", { duration: 2000 });
-            break;
-
-          default:
-            this.snackBar.open("Unable to get location", "OK", { duration: 2000 });
-        }
-      }
-    );
-  } else {
-    this.snackBar.open("Geolocation is not supported by this browser", "OK", {
-      duration: 2000
-    });
-  }
-}
-
-validatePincode(): void {
-
-  const pincode = this.warehouseForm.get('pincode')?.value;
-
-  if (!pincode || pincode.length !== 6) {
-    this.snackBar.open("Please enter a valid 6-digit PIN code", "OK", {
-      duration: 2000
-    });
-    return;
-  }
-
-  this.apiService.validatePincode(pincode).subscribe({
-    next: (res: any) => {
-
-      if (res[0].Status === "Success") {
-
-        this.apiService.checkingexistPincode(pincode).subscribe({
-          next:(res:any)=>{
-            if(!res.status){
-              this.snackBar.open("PIN Code Already Exists","Ok",{duration:2000})
-            }
-            else{
-              this.snackBar.open("Valid PIN Code", "OK", {
-                duration: 2000
-              });
-            }
-          },
-          error:()=>{
-            this.snackBar.open("Error Processing Request","Ok",{duration:2000})
+          switch (error.code) {
+            case error.PERMISSION_DENIED:
+              this.snackBar.open("Location permission denied", "OK", { duration: 2000 });
+              break;
+            case error.POSITION_UNAVAILABLE:
+              this.snackBar.open("Location unavailable", "OK", { duration: 2000 });
+              break;
+            case error.TIMEOUT:
+              this.snackBar.open("Location request timed out", "OK", { duration: 2000 });
+              break;
+            default:
+              this.snackBar.open("Unable to get location", "OK", { duration: 2000 });
           }
-        })
-
-      } else {
-
-        this.snackBar.open("Invalid PIN Code", "OK", {
-          duration: 2000
-        });
-
-      }
-
-    },
-    error: () => {
-      this.snackBar.open("Unable to validate PIN Code", "OK", {
-        duration: 2000
-      });
+        }
+      );
+    } else {
+      this.snackBar.open("Geolocation is not supported by this browser", "OK", { duration: 2000 });
     }
-  });
+  }
 
-}
+  validatePincode(): void {
+    const pincode = this.warehouseForm.get('pincode')?.value;
+
+    if (!pincode || pincode.length !== 6) {
+      this.snackBar.open("Please enter a valid 6-digit PIN code", "OK", { duration: 2000 });
+      return;
+    }
+
+    this.apiService.validatePincode(pincode).subscribe({
+      next: (res: any) => {
+        if (res[0].Status === "Success") {
+          this.apiService.checkingexistPincode(pincode).subscribe({
+            next: (res: any) => {
+              if (!res.status) {
+                this.snackBar.open("PIN Code Already Exists", "Ok", { duration: 2000 });
+              } else {
+                this.snackBar.open("Valid PIN Code", "OK", { duration: 2000 });
+              }
+            },
+            error: () => {
+              this.snackBar.open("Error Processing Request", "Ok", { duration: 2000 });
+            }
+          });
+        } else {
+          this.snackBar.open("Invalid PIN Code", "OK", { duration: 2000 });
+        }
+      },
+      error: () => {
+        this.snackBar.open("Unable to validate PIN Code", "OK", { duration: 2000 });
+      }
+    });
+  }
 }

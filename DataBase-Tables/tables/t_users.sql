@@ -88,3 +88,17 @@ REFERENCES t_designations(designation_id);
 -- if we are dropping this then create user wont happen,
 ALTER TABLE t_users
 DROP COLUMN role;
+
+
+
+-- 01-07-2026
+
+
+alter table t_users
+add column warehouse_id int
+
+ALTER TABLE t_users
+ADD CONSTRAINT fk_t_users_warehouse
+FOREIGN KEY (warehouse_id)
+REFERENCES t_warehouse (warehouse_id);
+

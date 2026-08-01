@@ -31,5 +31,11 @@ export class WarehouseService{
     deletewarehouse(warehouse_id: number){
         return this.api.post("/dwh",{warehouse_id})
     }
+    getallwarehousemanagers(){
+        return this.api.get("/wm")
+    }
+    getstafftowarehouse(warehouse_id: number){
+        return this.api.get(`/getstaff/${warehouse_id}`)
+    }
 }
 

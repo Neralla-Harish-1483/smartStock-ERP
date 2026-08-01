@@ -1,7 +1,8 @@
 export interface Manager {
-  user_id: number;
+  userid: number;
   firstname: string;
   lastname: string;
+  username : string
   email: string;
   role: string;
 }

@@ -452,8 +452,8 @@
             <label><span class="material-icons">person_outline</span> Warehouse Manager</label>
             <select formControlName="warehouse_manager_id">
               <option value="">Select Manager</option>
-              <option *ngFor="let manager of managers" [value]="manager.user_id">
-                {{ manager.firstname }} {{ manager.lastname }} ({{ manager.email }})
+              <option *ngFor="let manager of managers" [value]="manager.userid">
+                {{ manager.firstname }} {{ manager.lastname }} ({{ manager.username }})
               </option>
             </select>
           </div>
@@ -481,6 +481,7 @@
   </div>
 </div>
 
+<!-- Staff Management Modal -->
 <!-- Staff Management Modal -->
 <div class="modal" *ngIf="showStaffModal" (click)="onStaffModalBackdrop($event)">
   <div class="modal-content staff-modal">
@@ -581,8 +582,30 @@
               <span class="material-icons">account_circle</span>
             </div>
             <div class="staff-details">
-              <h4>{{ getStaffName(staff.user_id) }}</h4>
-              <span class="staff-role">{{ staff.role_id }}</span>
+              <!-- ✅ Full Name with fallback -->
+              <h4>{{ getStaffDisplayName(staff) }}</h4>
+              
+              <div class="staff-meta">
+                <!-- ✅ Role with fallback -->
+                <span class="staff-role">{{ getStaffRoleDisplay(staff) }}</span>
+                
+                <!-- ✅ Employee Code with safe navigation -->
+                <span class="staff-code" *ngIf="staff.user_details?.employee_code">
+                  {{ staff.user_details?.employee_code }}
+                </span>
+              </div>
+              
+              <!-- ✅ Email with safe navigation -->
+              <span class="staff-email" *ngIf="staff.user_details?.username">
+                {{ staff.user_details?.username }}
+              </span>
+              
+              <!-- ✅ Mobile with safe navigation -->
+              <span class="staff-mobile" *ngIf="staff.user_details?.mobilenumber">
+                📱 {{ staff.user_details?.mobilenumber }}
+              </span>
+              
+              <!-- ✅ Joined Date -->
               <span class="staff-date">
                 <span class="material-icons" style="font-size: 12px;">event</span> 
                 Joined: {{ staff.assigned_date | date:'mediumDate' }}

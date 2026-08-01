@@ -14,6 +14,7 @@ def GetAllRoles(role_id: int, db: Session):
             roles = (
                 db.query(TRoles)
                 .filter(TRoles.is_deleted == False)
+                .order_by(TRoles.role_id.asc())
                 .all()
                 )
 
@@ -23,6 +24,7 @@ def GetAllRoles(role_id: int, db: Session):
             roles = (
                 db.query(TRoles)
                 .filter(TRoles.role_id != 1,TRoles.is_deleted == False)
+                .order_by(TRoles.role_id.asc())
                 .all()
             )
 
@@ -281,7 +283,8 @@ def get_active_roles(db: Session):
             db.query(TRoles)
             .filter(
                 TRoles.is_active == True,
-                TRoles.is_deleted == False
+                TRoles.is_deleted == False,
+                TRoles.role_id.notin_([1, 2, 3,5])   # Exclude these role IDs
             )
             .order_by(TRoles.role_id.asc())
             .all()

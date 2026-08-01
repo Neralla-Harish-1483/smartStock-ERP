@@ -7,7 +7,8 @@ from app.models.warehouses.models_warehouses import(
     WarehouseResponse,PincodeResponse,DeleteWarehouseResponse
 )
 
-from app.services.warehouse_service import (CreateWarehouse,GetWarehouseDetails,GenerateWarehouseUniqueCode,GetWarehouseType,CheckingExistingPincode,DeleteWarehouse)
+from app.services.warehouse_service import (CreateWarehouse,GetWarehouseDetails,GenerateWarehouseUniqueCode
+,GetWarehouseType,CheckingExistingPincode,DeleteWarehouse,get_warehouse_managers,get_staff_to_warehouse)
 
 router = APIRouter()
 
@@ -36,3 +37,10 @@ def checkExistingPincode(request: PincodeResponse,db: Session = Depends(get_db))
 @router.post("/dwh")
 def deleteWarehouse(request: DeleteWarehouseResponse, db: Session = Depends(get_db)):
     return DeleteWarehouse(request,db)
+@router.get("/wm")
+def getWarehouseManagers(db: Session = Depends(get_db)):
+    return get_warehouse_managers(db)
+    
+@router.get("/getstaff/{warehouse_id}")
+def getStaffToWarehouse(warehouse_id: int, db: Session = Depends(get_db)):
+    return get_staff_to_warehouse(warehouse_id, db)

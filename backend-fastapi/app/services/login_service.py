@@ -246,6 +246,7 @@ def login_service(
             "lastname": user.lastname,
             "mobilenumber": user.mobilenumber,
             "role_id": user.role_id,
+            "warehouse_id": user.warehouse_id,
             "permissions": permissions
         }
 

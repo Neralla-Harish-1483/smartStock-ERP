@@ -170,6 +170,17 @@ class TUsers(Base):
         remote_side=[userid]
     )
 
+    warehouse_id = Column(
+        Integer,
+        ForeignKey("t_warehouse.warehouse_id"),
+        nullable=True
+    )
+    warehouse = relationship(
+        "TWarehouse",
+        back_populates="users",
+        foreign_keys=[warehouse_id]
+    )
+
     # ==========================
     # Status
     # ==========================
@@ -293,11 +304,16 @@ class TWarehouse(Base):
 
     security_available = Column(Boolean, default=False)
 
-    # warehouse_manager_id = Column(
-    #     Integer,
-    #     ForeignKey("t_users.userid"),
-    #     nullable=True
-    # )
+    warehouse_manager_id = Column(
+        Integer,
+        ForeignKey("t_users.userid"),
+        nullable=True
+    )
+    users = relationship(
+        "TUsers",
+        back_populates="warehouse",
+        foreign_keys="TUsers.warehouse_id"
+    )
 
     opening_date = Column(Date)
 

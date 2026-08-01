@@ -1,25 +1,59 @@
 from sqlalchemy.orm import Session
-from app.db_models import TUsers,TDepartments,TDesignations,TRoles
+from app.db_models import TUsers,TDepartments,TDesignations,TRoles,TWarehouse
 from app.models.usersModels.users import UserResponse,ToggleStatus,DeleteResponse
 import bcrypt
 from datetime import datetime
+from sqlalchemy import or_
+def get_all_users(role_id: int, db: Session):
 
-def get_all_users(role_id: int , db: Session):
-
-    print("get_all_users is calling from service",role_id)
+    print("get_all_users is calling from service", role_id)
 
     try:
 
+        # Master
         if role_id == 1:
+
             users = (
                 db.query(TUsers)
+                .filter(TUsers.is_deleted == False)
                 .order_by(TUsers.userid.asc())
                 .all()
             )
-        else: 
+
+        # Role ID = 5
+        elif role_id == 5:
+
+            parent_users = (
+                db.query(TUsers.userid)
+                .filter(
+                    TUsers.role_id == 5,
+                    TUsers.parent_user.is_(None)
+                )
+                .subquery()
+            )
+
+            users = (
+        db.query(TUsers)
+        .filter(
+            or_(
+                TUsers.parent_user.in_(parent_users),
+                TUsers.created_by.in_(parent_users)
+            ),
+            TUsers.is_deleted == False
+        )
+        .order_by(TUsers.userid.asc())
+        .all()
+    )
+
+        # Other Roles
+        else:
+
             users = (
                 db.query(TUsers)
-                .filter(TUsers.userid != 1,TUsers.is_deleted == False)
+                .filter(
+                    TUsers.userid != 1,
+                    TUsers.is_deleted == False
+                )
                 .order_by(TUsers.userid.asc())
                 .all()
             )
@@ -111,7 +145,6 @@ def get_all_designations(db: Session):
             "data" : []
         }
 
-        
 def create_user(request: UserResponse, db: Session):
     print("Create User Service Called")
 
@@ -142,21 +175,36 @@ def create_user(request: UserResponse, db: Session):
                 "message": "Employee Code already exists"
             }
 
-        # ✅ Password Logic: Use provided password or default
+
+        # ✅ Get Warehouse ID based on logged-in user
+        warehouse = (
+            db.query(TWarehouse)
+            .filter(
+                TWarehouse.warehouse_manager_id == request.created_by
+            )
+            .first()
+        )
+
+        warehouse_id = None
+
+        if warehouse:
+            warehouse_id = warehouse.warehouse_id
+
+
+        # Password Logic
         if request.password and request.password.strip():
-            # User provided a password
             password_to_hash = request.password
         else:
-            # Default password
             password_to_hash = "Test@123"
 
-        # Hash the password
+
         hashed_password = bcrypt.hashpw(
             password_to_hash.encode(),
             bcrypt.gensalt()
         ).decode()
 
-        # Create user
+
+        # Create User
         user = TUsers(
             employee_code=request.employee_code,
             username=request.username,
@@ -177,26 +225,25 @@ def create_user(request: UserResponse, db: Session):
             email_verified=request.email_verified,
             remarks=request.remarks,
             created_by=request.created_by,
-            createddate=datetime.now()
+            createddate=datetime.now(),
+
+            # ✅ Assign warehouse
+            warehouse_id=warehouse_id
         )
+
 
         db.add(user)
         db.commit()
         db.refresh(user)
 
-        # ✅ Send email with credentials (optional)
-        # send_credentials_email(
-        #     to_email=request.username,
-        #     password=password_to_hash,
-        #     employee_code=request.employee_code
-        # )
 
         return {
             "status": True,
             "message": "User Created Successfully",
             "userid": user.userid,
-            "password": password_to_hash  # Optional: Send back the password (only if needed)
+            "warehouse_id": warehouse_id
         }
+
 
     except Exception as e:
         db.rollback()

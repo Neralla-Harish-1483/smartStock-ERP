@@ -1,7 +1,7 @@
 from sqlalchemy.orm import Session
-
+from sqlalchemy import text
 from app.models.warehouses.models_warehouses import (WarehouseResponse,PincodeResponse,DeleteWarehouseResponse)
-from app.db_models import TWarehouse,TWarehouseTypes
+from app.db_models import TWarehouse,TWarehouseTypes,TUsers
 
 def CreateWarehouse(request: WarehouseResponse, db: Session):
 
@@ -42,14 +42,15 @@ def CreateWarehouse(request: WarehouseResponse, db: Session):
             temperature_control=request.temperature_control,
             cold_storage_available=request.cold_storage_available,
             security_available=request.security_available,
+            warehouse_manager_id = request.warehouse_manager_id,
 
             opening_date=request.opening_date,
             operating_hours=request.operating_hours,
 
             is_active=request.is_active,
 
-            created_by=1,          # Replace with logged-in user id
-            modified_by=1          # Replace with logged-in user id
+            created_by=request.created_by,          
+            modified_by=request.modified_by          
         )
 
         db.add(warehouse)
@@ -268,4 +269,63 @@ def DeleteWarehouse(request: DeleteWarehouseResponse, db: Session):
         return {
             "status": False,
             "message": str(e)
+        }
+
+def get_warehouse_managers(db: Session):
+    print("Get Warehouse Managers Service Called")
+    try:
+        managers = (
+            db.query(TUsers)
+            .filter(TUsers.role_id == 5,TUsers.is_deleted == False,TUsers.status == True)
+            .order_by(TUsers.userid.asc())
+            .all()
+        )
+        return {
+            "status" : True,
+            "data" : [
+                {
+                    "userid" : managers.userid,
+                    "username" : managers.username,
+                    "firstname" : managers.firstname,
+                    "lastname" : managers.lastname,
+                }
+                for managers in managers
+            ]
+        }
+    except Exception as e:
+        return {
+            "status" : False,
+            "message" : str(e)
+        }
+
+
+def get_staff_to_warehouse(warehouse_id: int, db: Session):
+
+    print("Get staff to warehouse service called")
+
+    try:
+
+        result = db.execute(
+            text("SELECT * FROM public.get_warehouse_staff(:warehouse_id)"),
+            {
+                "warehouse_id": warehouse_id
+            }
+        )
+
+        warehouse_staff = [
+            dict(row._mapping)
+            for row in result
+        ]
+
+        return {
+            "status": True,
+            "data": warehouse_staff
+        }
+
+    except Exception as e:
+
+        return {
+            "status": False,
+            "message": str(e),
+            "data": []
         }
