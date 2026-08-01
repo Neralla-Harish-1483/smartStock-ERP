@@ -376,6 +376,28 @@ export class Users implements OnInit, AfterViewInit {
       }
     })
   }
+  editapis(){
+    this.userService.getdepartments().subscribe({
+      next:(res:any)=>{
+        if(res.status){
+          this.departments = res.data;
+        }
+      },
+      error:()=>{
+        this.snackBar.open("Error Processing Request","Ok",{duration:2000})
+      }
+    })
+    this.userService.getdesignations().subscribe({
+      next:(res:any)=>{
+        if(res.status){
+          this.designations = res.data
+        }
+      },
+      error:()=>{
+        this.snackBar.open("Error Processing Request","Ok",{duration:2000})
+      }
+    })
+  }
 
   /**
    * ✅ View user details (Read-only mode)
@@ -398,6 +420,7 @@ export class Users implements OnInit, AfterViewInit {
    * Edit user
    */
   editUser(user: User): void {
+    this.editapis()
     this.isEditMode = true;
     this.isViewMode = false; // ✅ Reset view mode
     this.activeTab = 'basic';
@@ -437,7 +460,13 @@ export class Users implements OnInit, AfterViewInit {
    */
   toggleUserStatus(user: User): void {
     user.status = !user.status;
-    this.userService.updateUser(user.userid!, { status: user.status }).subscribe({
+    const currentUser = this.getCurrentUser()
+    const payload = {
+      "userid" : user.userid,
+      "status" : user.status,
+      "modified_by" : currentUser.userid
+    }
+    this.userService.toggleUserStatus(payload).subscribe({
       next: (res: any) => {
         if (res.status) {
           this.snackBar.open(
@@ -464,7 +493,12 @@ export class Users implements OnInit, AfterViewInit {
    */
   deleteUser(user: User): void {
     if (confirm(`Are you sure you want to delete user "${user.firstname} ${user.lastname}"?`)) {
-      this.userService.deleteUser(user.userid!).subscribe({
+      const currentUser = this.getCurrentUser()
+      const payload = {
+        "userid" : user.userid,
+        "modified_by" : currentUser.userid
+      }
+      this.userService.deleteUser(payload).subscribe({
         next: (res: any) => {
           if (res.status) {
             const index = this.users.findIndex(u => u.userid === user.userid);
@@ -515,10 +549,20 @@ export class Users implements OnInit, AfterViewInit {
     if (this.isEditMode && !formData.password) {
       delete formData.password;
     }
+    const currentUser = this.getCurrentUser()
+     const payload = {
+      ...formData,
+      created_by : currentUser.userid
+    }
+
+    const modifiedpayload = {
+      ...formData,
+      modified_by : currentUser.userid
+    }
 
     const action = this.isEditMode 
-      ? this.userService.updateUser(formData.userid, formData)
-      : this.userService.createUser(formData);
+      ? this.userService.updateUser(modifiedpayload)
+      : this.userService.createUser(payload);
 
     action.subscribe({
       next: (res: any) => {

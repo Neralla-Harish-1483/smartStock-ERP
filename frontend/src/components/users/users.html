@@ -362,7 +362,7 @@
               <label><span class="material-icons">work</span> Designation</label>
               <select formControlName="designation" [disabled]="isViewMode">
                 <option value="">Select Designation</option>
-                <option *ngFor="let desig of designations" [value]="desig">
+                <option *ngFor="let desig of designations" [value]="desig.designation_id">
                   {{ desig.designation_name }}
                 </option>
               </select>

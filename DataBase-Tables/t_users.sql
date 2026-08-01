@@ -82,3 +82,9 @@ ALTER TABLE t_users
 ADD CONSTRAINT fk_users_designation
 FOREIGN KEY (designation_id)
 REFERENCES t_designations(designation_id);
+
+
+-- 31-07-2026
+-- if we are dropping this then create user wont happen,
+ALTER TABLE t_users
+DROP COLUMN role;

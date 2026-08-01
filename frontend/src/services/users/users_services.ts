@@ -18,19 +18,19 @@ export class UserService {
     }
 
     createUser(userData: any) {
-        return this.api.post("/users", userData);
+        return this.api.post("/cu", userData);
     }
 
-    updateUser(userId: number, userData: any) {
-        return this.api.put(`/users/${userId}`, userData);
+    updateUser(userData: any) {
+        return this.api.put(`/uu`, userData);
     }
 
-    deleteUser(userId: number) {
-        return this.api.delete(`/users/${userId}`);
+    deleteUser(payload: any) {
+        return this.api.put(`/du`,payload);
     }
 
-    toggleUserStatus(userId: number) {
-        return this.api.patch(`/users/${userId}/toggle-status`, {});
+    toggleUserStatus(payload: any) {
+        return this.api.put("/toggle",payload)
     }
 
     resetPassword(userId: number) {
