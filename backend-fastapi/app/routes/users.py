@@ -5,7 +5,8 @@ from app.env import get_db
 # models
 from app.models.usersModels.users import (UserResponse,UpdateUserRequest,ToggleStatus,DeleteResponse)
 # services
-from app.services.users_service import (get_all_users,generate_unique_role,get_all_departments,get_all_designations,create_user,update_user,toggle_user,delete_user)
+from app.services.users_service import (get_all_users,generate_unique_role,get_all_departments,get_all_designations,create_user,update_user
+,toggle_user,delete_user,get_reporting_user)
 router = APIRouter()
 
 @router.get("/users/{role_id}")
@@ -32,3 +33,6 @@ def toggleuser(request: ToggleStatus,db: Session = Depends(get_db)):
 @router.put("/du")
 def deleteuser(request: DeleteResponse,db: Session = Depends(get_db)):
     return delete_user(request,db)
+@router.get("/getuserbyid/{userid}")
+def getreportinguser(userid:int,db: Session = Depends(get_db)):
+    return get_reporting_user(userid, db)

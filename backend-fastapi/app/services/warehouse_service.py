@@ -1,6 +1,7 @@
 from sqlalchemy.orm import Session
 from sqlalchemy import text
-from app.models.warehouses.models_warehouses import (WarehouseResponse,PincodeResponse,DeleteWarehouseResponse)
+from datetime import datetime
+from app.models.warehouses.models_warehouses import (WarehouseResponse,PincodeResponse,DeleteWarehouseResponse,AddStaffToWarehouseRequest)
 from app.db_models import TWarehouse,TWarehouseTypes,TUsers
 
 def CreateWarehouse(request: WarehouseResponse, db: Session):
@@ -328,4 +329,76 @@ def get_staff_to_warehouse(warehouse_id: int, db: Session):
             "status": False,
             "message": str(e),
             "data": []
+        }
+
+
+def get_user_not_assigned_wh(userid: int, db: Session):
+    print("Get user not assigned warehouse service is calling...")
+
+    try:
+        result = db.execute(
+            text("SELECT * FROM public.get_user_not_assigned_wh(:userid)"),
+            {"userid": userid}
+        )
+
+        users = [dict(row._mapping) for row in result]
+
+        return {
+            "status": True,
+            "message": "Users fetched successfully",
+            "data": users
+        }
+
+    except Exception as e:
+        return {
+            "status": False,
+            "message": str(e),
+            "data": []
+        }
+def add_staff_to_warehouse(request: AddStaffToWarehouseRequest, db: Session):
+    print("add_staff_to_warehouse service is calling...")
+
+    try:
+        user = (
+            db.query(TUsers)
+            .filter(
+                TUsers.userid == request.userid,
+                TUsers.is_deleted == False
+            )
+            .first()
+        )
+
+        if user is None:
+            return {
+                "status": False,
+                "message": "User not found"
+            }
+
+        # Assign warehouse
+        user.warehouse_id = request.warehouse_id
+
+        # Reporting Manager (Logged-in User)
+        user.parent_user = request.modified_by
+
+        # Update Status
+        user.isactive = request.is_active
+
+        # Audit
+        user.modified_by = request.modified_by
+        user.modifieddate = datetime.now()
+
+        db.commit()
+        db.refresh(user)
+
+        return {
+            "status": True,
+            "message": "Staff assigned to warehouse successfully"
+        }
+
+    except Exception as e:
+        db.rollback()
+
+        return {
+            "status": False,
+            "message": str(e)
         }

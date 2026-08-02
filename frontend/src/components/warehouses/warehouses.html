@@ -519,6 +519,7 @@
                 Please select a user
               </div>
             </div>
+            <!-- Staff Management Modal - Roles Dropdown -->
             <div class="form-group">
               <label>
                 <span class="material-icons">work</span> 
@@ -527,14 +528,16 @@
               <select 
                 formControlName="role_id"
                 [class.error]="sf['role_id'].invalid && sf['role_id'].touched"
+                [disabled]="isLoadingRoles"
               >
                 <option value="">Select Role</option>
-                <option value="Manager">Warehouse Manager</option>
-                <option value="Supervisor">Supervisor</option>
-                <option value="Staff">Staff</option>
-                <option value="Delivery">Delivery Staff</option>
-                <option value="Maintenance">Maintenance</option>
+                <option *ngFor="let role of activeRoles" [value]="role.role_id">
+                  {{ role.role_name | titlecase }}
+                </option>
               </select>
+              <div *ngIf="isLoadingRoles" class="loading-hint">
+                <span class="material-icons spinning">refresh</span> Loading roles...
+              </div>
               <div *ngIf="sf['role_id'].invalid && sf['role_id'].touched" class="error-message">
                 Please select a role
               </div>

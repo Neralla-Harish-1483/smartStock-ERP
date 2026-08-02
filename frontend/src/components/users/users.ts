@@ -66,11 +66,12 @@ export class Users implements OnInit, AfterViewInit {
   filteredUsers: User[] = [];
   displayedUsers: User[] = [];
   roles: Role[] = [];
+  reportingUsers: User[] = []; // ✅ Separate array for reporting users
   
   // UI State
   showModal: boolean = false;
   isEditMode: boolean = false;
-  isViewMode: boolean = false; // ✅ Added for view mode
+  isViewMode: boolean = false;
   searchTerm: string = '';
   filterStatus: string = 'all';
   filterRole: string = 'all';
@@ -114,6 +115,7 @@ export class Users implements OnInit, AfterViewInit {
   ngOnInit(): void {
     this.loadRoles();
     this.loadUsers();
+    this.loadReportingUsers(); // ✅ Load reporting users separately
   }
 
   getCurrentUser(): any {
@@ -233,6 +235,59 @@ export class Users implements OnInit, AfterViewInit {
   }
 
   /**
+   * ✅ Load reporting users for dropdown
+   */
+  loadReportingUsers(): void {
+    const currentUser = this.getCurrentUser();
+    if (!currentUser?.userid) {
+      console.warn('No current user found');
+      return;
+    }
+
+    this.userService.getreportinguser(currentUser.userid).subscribe({
+      next: (res: any) => {
+        if (res.status && res.data) {
+          // Map API response to User interface
+          this.reportingUsers = res.data.map((item: any) => ({
+            userid: item.userid,
+            employee_code: item.employee_code || '',
+            username: item.username || '',
+            firstname: item.firstname || '',
+            lastname: item.lastname || '',
+            mobilenumber: item.mobilenumber || '',
+            role_id: item.role_id || 0,
+            status: true,
+            isactive: true,
+            restrict_user: false,
+            account_locked: false,
+            email_verified: false,
+            deleted: false,
+            created_by: null,
+            createddate: '',
+            modified_by: null,
+            modifieddate: '',
+            remarks: '',
+            designation: '',
+            department: '',
+            parent_user: null,
+            profile_image: null,
+            date_of_joining: '',
+            last_login: null,
+            failed_login_attempts: 0,
+            password_changed_on: null
+          }));
+          console.log('Reporting users loaded:', this.reportingUsers);
+          this.cdr.detectChanges();
+        }
+      },
+      error: (error) => {
+        console.error('Error fetching reporting users:', error);
+        this.snackBar.open('Error fetching reporting users. Please try again.', 'Close', { duration: 3000 });
+      }
+    });
+  }
+
+  /**
    * Update stats
    */
   updateStats(): void {
@@ -324,7 +379,7 @@ export class Users implements OnInit, AfterViewInit {
    */
   openCreateUser(): void {
     this.isEditMode = false;
-    this.isViewMode = false; // ✅ Reset view mode
+    this.isViewMode = false;
     this.activeTab = 'basic';
     this.openCreationApis()
   }
@@ -345,7 +400,6 @@ export class Users implements OnInit, AfterViewInit {
             employee_code: res.uniquecode
           });
           this.showModal = true;
-          // ✅ Enable all form controls for create mode
           this.enableFormControls();
         } else {
           this.snackBar.open("Error While Creating Employee code", "Ok", { duration: 2000 });
@@ -376,6 +430,7 @@ export class Users implements OnInit, AfterViewInit {
       }
     })
   }
+
   editapis(){
     this.userService.getdepartments().subscribe({
       next:(res:any)=>{
@@ -400,7 +455,7 @@ export class Users implements OnInit, AfterViewInit {
   }
 
   /**
-   * ✅ View user details (Read-only mode)
+   * View user details (Read-only mode)
    */
   viewUser(user: User): void {
     this.isViewMode = true;
@@ -412,7 +467,6 @@ export class Users implements OnInit, AfterViewInit {
       confirmPassword: ''
     });
     this.showModal = true;
-    // ✅ Disable all form controls for view mode
     this.disableFormControls();
   }
 
@@ -422,7 +476,7 @@ export class Users implements OnInit, AfterViewInit {
   editUser(user: User): void {
     this.editapis()
     this.isEditMode = true;
-    this.isViewMode = false; // ✅ Reset view mode
+    this.isViewMode = false;
     this.activeTab = 'basic';
     this.userForm.patchValue({
       ...user,
@@ -430,12 +484,11 @@ export class Users implements OnInit, AfterViewInit {
       confirmPassword: ''
     });
     this.showModal = true;
-    // ✅ Enable all form controls for edit mode
     this.enableFormControls();
   }
 
   /**
-   * ✅ Enable all form controls
+   * Enable all form controls
    */
   private enableFormControls(): void {
     Object.keys(this.userForm.controls).forEach(key => {
@@ -447,7 +500,7 @@ export class Users implements OnInit, AfterViewInit {
   }
 
   /**
-   * ✅ Disable all form controls
+   * Disable all form controls
    */
   private disableFormControls(): void {
     Object.keys(this.userForm.controls).forEach(key => {
@@ -523,7 +576,6 @@ export class Users implements OnInit, AfterViewInit {
    * Save user (Create or Update)
    */
   saveUser(): void {
-    // ✅ Prevent save in view mode
     if (this.isViewMode) {
       this.closeModal();
       return;
@@ -550,7 +602,7 @@ export class Users implements OnInit, AfterViewInit {
       delete formData.password;
     }
     const currentUser = this.getCurrentUser()
-     const payload = {
+    const payload = {
       ...formData,
       created_by : currentUser.userid
     }
@@ -629,6 +681,7 @@ export class Users implements OnInit, AfterViewInit {
    */
   refreshData(): void {
     this.loadUsers();
+    this.loadReportingUsers(); // ✅ Refresh reporting users too
     this.snackBar.open('Data refreshed', 'Close', { duration: 2000 });
   }
 
@@ -699,10 +752,11 @@ export class Users implements OnInit, AfterViewInit {
   }
 
   /**
-   * Get users for reporting manager dropdown
+   * ✅ Get users for reporting manager dropdown - FIXED
    */
   getAvailableManagers(): User[] {
-    return this.users.filter(u => u.status === true && u.userid !== this.userForm.get('userid')?.value);
+    // Return the reporting users array directly
+    return this.reportingUsers;
   }
 
   /**

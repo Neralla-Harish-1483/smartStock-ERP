@@ -11,6 +11,8 @@ import { User } from '../../interfaces/warehouse/user';
 import { WarehouseService } from '../../services/warehouses/warehouses';
 import { WarehouseTypes } from '../../interfaces/warehouse/warehouseTypes';
 import { jwtDecode } from 'jwt-decode';
+import { RolesServices } from '../../services/roles/roles';
+import {GetActiveRoles, Role} from '../../interfaces/roles/roles'
 
 @Component({
   selector: 'app-warehouses',
@@ -24,8 +26,10 @@ export class Warehouses implements OnInit {
   filteredWarehouses: Warehouse[] = [];
   managers: Manager[] = [];
   allUsers: User[] = [];
+  availableUsersList: User[] = []; // ✅ Separate list for available users
   warehouseStaff: WarehouseStaff[] = [];
   warehousetypes: WarehouseTypes[] = [];
+  activeRoles: GetActiveRoles[] = [];
   
   // UI State
   showModal: boolean = false;
@@ -49,6 +53,8 @@ export class Warehouses implements OnInit {
 
   // Loading state
   isLoading: boolean = false;
+  isLoadingUsers: boolean = false;
+  isLoadingRoles: boolean = false;
 
   // Role mapping
   private roleMap: { [key: number]: string } = {
@@ -67,7 +73,8 @@ export class Warehouses implements OnInit {
     13: 'Finance Manager',
     14: 'Quality Inspector',
     15: 'Auditor',
-    16: 'Employee'
+    16: 'Employee',
+    17: 'Security'
   };
 
   constructor(
@@ -75,6 +82,7 @@ export class Warehouses implements OnInit {
     private snackBar: MatSnackBar,
     private fb: FormBuilder,
     private apiService: WarehouseService,
+    private roleService: RolesServices,
     private cdr: ChangeDetectorRef
   ) {
     this.initForms();
@@ -97,6 +105,7 @@ export class Warehouses implements OnInit {
     this.loadWarehouses();
     this.loadManagers();
     this.loadWarehouseStaff();
+    this.loadWarehouseRoles();
   }
 
   initForms(): void {
@@ -189,10 +198,51 @@ export class Warehouses implements OnInit {
     });
   }
 
-
   loadWarehouseStaff(): void {
-    // This will be populated from manageStaff
     this.warehouseStaff = [];
+  }
+
+  /**
+   * ✅ Load available users for the selected warehouse
+   */
+  loadAvailableUsers(warehouseId: number): void {
+    this.isLoadingUsers = true;
+    const currentUser = this.getCurrentUser();
+    this.apiService.getparentusernotassignedwh(currentUser.userid).subscribe({
+      next: (res: any) => {
+        this.isLoadingUsers = false;
+        
+        if (res.status && res.data) {
+          // ✅ Map API response to User interface
+          this.availableUsersList = res.data.map((item: any) => ({
+            user_id: item.userid,
+            employee_code: item.employee_code || '',
+            username: item.username || '',
+            firstname: item.firstname || '',
+            lastname: item.lastname || '',
+            mobilenumber: item.mobilenumber || '',
+            role_id: item.role_id || 0,
+            role: this.getRoleName(item.role_id || 0),
+            is_active: true,
+            email: item.username || '',
+            warehouse_id: item.warehouse_id || null
+          }));
+          
+          console.log("Available users loaded:", this.availableUsersList);
+          this.cdr.detectChanges();
+        } else {
+          this.availableUsersList = [];
+          this.snackBar.open(res.message || "No users available", "Ok", { duration: 2000 });
+        }
+      },
+      error: (error) => {
+        this.isLoadingUsers = false;
+        console.error("Error loading users:", error);
+        this.availableUsersList = [];
+        this.snackBar.open("Error loading available users", "Ok", { duration: 2000 });
+        this.cdr.detectChanges();
+      }
+    });
   }
 
   updateStats(): void {
@@ -220,7 +270,6 @@ export class Warehouses implements OnInit {
     return this.warehouseStaff.filter(s => s.warehouse_id === warehouseId && s.is_active === true).length;
   }
 
-  // ✅ NEW: Get staff display name with proper fallback
   getStaffDisplayName(staff: WarehouseStaff): string {
     if (staff.user_details) {
       const firstName = staff.user_details.firstname || '';
@@ -231,7 +280,6 @@ export class Warehouses implements OnInit {
       return staff.user_details.username || 'Unknown User';
     }
     
-    // Fallback: try to find in allUsers
     const user = this.allUsers.find(u => u.user_id === staff.user_id);
     if (user) {
       return `${user.firstname} ${user.lastname}`.trim() || user.username || 'Unknown User';
@@ -240,14 +288,11 @@ export class Warehouses implements OnInit {
     return 'Unknown User';
   }
 
-  // ✅ NEW: Get staff role display
   getStaffRoleDisplay(staff: WarehouseStaff): string {
-    // Try to get role from user_details
     if (staff.user_details?.role_id) {
       return this.getRoleName(staff.user_details.role_id);
     }
     
-    // Try staff.role_id
     if (staff.role_id) {
       if (typeof staff.role_id === 'number') {
         return this.getRoleName(staff.role_id);
@@ -258,12 +303,10 @@ export class Warehouses implements OnInit {
     return 'Staff';
   }
 
-  // ✅ Helper: Get role name from role_id
   getRoleName(roleId: number): string {
     return this.roleMap[roleId] || 'Staff';
   }
 
-  // ✅ Get staff name by user_id (for backward compatibility)
   getStaffName(userId: number): string {
     if (!userId) return 'Unknown User';
     
@@ -280,14 +323,11 @@ export class Warehouses implements OnInit {
     return 'Unknown User';
   }
 
+  /**
+   * ✅ Get available users for dropdown - FIXED
+   */
   get availableUsers(): User[] {
-    if (!this.selectedWarehouse) return [];
-    
-    const assignedUserIds = this.warehouseStaff
-      .filter(s => s.warehouse_id === this.selectedWarehouse?.warehouse_id)
-      .map(s => s.user_id);
-    
-    return this.allUsers.filter(u => !assignedUserIds.includes(u.user_id) && u.is_active === true);
+    return this.availableUsersList;
   }
 
   applyFilter(): void {
@@ -382,9 +422,11 @@ export class Warehouses implements OnInit {
     this.snackBar.open(`Viewing warehouse: ${warehouse.warehouse_name}`, 'Close', { duration: 3000 });
   }
 
-  // ✅ FIXED: manageStaff with proper mapping
   manageStaff(warehouse: Warehouse): void {
     console.log("Manage Staff button clicked:", warehouse);
+
+    // ✅ Load available users for this warehouse
+    this.loadAvailableUsers(warehouse.warehouse_id!);
 
     this.apiService.getstafftowarehouse(warehouse.warehouse_id!).subscribe({
       next: (res: any) => {
@@ -393,7 +435,6 @@ export class Warehouses implements OnInit {
         if (res.status) {
           this.selectedWarehouse = warehouse;
           
-          // ✅ Map API response to WarehouseStaff format
           this.warehouseStaff = res.data.map((item: any) => ({
             warehouse_user_id: item.warehouse_user_id || null,
             warehouse_id: warehouse.warehouse_id!,
@@ -441,46 +482,135 @@ export class Warehouses implements OnInit {
     });
   }
 
-  addStaffToWarehouse(): void {
-    if (this.staffForm.invalid) {
-      this.snackBar.open('Please fill all required fields', 'Close', { duration: 3000 });
-      return;
-    }
-
-    const staffData = this.staffForm.value;
-    const payload = {
-      warehouse_id: this.selectedWarehouse!.warehouse_id,
-      user_id: staffData.user_id,
-      role_id: staffData.role_id,
-      assigned_date: staffData.assigned_date || new Date().toISOString().split('T')[0],
-      is_active: staffData.is_active
-    };
-
-    // this.apiService.addStaffToWarehouse(payload).subscribe({
-    //   next: (res: any) => {
-    //     if (res.status) {
-    //       // Add the new staff to the list
-    //       const newStaff: WarehouseStaff = {
-    //         ...payload,
-    //         warehouse_user_id: res.data?.warehouse_user_id || Date.now(),
-    //         user_id: payload.user_id
-    //       };
-    //       this.warehouseStaff.push(newStaff);
-    //       this.updateStaffCount();
-    //       this.snackBar.open('Staff member added successfully', 'Close', { duration: 3000 });
-    //       this.staffForm.reset({
-    //         is_active: true,
-    //         assigned_date: new Date().toISOString().split('T')[0]
-    //       });
-    //     } else {
-    //       this.snackBar.open(res.message || 'Failed to add staff', 'Close', { duration: 3000 });
-    //     }
-    //   },
-    //   error: () => {
-    //     this.snackBar.open('Error adding staff member', 'Close', { duration: 3000 });
-    //   }
-    // });
+ addStaffToWarehouse(): void {
+  if (this.staffForm.invalid) {
+    this.snackBar.open('Please fill all required fields', 'Close', { duration: 3000 });
+    return;
   }
+
+  const staffData = this.staffForm.value;
+  const currentUser = this.getCurrentUser();
+  const warehouseId = this.selectedWarehouse!.warehouse_id!;
+  
+  const payload = {
+    warehouse_id: warehouseId,
+    userid: staffData.user_id,
+    role_id: staffData.role_id,
+    created_by: currentUser?.userid || 0,
+    created_date: new Date().toISOString(),
+    modified_by: currentUser?.userid || 0,
+    modified_date: new Date().toISOString(),
+    is_active: staffData.is_active,
+    assigned_date: staffData.assigned_date || new Date().toISOString().split('T')[0]
+  };
+
+  console.log("add staff to warehouses is calling..", payload);
+
+  this.apiService.addStaffToWarehouse(payload).subscribe({
+    next: (res: any) => {
+      if (res.status) {
+        // ✅ Use the response data if available, otherwise create from payload
+        const responseData = res.data || {};
+        
+        const newStaff: WarehouseStaff = {
+          warehouse_user_id: responseData.warehouse_user_id || Date.now(),
+          warehouse_id: warehouseId,
+          user_id: responseData.userid || staffData.user_id,
+          role_id: responseData.role_id || staffData.role_id,
+          assigned_date: responseData.assigned_date || staffData.assigned_date || new Date().toISOString().split('T')[0],
+          is_active: responseData.is_active !== undefined ? responseData.is_active : staffData.is_active,
+          user_details: {
+            userid: responseData.userid || staffData.user_id,
+            employee_code: responseData.employee_code || '',
+            username: responseData.username || '',
+            firstname: responseData.firstname || '',
+            lastname: responseData.lastname || '',
+            mobilenumber: responseData.mobilenumber || '',
+            role_id: responseData.role_id || staffData.role_id
+          }
+        };
+        
+        // ✅ Find user details from availableUsersList to get full info
+        const userDetails = this.availableUsersList.find(u => u.user_id === staffData.user_id);
+        if (userDetails) {
+          newStaff.user_details = {
+            userid: userDetails.user_id,
+            employee_code: userDetails.employee_code || '',
+            username: userDetails.username || '',
+            firstname: userDetails.firstname || '',
+            lastname: userDetails.lastname || '',
+            mobilenumber: userDetails.mobilenumber || '',
+            role_id: userDetails.role_id || 0
+          };
+        }
+        
+        this.warehouseStaff.push(newStaff);
+        this.updateStaffCount();
+        
+        this.snackBar.open('Staff member added successfully', 'Close', { duration: 3000 });
+        
+        // ✅ Refresh available users list
+        this.loadAvailableUsers(warehouseId);
+        
+        // ✅ Reset form
+        this.staffForm.reset({
+          is_active: true,
+          assigned_date: new Date().toISOString().split('T')[0]
+        });
+        
+        // ✅ Refresh staff list from API
+        this.refreshStaffList();
+        
+        this.cdr.detectChanges();
+        
+      } else {
+        this.snackBar.open(res.message || 'Failed to add staff', 'Close', { duration: 3000 });
+      }
+    },
+    error: (error) => {
+      console.error('Error adding staff:', error);
+      this.snackBar.open('Error adding staff member', 'Close', { duration: 3000 });
+    }
+  });
+}
+
+/**
+ * ✅ Refresh staff list from API
+ */
+refreshStaffList(): void {
+  if (!this.selectedWarehouse) return;
+  
+  this.apiService.getstafftowarehouse(this.selectedWarehouse.warehouse_id!).subscribe({
+    next: (res: any) => {
+      if (res.status && res.data) {
+        this.warehouseStaff = res.data.map((item: any) => ({
+          warehouse_user_id: item.warehouse_user_id || null,
+          warehouse_id: this.selectedWarehouse!.warehouse_id!,
+          user_id: item.userid,
+          role_id: item.role_id || 'Staff',
+          assigned_date: item.assigned_date || new Date().toISOString().split('T')[0],
+          is_active: item.is_active !== undefined ? item.is_active : true,
+          user_details: {
+            userid: item.userid,
+            employee_code: item.employee_code || '',
+            username: item.username || '',
+            firstname: item.firstname || '',
+            lastname: item.lastname || '',
+            mobilenumber: item.mobilenumber || '',
+            role_id: item.role_id || 0
+          }
+        }));
+        this.updateStaffCount();
+        this.cdr.detectChanges();
+      }
+    },
+    error: (error) => {
+      console.error('Error refreshing staff list:', error);
+    }
+  });
+}
+
+
 
   toggleStaffStatus(staff: WarehouseStaff): void {
     staff.is_active = !staff.is_active;
@@ -555,7 +685,7 @@ export class Warehouses implements OnInit {
     const formData = this.warehouseForm.value;
 
     if (this.isEditMode) {
-      // Update existing warehouse
+      // Update existing warehouse (uncomment when API ready)
       // this.apiService.updateWarehouse(formData.warehouse_id, formData).subscribe({
       //   next: (res: any) => {
       //     if (res.status) {
@@ -626,6 +756,7 @@ export class Warehouses implements OnInit {
     this.showStaffModal = false;
     this.selectedWarehouse = null;
     this.warehouseStaff = [];
+    this.availableUsersList = []; // ✅ Clear available users
     this.staffForm.reset();
     this.cdr.detectChanges();
   }
@@ -729,4 +860,39 @@ export class Warehouses implements OnInit {
       }
     });
   }
+
+  loadWarehouseRoles(): void {
+    this.isLoadingRoles = true;
+    
+    this.roleService.getActiveRoles().subscribe({
+      next: (res: any) => {
+        this.isLoadingRoles = false;
+        
+        if (res.status && res.data) {
+          // ✅ Map API response to Role interface
+          this.activeRoles = res.data.map((item: any) => ({
+            role_id: item.role_id,
+            role_name: item.role_name || this.getRoleName(item.role_id)
+          }));
+          
+          // ✅ Also update the roleMap for display
+          this.activeRoles.forEach((role: GetActiveRoles) => {
+            this.roleMap[role.role_id] = role.role_name;
+          });
+          
+          console.log("Warehouse roles loaded:", this.activeRoles);
+          this.cdr.detectChanges();
+        } else {
+          this.snackBar.open(res.message || "Failed to load roles", "Ok", { duration: 2000 });
+        }
+      },
+      error: (error) => {
+        this.isLoadingRoles = false;
+        console.error("Error loading roles:", error);
+        this.snackBar.open("Error loading roles", "Ok", { duration: 2000 });
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
 }

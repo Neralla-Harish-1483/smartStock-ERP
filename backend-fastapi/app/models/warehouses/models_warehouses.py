@@ -59,3 +59,11 @@ class PincodeResponse(BaseModel):
 
 class DeleteWarehouseResponse(BaseModel):
     warehouse_id : int
+    
+class AddStaffToWarehouseRequest(BaseModel):
+    userid: int
+    warehouse_id: int
+    role_id : int
+    is_active : bool
+    modified_by : int
+    modified_date : datetime

@@ -10,3 +10,7 @@
     modified_date?: string;
     is_deleted: boolean
   }
+  export interface GetActiveRoles{
+    role_id : number;
+    role_name : string;
+  }

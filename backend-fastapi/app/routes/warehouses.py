@@ -4,11 +4,11 @@ from sqlalchemy.orm import Session
 from app.env import get_db
 
 from app.models.warehouses.models_warehouses import(
-    WarehouseResponse,PincodeResponse,DeleteWarehouseResponse
+    WarehouseResponse,PincodeResponse,DeleteWarehouseResponse,AddStaffToWarehouseRequest
 )
 
 from app.services.warehouse_service import (CreateWarehouse,GetWarehouseDetails,GenerateWarehouseUniqueCode
-,GetWarehouseType,CheckingExistingPincode,DeleteWarehouse,get_warehouse_managers,get_staff_to_warehouse)
+,GetWarehouseType,CheckingExistingPincode,DeleteWarehouse,get_warehouse_managers,get_staff_to_warehouse,get_user_not_assigned_wh,add_staff_to_warehouse)
 
 router = APIRouter()
 
@@ -44,3 +44,9 @@ def getWarehouseManagers(db: Session = Depends(get_db)):
 @router.get("/getstaff/{warehouse_id}")
 def getStaffToWarehouse(warehouse_id: int, db: Session = Depends(get_db)):
     return get_staff_to_warehouse(warehouse_id, db)
+@router.get("/getusernotassignedwh/{userid}")
+def getusernotassignedwh(userid:int,db: Session = Depends(get_db)):
+    return get_user_not_assigned_wh(userid, db)
+@router.put("/addstafftowh")
+def addStaffToWarehouse(request:AddStaffToWarehouseRequest,db: Session = Depends(get_db)):
+    return add_staff_to_warehouse(request, db)

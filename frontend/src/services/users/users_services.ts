@@ -45,4 +45,7 @@ export class UserService {
     getdesignations(){
         return this.api.get("/getdesignations")
     }
+    getreportinguser(userid: number) {
+        return this.api.get(`/getuserbyid/${userid}`);
+    }
 }

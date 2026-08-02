@@ -37,5 +37,11 @@ export class WarehouseService{
     getstafftowarehouse(warehouse_id: number){
         return this.api.get(`/getstaff/${warehouse_id}`)
     }
+    getparentusernotassignedwh(userid: number) {
+        return this.api.get(`/getusernotassignedwh/${userid}`);
+    }
+    addStaffToWarehouse(payload: any){
+        return this.api.put("/addstafftowh", payload);
+    }
 }
 

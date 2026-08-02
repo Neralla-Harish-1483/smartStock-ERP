@@ -3,7 +3,8 @@ from app.db_models import TUsers,TDepartments,TDesignations,TRoles,TWarehouse
 from app.models.usersModels.users import UserResponse,ToggleStatus,DeleteResponse
 import bcrypt
 from datetime import datetime
-from sqlalchemy import or_
+from sqlalchemy import or_,text
+
 def get_all_users(role_id: int, db: Session):
 
     print("get_all_users is calling from service", role_id)
@@ -451,4 +452,29 @@ def delete_user(request: DeleteResponse, db: Session):
         return {
             "status": False,
             "message": str(e)
+        }
+
+
+def get_reporting_user(userid: int, db: Session):
+    print("Get Reporting user service is calling...")
+
+    try:
+        result = db.execute(
+            text("SELECT * FROM public.get_reporting_users(:userid)"),
+            {"userid": userid}
+        )
+
+        users = [dict(row._mapping) for row in result]
+
+        return {
+            "status": True,
+            "message": "Reporting users fetched successfully",
+            "data": users
+        }
+
+    except Exception as e:
+        return {
+            "status": False,
+            "message": str(e),
+            "data": []
         }

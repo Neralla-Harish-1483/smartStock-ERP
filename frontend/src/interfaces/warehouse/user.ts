@@ -1,5 +1,6 @@
 // src/interfaces/warehouse/user.ts
 export interface User {
+  role_id: number;
   user_id: number;
   username: string;      // Required - email/username
   firstname: string;
