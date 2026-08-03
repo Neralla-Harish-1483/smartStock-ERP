@@ -8,7 +8,7 @@ from app.models.warehouses.models_warehouses import(
 )
 
 from app.services.warehouse_service import (CreateWarehouse,GetWarehouseDetails,GenerateWarehouseUniqueCode
-,GetWarehouseType,CheckingExistingPincode,DeleteWarehouse,get_warehouse_managers,get_staff_to_warehouse,get_user_not_assigned_wh,add_staff_to_warehouse)
+,GetWarehouseType,CheckingExistingPincode,DeleteWarehouse,get_warehouse_managers,get_staff_to_warehouse,get_user_not_assigned_wh,add_staff_to_warehouse,get_staff_count)
 
 router = APIRouter()
 
@@ -16,10 +16,10 @@ router = APIRouter()
 def createwarehouse(request: WarehouseResponse,db: Session = Depends(get_db)):
     return CreateWarehouse(request,db)
 
-@router.get("/getwh")
-def getWarehouseDetails(db: Session = Depends(get_db)):
+@router.get("/getwh/{userid}")
+def getWarehouseDetails(userid: int, db: Session = Depends(get_db)):
     print("Get warehouse details is calling from the Router")
-    return GetWarehouseDetails(db)
+    return GetWarehouseDetails(userid, db)
 
 # This is use for the generatare new ware house code from the database 
 @router.get("/getwc") 
@@ -50,3 +50,6 @@ def getusernotassignedwh(userid:int,db: Session = Depends(get_db)):
 @router.put("/addstafftowh")
 def addStaffToWarehouse(request:AddStaffToWarehouseRequest,db: Session = Depends(get_db)):
     return add_staff_to_warehouse(request, db)
+@router.get("/getstaffcount/{warehouse_id}")
+def getStaffCount(warehouse_id: int, db: Session = Depends(get_db)):
+    return get_staff_count(warehouse_id, db)

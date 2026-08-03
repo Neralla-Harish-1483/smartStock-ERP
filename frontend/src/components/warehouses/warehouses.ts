@@ -1,4 +1,4 @@
-import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -13,6 +13,8 @@ import { WarehouseTypes } from '../../interfaces/warehouse/warehouseTypes';
 import { jwtDecode } from 'jwt-decode';
 import { RolesServices } from '../../services/roles/roles';
 import {GetActiveRoles, Role} from '../../interfaces/roles/roles'
+import { GetLoginFromTokenService } from '../../services/auth.service';
+import { StoreService } from '../../services/stores/store_service';
 
 @Component({
   selector: 'app-warehouses',
@@ -30,7 +32,30 @@ export class Warehouses implements OnInit {
   warehouseStaff: WarehouseStaff[] = [];
   warehousetypes: WarehouseTypes[] = [];
   activeRoles: GetActiveRoles[] = [];
-  
+  // ✅ Store Management Properties
+  showStore = signal(false);
+  isStoreEditMode: boolean = false;
+  isSaving: boolean = false;
+  storeActiveTab: string = 'basic';
+  storeForm!: FormGroup;
+  storeTypes: string[] = [
+    'Retail Store',
+    'Wholesale Store',
+    'Distribution Center',
+    'Pickup Point',
+    'Outlet',
+    'Franchise Store'
+  ];
+
+  activeStaff = signal(0)
+  inactiveStaff = signal(0)
+  totalProducts: number = 2540;
+  totalCategories: number = 18;
+  totalStores: number = 12;
+  totalDispatched: number = 98;
+  warehouseCapacity: number = 78;
+  storesList: any[] = [];
+
   // UI State
   showModal: boolean = false;
   showStaffModal: boolean = false;
@@ -39,6 +64,7 @@ export class Warehouses implements OnInit {
   searchTerm: string = '';
   filterType: string = '';
   filterStatus: string = '';
+  role_id = signal(0);
 
   // Form Groups
   warehouseForm!: FormGroup;
@@ -49,7 +75,7 @@ export class Warehouses implements OnInit {
   // Stats
   activeWarehouses: number = 0;
   totalCapacity: number = 0;
-  totalStaff: number = 0;
+  totalStaff = signal(0)
 
   // Loading state
   isLoading: boolean = false;
@@ -83,7 +109,9 @@ export class Warehouses implements OnInit {
     private fb: FormBuilder,
     private apiService: WarehouseService,
     private roleService: RolesServices,
-    private cdr: ChangeDetectorRef
+    private cdr: ChangeDetectorRef,
+    private authService: GetLoginFromTokenService,
+    private storeService: StoreService
   ) {
     this.initForms();
   }
@@ -92,13 +120,10 @@ export class Warehouses implements OnInit {
     this.loadAllData();
   }
 
-  getCurrentUser(): any {
-    const token = localStorage.getItem('token');
-    if (!token) {
-      return null;
-    }
-    return jwtDecode(token);
+  public getCurrentUser(): any {
+    return this.authService.currentUser();
   }
+  
 
   loadAllData(): void {
     this.isLoading = true;
@@ -106,6 +131,11 @@ export class Warehouses implements OnInit {
     this.loadManagers();
     this.loadWarehouseStaff();
     this.loadWarehouseRoles();
+    this.initStoreForm(); // Initialize store form
+    
+    if (this.getCurrentUser()?.role_id === 5) {
+      this.statscardmanagerrole();
+    }
   }
 
   initForms(): void {
@@ -148,6 +178,37 @@ export class Warehouses implements OnInit {
     });
   }
 
+  // ✅ Initialize Store Form
+  initStoreForm(): void {
+    this.storeForm = this.fb.group({
+      store_id: [null],
+      store_code: ['', [Validators.required]],
+      store_name: ['', [Validators.required, Validators.minLength(2)]],
+      warehouse_id: ['', [Validators.required]],
+      store_manager_id: ['', [Validators.required]],
+      store_type: ['', [Validators.required]],
+      description: [''],
+      contact_person: [''],
+      contact_number: ['', [Validators.required, Validators.pattern('^[0-9]{10}$')]],
+      email: ['', [Validators.email]],
+      address_line1: ['', [Validators.required]],
+      address_line2: [''],
+      city: ['', [Validators.required]],
+      state: ['', [Validators.required]],
+      country: ['India'],
+      pincode: ['', [Validators.required, Validators.pattern('^[0-9]{6}$')]],
+      opening_date: ['', [Validators.required]],
+      operating_hours: [''],
+      capacity: [0, [Validators.min(0)]],
+      is_active: [true],
+      is_deleted: [false],
+      created_by: [null],
+      created_date: [null],
+      modified_by: [null],
+      modified_date: [null]
+    });
+  }
+
   get f() {
     return this.warehouseForm.controls;
   }
@@ -159,7 +220,8 @@ export class Warehouses implements OnInit {
   loadWarehouses(): void {
     console.log("loadWarehouses called");
 
-    this.apiService.getWarehouseDetails().subscribe({
+    const currentUser = this.getCurrentUser();
+    this.apiService.getWarehouseDetails(currentUser.userid).subscribe({
       next: (res: any) => {
         console.log("API Response :", res);
         this.isLoading = false;
@@ -256,7 +318,7 @@ export class Warehouses implements OnInit {
   }
 
   updateStaffCount(): void {
-    this.totalStaff = this.warehouseStaff.filter(s => s.is_active === true).length;
+    this.totalStaff.set(this.warehouseStaff.filter(s => s.is_active === true).length);
   }
 
   getManagerName(managerId: number): string {
@@ -895,4 +957,246 @@ refreshStaffList(): void {
     });
   }
 
+  statscardmanagerrole() {
+  const currentUser = this.getCurrentUser();
+
+  this.apiService.getStaffCount(currentUser.warehouse_id).subscribe({
+    next: (res: any) => {
+      if (res.status && res.data.length > 0) {
+
+        const data = res.data[0];
+
+        this.totalStaff.set(data.total_staff || 0);
+        this.activeStaff.set(data.active_staff || 0);
+        this.inactiveStaff.set(data.inactive_staff || 0);
+
+        console.log(data);
+
+      } else {
+        this.snackBar.open(
+          res.message || "Failed to load staff stats",
+          "Ok",
+          { duration: 2000 }
+        );
+      }
+    },
+    error: () => {
+      this.snackBar.open(
+        "Error loading staff stats",
+        "Ok",
+        { duration: 2000 }
+      );
+    }
+  });
+  }
+
+  // ✅ Generate Store Code
+  generateStoreCode(): string {
+    const prefix = 'ST';
+    const timestamp = Date.now().toString().slice(-4);
+    const random = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
+    return `${prefix}${timestamp}${random}`;
+  }
+
+  // ✅ Open Create Store Modal
+  openCreateStore(): void {
+    this.isStoreEditMode = false;
+    this.storeActiveTab = 'basic';
+    
+    // If user is warehouse manager, auto-select their warehouse
+    const currentUser = this.getCurrentUser();
+    let defaultWarehouseId = null;
+    
+    if (currentUser?.role_id === 5 && this.warehouses.length > 0) {
+      defaultWarehouseId = this.warehouses[0]?.warehouse_id;
+    }
+
+    this.storeForm.reset({
+      country: 'India',
+      is_active: true,
+      is_deleted: false,
+      store_code: this.generateStoreCode(),
+      capacity: 0,
+      warehouse_id: defaultWarehouseId,
+      opening_date: new Date().toISOString().split('T')[0]
+    });
+    
+    this.showStore.set(true);
+  }
+
+  // ✅ Edit Store
+  editStore(store: any): void {
+    this.isStoreEditMode = true;
+    this.storeActiveTab = 'basic';
+    this.storeForm.patchValue(store);
+    this.showStore.set(true);
+  }
+
+  // ✅ View Store
+  viewStore(store: any): void {
+    this.snackBar.open(`Viewing store: ${store.store_name}`, 'Close', { duration: 3000 });
+  }
+
+  // ✅ Save Store
+  saveStore(): void {
+    
+    if (this.storeForm.invalid) {
+      Object.keys(this.storeForm.controls).forEach(key => {
+        const control = this.storeForm.get(key);
+        control?.markAsTouched();
+      });
+      this.snackBar.open('Please fill all required fields', 'Close', { duration: 3000 });
+      return;
+    }
+
+    this.isSaving = true;
+    const formData = this.storeForm.value;
+    const currentUser = this.getCurrentUser();
+
+    // For warehouse manager, auto-set warehouse_id
+    if (currentUser?.role_id === 5 && this.warehouses.length > 0) {
+      formData.warehouse_id = this.warehouses[0]?.warehouse_id;
+    }
+
+    const payload = {
+      ...formData,
+      created_by: currentUser?.userid || 0,
+      created_date: new Date().toISOString(),
+      modified_by: currentUser?.userid || 0,
+      modified_date: new Date().toISOString(),
+      is_deleted: false
+    };
+
+    if (this.isStoreEditMode) {
+      // Update existing store
+      // this.apiService.updateStore(payload.store_id, payload).subscribe({
+      //   next: (res: any) => {
+      //     this.isSaving = false;
+      //     if (res.status) {
+      //       this.snackBar.open('Store updated successfully', 'Close', { duration: 3000 });
+      //       this.closeStoreModal();
+      //       // Update total stores count
+      //       this.totalStores = this.totalStores;
+      //     } else {
+      //       this.snackBar.open(res.message || 'Failed to update store', 'Close', { duration: 3000 });
+      //     }
+      //   },
+      //   error: (error) => {
+      //     this.isSaving = false;
+      //     console.error('Error updating store:', error);
+      //     this.snackBar.open('Error updating store. Please try again.', 'Close', { duration: 3000 });
+      //   }
+      // });
+    } else {
+      // Create new store
+      this.storeService.createStore(payload).subscribe({
+        next: (res: any) => {
+          this.isSaving = false;
+          if (res.status) {
+            this.snackBar.open('Store created successfully', 'Close', { duration: 3000 });
+            this.closeStoreModal();
+            // Update total stores count
+            this.totalStores++;
+            this.cdr.detectChanges();
+          } else {
+            this.snackBar.open(res.message || 'Failed to create store', 'Close', { duration: 3000 });
+          }
+        },
+        error: () => {
+          this.isSaving = false;
+          this.snackBar.open('Error creating store. Please try again.', 'Close', { duration: 3000 });
+        }
+      });
+    }
+  }
+
+  // ✅ Close Store Modal
+  closeStoreModal(): void {
+    this.showStore.set(false);
+    this.isSaving = false;
+    this.isStoreEditMode = false;
+    this.storeForm.reset();
+    this.cdr.detectChanges();
+  }
+
+  // ✅ Store Modal Backdrop Click
+  onStoreModalBackdrop(event: MouseEvent): void {
+    if ((event.target as HTMLElement).classList.contains('modal')) {
+      this.closeStoreModal();
+    }
+  }
+
+  // ✅ Set Store Active Tab
+  setStoreActiveTab(tab: string): void {
+    this.storeActiveTab = tab;
+  }
+
+  // ✅ Store Form Validation Helpers
+  isStoreFieldInvalid(fieldName: string): boolean {
+    const field = this.storeForm.get(fieldName);
+    return field ? (field.invalid && (field.dirty || field.touched)) : false;
+  }
+
+  getStoreFieldError(fieldName: string): string {
+    const field = this.storeForm.get(fieldName);
+    if (field?.errors) {
+      if (field.errors['required']) {
+        return 'This field is required';
+      }
+      if (field.errors['minlength']) {
+        return `Minimum ${field.errors['minlength'].requiredLength} characters required`;
+      }
+      if (field.errors['email']) {
+        return 'Please enter a valid email address';
+      }
+      if (field.errors['pattern']) {
+        if (fieldName === 'contact_number') {
+          return 'Please enter a valid 10-digit mobile number';
+        }
+        if (fieldName === 'pincode') {
+          return 'Please enter a valid 6-digit pincode';
+        }
+      }
+    }
+    return '';
+  }
+  openInventory(): void {
+    this.snackBar.open('Opening Inventory Management...', 'Close', { duration: 3000 });
+    // this.router.navigate(['/inventory']);
+  }
+
+  openReports(): void {
+    this.snackBar.open('Opening Reports...', 'Close', { duration: 3000 });
+    // this.router.navigate(['/reports']);
+  }
+
+  openDispatch(): void {
+    this.snackBar.open('Opening Dispatch Management...', 'Close', { duration: 3000 });
+    // this.router.navigate(['/dispatch']);
+  }
+
+  openReceive(): void {
+    this.snackBar.open('Opening Receive Goods...', 'Close', { duration: 3000 });
+    // this.router.navigate(['/receive']);
+  }
+  openAddStaff(): void {
+    if (this.warehouses.length > 0) {
+      this.manageStaff(this.warehouses[0]);
+    } else {
+      this.snackBar.open('No warehouse assigned to you', 'Close', { duration: 3000 });
+    }
+  }
+  openAddProduct(): void {
+    this.snackBar.open('Opening Add Product form...', 'Close', { duration: 2000 });
+    this.router.navigate(['/products']);
+  }
+
+  openAddCategory(): void {
+    this.snackBar.open('Opening Add Category form...', 'Close', { duration: 2000 });
+    this.router.navigate(['/categories']);
+  }
+  deleteStore(store: any){
+
+  }
 }
+

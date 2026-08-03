@@ -1,7 +1,9 @@
-import { Component, OnInit, HostListener } from '@angular/core';
+import { Component, OnInit, HostListener, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterModule, NavigationEnd } from '@angular/router';
 import { AuthService } from '../../services/login.service/auth.service';
+import {GetLoginFromTokenService} from '../../services/auth.service';
+
 
 @Component({
   selector: 'app-home',
@@ -16,10 +18,12 @@ export class Home implements OnInit {
   userData: any = null;
   currentPageTitle: string = 'Dashboard';
   isMobile: boolean = false;
+  role_id = signal(0)
 
   constructor(
     private router: Router,
-    private apiService: AuthService
+    private apiService: AuthService,
+    private getLoginFromTokenService: GetLoginFromTokenService
   ) {}
 
   ngOnInit(): void {
@@ -28,6 +32,11 @@ export class Home implements OnInit {
       this.router.navigate(['/login']);
       return;
     }
+
+    this.role_id.set(this.getCurrentUser()?.role_id || 0);
+
+    console.log("role_id from the home: ",this.role_id());
+    
 
     try {
       const decodedToken = this.decodeToken(token);
@@ -64,6 +73,10 @@ export class Home implements OnInit {
 
     // Check if mobile
     this.checkMobile();
+  }
+
+  getCurrentUser() {
+    return this.getLoginFromTokenService.currentUser();
   }
 
   private decodeToken(token: string): any {
@@ -181,6 +194,7 @@ export class Home implements OnInit {
 
   logout(): void {
     // Get userid from decoded token
+    this.getLoginFromTokenService.logout();
     const token = localStorage.getItem('token');
     let userid = null;
     

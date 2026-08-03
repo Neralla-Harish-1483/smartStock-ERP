@@ -12,8 +12,8 @@ export class WarehouseService{
         return this.api.post("/createwh",data);
     }
 
-    getWarehouseDetails(){
-        return this.api.get("/getwh")
+    getWarehouseDetails(userid: number){
+        return this.api.get(`/getwh/${userid}`)
     }
 
     generatedWarehouseCode(){
@@ -42,6 +42,9 @@ export class WarehouseService{
     }
     addStaffToWarehouse(payload: any){
         return this.api.put("/addstafftowh", payload);
+    }
+    getStaffCount(warehouse_id: number){
+        return this.api.get(`/getstaffcount/${warehouse_id}`);
     }
 }
 

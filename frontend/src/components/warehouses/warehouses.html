@@ -10,149 +10,335 @@
       <p class="subtitle">Manage your inventory hubs and storage facilities</p>
     </div>
     <div class="header-right">
-      <button class="btn btn-primary" (click)="openCreateWarehouse()">
-        <span class="material-icons">add</span> New Warehouse
-      </button>
+      @if(getCurrentUser()?.role_id === 5) {
+        <!-- <button class="btn btn-primary" (click)="openCreateStore()">
+          <span class="material-icons">add</span> New Store
+        </button> -->
+      }
+      @else{
+        <button class="btn btn-primary" (click)="openCreateWarehouse()">
+          <span class="material-icons">add</span> New Warehouse
+        </button>
+      }
       <button class="btn btn-outline" (click)="refreshData()">
-        <span class="material-icons">refresh</span> Refresh
+        <span class="material-icons">refresh</span>
       </button>
     </div>
   </div>
 
-  <!-- Stats Cards -->
-  <div class="stats-grid">
-    <div class="stat-card">
-      <div class="stat-icon" style="background: #ebf5ff; color: #3b82f6;">
-        <span class="material-icons">warehouse</span>
-      </div>
-      <div class="stat-info">
-        <h3>{{ warehouses.length }}</h3>
-        <p>Total Warehouses</p>
-      </div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-icon" style="background: #f0fdf4; color: #22c55e;">
-        <span class="material-icons">check_circle</span>
-      </div>
-      <div class="stat-info">
-        <h3>{{ activeWarehouses }}</h3>
-        <p>Active Warehouses</p>
-      </div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-icon" style="background: #fef3c7; color: #f59e0b;">
-        <span class="material-icons">inventory_2</span>
-      </div>
-      <div class="stat-info">
-        <h3>{{ totalCapacity }}</h3>
-        <p>Total Capacity (Units)</p>
-      </div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-icon" style="background: #fce7f3; color: #ec4899;">
-        <span class="material-icons">people</span>
-      </div>
-      <div class="stat-info">
-        <h3>{{ totalStaff }}</h3>
-        <p>Total Staff Members</p>
-      </div>
-    </div>
-  </div>
-
-  <!-- Search & Filter -->
-  <div class="search-filter-bar">
-    <div class="search-box">
-      <span class="material-icons">search</span>
-      <input 
-        type="text" 
-        placeholder="Search warehouses..." 
-        [(ngModel)]="searchTerm"
-        (input)="onSearch()"
-      >
-    </div>
-    <div class="filter-group">
-      <select [(ngModel)]="filterType" (change)="applyFilter()">
-        <option value="">All Types</option>
-        <option value="Central Warehouse">Central</option>
-        <option value="Regional Warehouse">Regional</option>
-        <option value="Cold Storage">Cold Storage</option>
-      </select>
-      <select [(ngModel)]="filterStatus" (change)="applyFilter()">
-        <option value="">All Status</option>
-        <option value="active">Active</option>
-        <option value="inactive">Inactive</option>
-      </select>
-    </div>
-  </div>
-
-  <!-- Warehouse Grid -->
-  <div class="warehouse-grid">
-    <div *ngFor="let warehouse of filteredWarehouses" class="warehouse-card">
-      <div class="card-header">
-        <div class="warehouse-info">
-          <h3>{{ warehouse.warehouse_name }}</h3>
-          <span class="warehouse-code">{{ warehouse.warehouse_code }}</span>
+  @if(getCurrentUser()?.role_id === 5) {
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-icon" style="background: #ebf5ff; color: #3b82f6;">
+          <span class="material-icons">people</span>
         </div>
-        <span class="status-badge" [class.active]="warehouse.is_active">
-          {{ warehouse.is_active ? 'Active' : 'Inactive' }}
-        </span>
-      </div>
-      
-      <div class="card-body">
-        <div class="warehouse-details">
-          <div class="detail-item">
-            <span class="material-icons">location_on</span>
-            <span>{{ warehouse.city }}, {{ warehouse.state }}</span>
-          </div>
-          <div class="detail-item">
-            <span class="material-icons">sell</span>
-            <span>{{ warehouse.warehouse_type || 'Standard' }}</span>
-          </div>
-          <div class="detail-item">
-            <span class="material-icons">storage</span>
-            <span>Capacity: {{ warehouse.storage_capacity }} {{ warehouse.storage_unit || 'Units' }}</span>
-          </div>
-          <div class="detail-item">
-            <span class="material-icons">person</span>
-            <span>Manager: {{ getManagerName(warehouse.warehouse_manager_id) }}</span>
-          </div>
-          <div class="detail-item">
-            <span class="material-icons">group</span>
-            <span>Staff: {{ getStaffCount(warehouse.warehouse_id) }} members</span>
-          </div>
+        <div class="stat-info">
+          <h3>{{ totalStaff() }}</h3>
+          <p>Total Staff</p>
         </div>
       </div>
-
-      <div class="card-footer">
-        <button class="btn-icon btn-icon-view" (click)="viewWarehouse(warehouse)" title="View Details">
-          <span class="material-icons">visibility</span>
-        </button>
-        <button class="btn-icon btn-icon-edit" (click)="editWarehouse(warehouse)" title="Edit">
-          <span class="material-icons">edit</span>
-        </button>
-        <button class="btn-icon btn-icon-staff" (click)="manageStaff(warehouse)" title="Manage Staff">
-          <span class="material-icons">group_add</span>
-        </button>
-        <button class="btn-icon" [class.btn-icon-toggle-on]="warehouse.is_active" [class.btn-icon-toggle-off]="!warehouse.is_active" 
-                (click)="toggleWarehouseStatus(warehouse)" 
-                [title]="warehouse.is_active ? 'Deactivate' : 'Activate'">
-          <span class="material-icons">{{ warehouse.is_active ? 'toggle_on' : 'toggle_off' }}</span>
-        </button>
-        <button
-          class="btn-icon btn-icon-delete"
-          (click)="deleteWarehouse(warehouse.warehouse_id!)"
-          title="Delete">
-          <span class="material-icons">delete</span>
-        </button>
+      <div class="stat-card">
+        <div class="stat-icon" style="background: #dcfce7; color: #22c55e;">
+          <span class="material-icons">check_circle</span>
+        </div>
+        <div class="stat-info">
+          <h3>{{ activeStaff() }}</h3>
+          <p>Active Staff</p>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background: #fee2e2; color: #ef4444;">
+          <span class="material-icons">cancel</span>
+        </div>
+        <div class="stat-info">
+          <h3>{{ inactiveStaff() }}</h3>
+          <p>Inactive Staff</p>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background: #fef3c7; color: #f59e0b;">
+          <span class="material-icons">inventory_2</span>
+        </div>
+        <div class="stat-info">
+          <h3>{{ totalProducts }}</h3>
+          <p>Products</p>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background: #fce7f3; color: #ec4899;">
+          <span class="material-icons">category</span>
+        </div>
+        <div class="stat-info">
+          <h3>{{ totalCategories }}</h3>
+          <p>Categories</p>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background: #dbeafe; color: #3b82f6;">
+          <span class="material-icons">storefront</span>
+        </div>
+        <div class="stat-info">
+          <h3>{{ totalStores }}</h3>
+          <p>Stores</p>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background: #d1fae5; color: #059669;">
+          <span class="material-icons">local_shipping</span>
+        </div>
+        <div class="stat-info">
+          <h3>{{ totalDispatched }}</h3>
+          <p>Dispatched</p>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background: #fef3c7; color: #d97706;">
+          <span class="material-icons">storage</span>
+        </div>
+        <div class="stat-info">
+          <h3>{{ warehouseCapacity }}%</h3>
+          <p>Capacity Used</p>
+        </div>
+      </div>
+    </div>
+  }
+  @else{
+    <!-- Stats Cards -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-icon" style="background: #ebf5ff; color: #3b82f6;">
+          <span class="material-icons">warehouse</span>
+        </div>
+        <div class="stat-info">
+          <h3>{{ warehouses.length }}</h3>
+          <p>Total Warehouses</p>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background: #f0fdf4; color: #22c55e;">
+          <span class="material-icons">check_circle</span>
+        </div>
+        <div class="stat-info">
+          <h3>{{ activeWarehouses }}</h3>
+          <p>Active Warehouses</p>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background: #fef3c7; color: #f59e0b;">
+          <span class="material-icons">inventory_2</span>
+        </div>
+        <div class="stat-info">
+          <h3>{{ totalCapacity }}</h3>
+          <p>Total Capacity (Units)</p>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background: #fce7f3; color: #ec4899;">
+          <span class="material-icons">people</span>
+        </div>
+        <div class="stat-info">
+          <h3>{{ totalStaff() }}</h3>
+          <p>Total Staff Members</p>
+        </div>
       </div>
     </div>
 
-    <div *ngIf="filteredWarehouses.length === 0" class="empty-state">
-      <span class="material-icons" style="font-size: 48px;">warehouse</span>
-      <h3>No Warehouses Found</h3>
-      <p>Click "New Warehouse" to create your first warehouse</p>
+  }
+
+   @if(getCurrentUser()?.role_id === 5) {
+    <!-- Warehouse Manager Dashboard Layout -->
+    <div class="manager-dashboard">
+      <!-- Left Column: Quick Actions -->
+      <div class="dashboard-left">
+        <div class="dashboard-card quick-actions-card">
+          <div class="card-header">
+            <h3>
+              <span class="material-icons">flash_on</span>
+              Quick Actions
+            </h3>
+          </div>
+          <div class="card-body">
+            <div class="quick-actions-grid">
+              <button class="quick-action-btn" (click)="openAddStaff()" style="background: #3b82f6;">
+                <span class="material-icons">person_add</span>
+                <span>Add Staff</span>
+              </button>
+              <button class="quick-action-btn" (click)="openAddProduct()" style="background: #f59e0b;">
+                <span class="material-icons">add_shopping_cart</span>
+                <span>Products</span>
+              </button>
+              <button class="quick-action-btn" (click)="openAddCategory()" style="background: #8b5cf6;">
+                <span class="material-icons">add_box</span>
+                <span>Categories</span>
+              </button>
+              <button class="quick-action-btn" (click)="openInventory()" style="background: #06b6d4;">
+                <span class="material-icons">inventory</span>
+                <span>Inventory</span>
+              </button>
+              <button class="quick-action-btn" (click)="openReports()" style="background: #ec4899;">
+                <span class="material-icons">assessment</span>
+                <span>Reports</span>
+              </button>
+              <button class="quick-action-btn" (click)="openDispatch()" style="background: #f97316;">
+                <span class="material-icons">local_shipping</span>
+                <span>Dispatch</span>
+              </button>
+              <button class="quick-action-btn" (click)="openReceive()" style="background: #14b8a6;">
+                <span class="material-icons">inbox</span>
+                <span>Receive</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Stores List -->
+      <div class="dashboard-right">
+        <div class="dashboard-card stores-card">
+          <div class="card-header">
+            <h3>
+              <span class="material-icons">storefront</span>
+              Stores Under This Warehouse
+            </h3>
+            <button class="view-all-btn" (click)="openCreateStore()">
+              + Add Store
+            </button>
+          </div>
+          <div class="card-body">
+            <div *ngIf="storesList.length === 0" class="empty-state-small">
+              <span class="material-icons">storefront</span>
+              <p>No stores added yet</p>
+              <span>Click "Add Store" to create your first store</span>
+            </div>
+            <div *ngFor="let store of storesList" class="store-item">
+              <div class="store-info">
+                <div class="store-icon">
+                  <span class="material-icons">store</span>
+                </div>
+                <div class="store-details">
+                  <h4>{{ store.store_name }}</h4>
+                  <div class="store-meta">
+                    <span class="store-code">{{ store.store_code }}</span>
+                    <span class="store-location">{{ store.city }}, {{ store.state }}</span>
+                  </div>
+                </div>
+              </div>
+              <div class="store-actions">
+                <span class="status-badge" [class.active]="store.is_active">
+                  {{ store.is_active ? 'Active' : 'Inactive' }}
+                </span>
+                <button class="btn-icon btn-icon-view" (click)="viewStore(store)" title="View">
+                  <span class="material-icons">visibility</span>
+                </button>
+                <button class="btn-icon btn-icon-edit" (click)="editStore(store)" title="Edit">
+                  <span class="material-icons">edit</span>
+                </button>
+                <button class="btn-icon btn-icon-delete" (click)="deleteStore(store)" title="Delete">
+                  <span class="material-icons">delete</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
-  </div>
+  }
+  @else{
+    <!-- Search & Filter (Admin View) -->
+    <div class="search-filter-bar">
+      <div class="search-box">
+        <span class="material-icons">search</span>
+        <input 
+          type="text" 
+          placeholder="Search warehouses..." 
+          [(ngModel)]="searchTerm"
+          (input)="onSearch()"
+        >
+      </div>
+      <div class="filter-group">
+        <select [(ngModel)]="filterType" (change)="applyFilter()">
+          <option value="">All Types</option>
+          <option value="Central Warehouse">Central</option>
+          <option value="Regional Warehouse">Regional</option>
+          <option value="Cold Storage">Cold Storage</option>
+        </select>
+        <select [(ngModel)]="filterStatus" (change)="applyFilter()">
+          <option value="">All Status</option>
+          <option value="active">Active</option>
+          <option value="inactive">Inactive</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Warehouse Grid (Admin View) -->
+    <div class="warehouse-grid">
+      <div *ngFor="let warehouse of filteredWarehouses" class="warehouse-card">
+        <div class="card-header">
+          <div class="warehouse-info">
+            <h3>{{ warehouse.warehouse_name }}</h3>
+            <span class="warehouse-code">{{ warehouse.warehouse_code }}</span>
+          </div>
+          <span class="status-badge" [class.active]="warehouse.is_active">
+            {{ warehouse.is_active ? 'Active' : 'Inactive' }}
+          </span>
+        </div>
+        
+        <div class="card-body">
+          <div class="warehouse-details">
+            <div class="detail-item">
+              <span class="material-icons">location_on</span>
+              <span>{{ warehouse.city }}, {{ warehouse.state }}</span>
+            </div>
+            <div class="detail-item">
+              <span class="material-icons">sell</span>
+              <span>{{ warehouse.warehouse_type || 'Standard' }}</span>
+            </div>
+            <div class="detail-item">
+              <span class="material-icons">storage</span>
+              <span>Capacity: {{ warehouse.storage_capacity }} {{ warehouse.storage_unit || 'Units' }}</span>
+            </div>
+            <div class="detail-item">
+              <span class="material-icons">person</span>
+              <span>Manager: {{ getManagerName(warehouse.warehouse_manager_id) }}</span>
+            </div>
+            <div class="detail-item">
+              <span class="material-icons">group</span>
+              <span>Staff: {{ getStaffCount(warehouse.warehouse_id) }} members</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card-footer">
+          <button class="btn-icon btn-icon-view" (click)="viewWarehouse(warehouse)" title="View Details">
+            <span class="material-icons">visibility</span>
+          </button>
+          <button class="btn-icon btn-icon-edit" (click)="editWarehouse(warehouse)" title="Edit">
+            <span class="material-icons">edit</span>
+          </button>
+          <button class="btn-icon btn-icon-staff" (click)="manageStaff(warehouse)" title="Manage Staff">
+            <span class="material-icons">group_add</span>
+          </button>
+          <button class="btn-icon" [class.btn-icon-toggle-on]="warehouse.is_active" [class.btn-icon-toggle-off]="!warehouse.is_active" 
+                  (click)="toggleWarehouseStatus(warehouse)" 
+                  [title]="warehouse.is_active ? 'Deactivate' : 'Activate'">
+            <span class="material-icons">{{ warehouse.is_active ? 'toggle_on' : 'toggle_off' }}</span>
+          </button>
+          <button class="btn-icon btn-icon-delete"
+            (click)="deleteWarehouse(warehouse.warehouse_id!)"
+            title="Delete">
+            <span class="material-icons">delete</span>
+          </button>
+        </div>
+      </div>
+
+      <div *ngIf="filteredWarehouses.length === 0" class="empty-state">
+        <span class="material-icons" style="font-size: 48px;">warehouse</span>
+        <h3>No Warehouses Found</h3>
+        <p>Click "New Warehouse" to create your first warehouse</p>
+      </div>
+    </div>
+  }
+
 </div>
 
 <!-- Create/Edit Warehouse Modal -->
@@ -476,6 +662,321 @@
       <button class="btn btn-primary" (click)="saveWarehouse()" [disabled]="warehouseForm.invalid">
         <span class="material-icons">save</span>
         {{ isEditMode ? 'Update' : 'Create' }} Warehouse
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Store Management Modal -->
+<div class="modal" *ngIf="showStore()" (click)="onStoreModalBackdrop($event)">
+  <div class="modal-content store-modal">
+    <div class="modal-header">
+      <h2>
+        <span class="material-icons">storefront</span>
+        {{ isStoreEditMode ? 'Edit Store' : 'Create New Store' }}
+      </h2>
+      <button class="close-btn" (click)="closeStoreModal()">
+        <span class="material-icons">close</span>
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <!-- Tab Navigation -->
+      <div class="tab-navigation">
+        <button class="tab-btn" [class.active]="storeActiveTab === 'basic'" (click)="setStoreActiveTab('basic')">
+          <span class="material-icons">info</span> Basic Info
+        </button>
+        <button class="tab-btn" [class.active]="storeActiveTab === 'contact'" (click)="setStoreActiveTab('contact')">
+          <span class="material-icons">contact_mail</span> Contact
+        </button>
+        <button class="tab-btn" [class.active]="storeActiveTab === 'address'" (click)="setStoreActiveTab('address')">
+          <span class="material-icons">location_on</span> Address
+        </button>
+        <button class="tab-btn" [class.active]="storeActiveTab === 'details'" (click)="setStoreActiveTab('details')">
+          <span class="material-icons">more_horiz</span> Details
+        </button>
+      </div>
+
+      <!-- Tab Content -->
+      <form [formGroup]="storeForm">
+        <!-- Basic Info Tab -->
+        <div *ngIf="storeActiveTab === 'basic'" class="tab-pane">
+          <div class="form-row">
+            <div class="form-group">
+              <label>
+                <span class="material-icons">storefront</span> 
+                Store Name *
+              </label>
+              <input 
+                type="text" 
+                formControlName="store_name" 
+                placeholder="Enter store name"
+                [class.error]="isStoreFieldInvalid('store_name')"
+              >
+              <div *ngIf="isStoreFieldInvalid('store_name')" class="error-message">
+                {{ getStoreFieldError('store_name') }}
+              </div>
+            </div>
+            <div class="form-group">
+              <label>
+                <span class="material-icons">confirmation_number</span> 
+                Store Code *
+              </label>
+              <input 
+                type="text" 
+                formControlName="store_code" 
+                placeholder="Auto-generated"
+                readonly
+                [class.error]="isStoreFieldInvalid('store_code')"
+              >
+              <div *ngIf="isStoreFieldInvalid('store_code')" class="error-message">
+                {{ getStoreFieldError('store_code') }}
+              </div>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>
+                <span class="material-icons">warehouse</span> 
+                Warehouse *
+              </label>
+              <select formControlName="warehouse_id" [disabled]="isStoreEditMode">
+                <option value="">Select Warehouse</option>
+                <option *ngFor="let warehouse of warehouses" [value]="warehouse.warehouse_id">
+                  {{ warehouse.warehouse_name }} ({{ warehouse.warehouse_code }})
+                </option>
+              </select>
+              <div *ngIf="isStoreFieldInvalid('warehouse_id')" class="error-message">
+                {{ getStoreFieldError('warehouse_id') }}
+              </div>
+            </div>
+            <div class="form-group">
+              <label>
+                <span class="material-icons">sell</span> 
+                Store Type *
+              </label>
+              <select formControlName="store_type">
+                <option value="">Select Type</option>
+                <option *ngFor="let type of storeTypes" [value]="type">
+                  {{ type }}
+                </option>
+              </select>
+              <div *ngIf="isStoreFieldInvalid('store_type')" class="error-message">
+                {{ getStoreFieldError('store_type') }}
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label><span class="material-icons">description</span> Description</label>
+            <textarea rows="3" formControlName="description" placeholder="Enter store description"></textarea>
+          </div>
+        </div>
+
+        <!-- Contact Tab -->
+        <div *ngIf="storeActiveTab === 'contact'" class="tab-pane">
+          <div class="form-group">
+            <label>
+              <span class="material-icons">person_outline</span> 
+              Store Manager *
+            </label>
+            <select formControlName="store_manager_id">
+              <option value="">Select Manager</option>
+              <option *ngFor="let manager of managers" [value]="manager.userid">
+                {{ manager.firstname }} {{ manager.lastname }} ({{ manager.username }})
+              </option>
+            </select>
+            <div *ngIf="isStoreFieldInvalid('store_manager_id')" class="error-message">
+              {{ getStoreFieldError('store_manager_id') }}
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label><span class="material-icons">person</span> Contact Person</label>
+            <input type="text" formControlName="contact_person" placeholder="Contact person name">
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>
+                <span class="material-icons">phone</span> 
+                Contact Number *
+              </label>
+              <input 
+                type="text" 
+                formControlName="contact_number" 
+                placeholder="10-digit mobile number"
+                [class.error]="isStoreFieldInvalid('contact_number')"
+              >
+              <div *ngIf="isStoreFieldInvalid('contact_number')" class="error-message">
+                {{ getStoreFieldError('contact_number') }}
+              </div>
+            </div>
+            <div class="form-group">
+              <label><span class="material-icons">email</span> Email</label>
+              <input 
+                type="email" 
+                formControlName="email" 
+                placeholder="Email address"
+                [class.error]="isStoreFieldInvalid('email')"
+              >
+              <div *ngIf="isStoreFieldInvalid('email')" class="error-message">
+                {{ getStoreFieldError('email') }}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Address Tab -->
+        <div *ngIf="storeActiveTab === 'address'" class="tab-pane">
+          <div class="form-group">
+            <label>
+              <span class="material-icons">home</span> 
+              Address Line 1 *
+            </label>
+            <input 
+              type="text" 
+              formControlName="address_line1" 
+              placeholder="Street address"
+              [class.error]="isStoreFieldInvalid('address_line1')"
+            >
+            <div *ngIf="isStoreFieldInvalid('address_line1')" class="error-message">
+              {{ getStoreFieldError('address_line1') }}
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label><span class="material-icons">home</span> Address Line 2</label>
+            <input type="text" formControlName="address_line2" placeholder="Apartment, suite, etc.">
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>
+                <span class="material-icons">location_city</span> 
+                City *
+              </label>
+              <input 
+                type="text" 
+                formControlName="city" 
+                placeholder="City"
+                [class.error]="isStoreFieldInvalid('city')"
+              >
+              <div *ngIf="isStoreFieldInvalid('city')" class="error-message">
+                {{ getStoreFieldError('city') }}
+              </div>
+            </div>
+            <div class="form-group">
+              <label>
+                <span class="material-icons">map</span> 
+                State *
+              </label>
+              <input 
+                type="text" 
+                formControlName="state" 
+                placeholder="State"
+                [class.error]="isStoreFieldInvalid('state')"
+              >
+              <div *ngIf="isStoreFieldInvalid('state')" class="error-message">
+                {{ getStoreFieldError('state') }}
+              </div>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label><span class="material-icons">public</span> Country</label>
+              <input type="text" formControlName="country" placeholder="Country">
+            </div>
+            <div class="form-group">
+              <label>
+                <span class="material-icons">mail</span> 
+                Pincode *
+              </label>
+              <input 
+                type="text" 
+                formControlName="pincode" 
+                placeholder="6-digit pincode"
+                maxlength="6"
+                [class.error]="isStoreFieldInvalid('pincode')"
+              >
+              <div *ngIf="isStoreFieldInvalid('pincode')" class="error-message">
+                {{ getStoreFieldError('pincode') }}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Details Tab -->
+        <div *ngIf="storeActiveTab === 'details'" class="tab-pane">
+          <div class="form-row">
+            <div class="form-group">
+              <label>
+                <span class="material-icons">event</span> 
+                Opening Date *
+              </label>
+              <input 
+                type="date" 
+                formControlName="opening_date"
+                [class.error]="isStoreFieldInvalid('opening_date')"
+              >
+              <div *ngIf="isStoreFieldInvalid('opening_date')" class="error-message">
+                {{ getStoreFieldError('opening_date') }}
+              </div>
+            </div>
+            <div class="form-group">
+              <label><span class="material-icons">schedule</span> Operating Hours</label>
+              <input type="text" formControlName="operating_hours" placeholder="e.g., 9:00 AM - 9:00 PM">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label><span class="material-icons">storage</span> Capacity</label>
+              <input type="number" formControlName="capacity" placeholder="Store capacity" min="0">
+            </div>
+            <div class="form-group">
+              <label><span class="material-icons">power_settings_new</span> Status</label>
+              <select formControlName="is_active">
+                <option [value]="true">Active</option>
+                <option [value]="false">Inactive</option>
+              </select>
+            </div>
+          </div>
+
+          <div *ngIf="isStoreEditMode" class="audit-info">
+            <h4>Audit Information</h4>
+            <div class="audit-grid">
+              <div class="audit-item">
+                <label>Created By</label>
+                <span>{{ storeForm.get('created_by')?.value || '-' }}</span>
+              </div>
+              <div class="audit-item">
+                <label>Created Date</label>
+                <span>{{ storeForm.get('created_date')?.value  }}</span>
+              </div>
+              <div class="audit-item">
+                <label>Modified By</label>
+                <span>{{ storeForm.get('modified_by')?.value || '-' }}</span>
+              </div>
+              <div class="audit-item">
+                <label>Modified Date</label>
+                <span>{{ storeForm.get('modified_date')?.value  }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn btn-secondary" (click)="closeStoreModal()">
+        <span class="material-icons">close</span> Cancel
+      </button>
+      <button class="btn btn-primary" (click)="saveStore()" [disabled]="storeForm.invalid || isSaving">
+        <span class="material-icons">{{ isSaving ? 'hourglass_empty' : 'save' }}</span>
+        {{ isSaving ? 'Saving...' : (isStoreEditMode ? 'Update' : 'Create') }}
       </button>
     </div>
   </div>

@@ -76,17 +76,45 @@ def CreateWarehouse(request: WarehouseResponse, db: Session):
         }
 
 
-def GetWarehouseDetails(db: Session):
+def GetWarehouseDetails(userid: int, db: Session):
 
-    print("Get Warehouse Details API called")
+    print("Get Warehouse Details API called",userid)
 
     try:
-
-        warehouses = (
-            db.query(TWarehouse)
-            .filter(TWarehouse.is_deleted == False)
-            .all()
+        role_id = (
+            db.query(TUsers.role_id)
+            .filter(TUsers.userid == userid)
+            .scalar()
         )
+
+        print("Role ID :", role_id)
+
+        if role_id in [1, 2, 3]:
+
+            warehouses = (
+                db.query(TWarehouse)
+                .filter(TWarehouse.is_deleted == False)
+                .all()
+            )
+
+        elif role_id == 5:
+
+            warehouses = (
+                db.query(TWarehouse)
+                .filter(
+                    TWarehouse.is_deleted == False,
+                    TWarehouse.warehouse_manager_id == userid
+                )
+                .all()
+            )
+
+        else:
+
+            return {
+                "status": True,
+                "message": "No warehouse assigned",
+                "data": []
+            }
 
         if not warehouses:
             return {
@@ -401,4 +429,56 @@ def add_staff_to_warehouse(request: AddStaffToWarehouseRequest, db: Session):
         return {
             "status": False,
             "message": str(e)
+        }
+def get_staff_count(warehouse_id: int, db: Session):
+    print("Get staff count service is calling...")
+
+    try:
+        total_staff = (
+            db.query(TUsers)
+            .filter(
+                TUsers.warehouse_id == warehouse_id,
+                TUsers.is_deleted == False
+            )
+            .count()
+        )
+
+        active_staff = (
+            db.query(TUsers)
+            .filter(
+                TUsers.warehouse_id == warehouse_id,
+                TUsers.is_deleted == False,
+                TUsers.isactive == True
+            )
+            .count()
+        )
+
+        inactive_staff = (
+            db.query(TUsers)
+            .filter(
+                TUsers.warehouse_id == warehouse_id,
+                TUsers.is_deleted == False,
+                TUsers.isactive == False
+            )
+            .count()
+        )
+
+        return {
+            "status": True,
+            "data" : [{
+                "warehouse_id": warehouse_id,
+                "total_staff": total_staff,
+                "active_staff": active_staff,
+                "inactive_staff": inactive_staff
+            }]
+        }
+
+    except Exception as e:
+        return {
+            "status": False,
+            "message": str(e),
+            "warehouse_id": warehouse_id,
+            "total_staff": 0,
+            "active_staff": 0,
+            "inactive_staff": 0
         }

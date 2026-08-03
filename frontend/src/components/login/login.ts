@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { AuthService } from '../../services/login.service/auth.service';
+import { GetLoginFromTokenService } from '../../services/auth.service';
 
 @Component({
   selector: 'app-login',
@@ -42,7 +43,8 @@ export class Login {
   constructor(
     private router: Router,
     private apiService: AuthService,
-    private snackBar: MatSnackBar
+    private snackBar: MatSnackBar,
+    private authService: GetLoginFromTokenService
   ) {}
 
   get isValidEmail(): boolean {
@@ -248,7 +250,9 @@ export class Login {
         this.isLoading = false;
         
         if (res.status) {
+          this.authService.login(res.access_token);
           localStorage.setItem("token", res.access_token);
+
 
           this.snackBar.open(
             "Login Successful",
