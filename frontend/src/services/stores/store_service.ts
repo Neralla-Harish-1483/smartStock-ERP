@@ -12,8 +12,8 @@ export class StoreService{
         return this.api.post("/createstore",data);
     }
 
-    getStoreDetails(userid: number){
-        return this.api.get(`/getstore/${userid}`)
+    getStoreDetails(){
+        return this.api.get(`/getallstores`)
     }
 
     generatedStoreCode(){

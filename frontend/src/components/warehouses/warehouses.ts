@@ -132,6 +132,7 @@ export class Warehouses implements OnInit {
     this.loadWarehouseStaff();
     this.loadWarehouseRoles();
     this.initStoreForm(); // Initialize store form
+    this.loadallstores()
     
     if (this.getCurrentUser()?.role_id === 5) {
       this.statscardmanagerrole();
@@ -1197,6 +1198,26 @@ refreshStaffList(): void {
   }
   deleteStore(store: any){
 
+  }
+
+  loadallstores(){
+    this.storeService.getStoreDetails().subscribe({
+      next: (res: any) => {
+        if (res.status) {
+          this.storesList = res.data;
+          this.totalStores = this.storesList.length;
+          console.log("Stores loaded:", this.storesList);
+          this.cdr.detectChanges();
+        } else {
+          this.snackBar.open(res.message || 'Failed to load stores', 'Close', { duration: 3000 });
+        }
+      },
+      error: (error) => {
+        console.error('Error loading stores:', error);
+        this.snackBar.open('Error loading stores. Please try again.', 'Close', { duration: 3000 });
+        this.cdr.detectChanges();
+      }
+    });
   }
 }
 

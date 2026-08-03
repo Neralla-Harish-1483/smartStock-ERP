@@ -498,3 +498,39 @@ class TDesignations(Base):
         server_default=func.now(),
         onupdate=func.now()
     )
+
+class TStores(Base):
+    
+    __tablename__ = "t_stores"
+
+    store_id = Column(Integer, primary_key=True, index=True)
+    store_name = Column(String(150), nullable=False)
+    store_code = Column(String(50), unique=True, nullable=False)
+    store_type = Column(String(50)) 
+    description = Column(String(150))
+    warehouse_id = Column(Integer, ForeignKey("t_warehouse.warehouse_id"), nullable=True)
+    store_manager_id = Column(Integer, ForeignKey("t_users.userid"), nullable=True)
+    contact_person = Column(String(100))
+    contact_number = Column(String(20))
+    email = Column(String(150))
+    address_line1 = Column(String(255))
+    address_line2 = Column(String(255))
+    city = Column(String(100), nullable=False)
+    state = Column(String(100), nullable=False)
+    country = Column(String(100), default="India")
+    pincode = Column(String(10))
+    is_active = Column(Boolean, default=True)
+    opening_date = Column(Date)
+    operating_hours = Column(String(100))
+    created_by = Column(Integer)
+    created_date = Column(
+        DateTime(timezone=True),
+        server_default=func.now()
+    )
+    modified_by = Column(Integer)
+    modified_date = Column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now()
+    )
+    is_deleted = Column(Boolean, default=False)

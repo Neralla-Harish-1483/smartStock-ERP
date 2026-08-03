@@ -7,6 +7,7 @@ from app.routes.category_routes import router as category_router
 from app.routes.unit_routes import router as unit_router   
 from app.routes.roles import router as roles_router
 from app.routes.users import router as users_router
+from app.routes.stores import router as stores_router
 
 app = FastAPI()
 
@@ -24,3 +25,4 @@ app.include_router(category_router)
 app.include_router(unit_router)   
 app.include_router(roles_router)
 app.include_router(users_router)
+app.include_router(stores_router)
