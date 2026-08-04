@@ -1,4 +1,4 @@
-import { Component, OnInit, ChangeDetectorRef, signal } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -6,6 +6,13 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { GetLoginFromTokenService } from '../../services/auth.service';
 import { StoreService } from '../../services/stores/store_service';
 import { WarehouseService } from '../../services/warehouses/warehouses';
+
+export interface TimelineEvent {
+  date: string;
+  status: string;
+  description: string;
+  user?: string;
+}
 
 export interface ApprovalRequest {
   request_id: number;
@@ -23,21 +30,31 @@ export interface ApprovalRequest {
   days_waiting: number;
   remarks?: string;
   timeline: TimelineEvent[];
+  // Store Request Specific Fields
+  contact_person?: string;
+  contact_number?: string;
+  pincode?: string;
+  email?: string;
+  address_line1?: string;
+  address_line2?: string;
+  city?: string;
+  state?: string;
+  country?: string;
+  expected_opening_date?: string;
+  operating_hours?: string;
+  store_type?: string;
+  latitude?: string;
+  longitude?: string;
+  justification?: string;
 }
 
-export interface TimelineEvent {
-  date: string;
-  status: string;
-  description: string;
-  user?: string;
-}
 @Component({
   selector: 'app-approvals',
   imports: [CommonModule, FormsModule, ReactiveFormsModule],
   templateUrl: './approvals.html',
   styleUrl: './approvals.css',
 })
-export class Approvals {
+export class Approvals implements OnInit {
   // Data
   requests: ApprovalRequest[] = [];
   filteredRequests: ApprovalRequest[] = [];
@@ -122,7 +139,21 @@ export class Approvals {
     'Rejected': 'cancel',
     'Cancelled': 'block'
   };
-Math: any;
+
+  // Map request_status to status strings
+  private statusMap: { [key: number]: ApprovalRequest['status'] } = {
+    1: 'Draft',
+    2: 'Submitted',
+    3: 'Under Review',
+    4: 'Need More Information',
+    5: 'Approved',
+    6: 'In Progress',
+    7: 'Completed',
+    8: 'Rejected',
+    9: 'Cancelled'
+  };
+
+  Math: any;
 
   constructor(
     private router: Router,
@@ -151,32 +182,95 @@ Math: any;
   loadRequests(): void {
     this.isLoading = true;
     
-    // Mock data - Replace with actual API call
-    setTimeout(() => {
-      this.requests = this.generateMockRequests();
-      this.updateStats();
-      this.applyFilters();
-      this.isLoading = false;
-      this.cdr.detectChanges();
-    }, 500);
+    this.storeService.storerequest().subscribe({
+      next: (res: any) => {
+        if (res.status && res.data) {
+          this.requests = this.mapApiResponseToRequests(res.data);
+          this.updateStats();
+          this.applyFilters();
+          this.isLoading = false;
+          this.cdr.detectChanges();
+        } else {
+          this.snackBar.open('No store requests found', 'Close', { duration: 3000 });
+          this.isLoading = false;
+        }
+      },
+      error: (error) => {
+        console.error('Error loading store requests:', error);
+        this.snackBar.open('Error loading requests', 'Close', { duration: 3000 });
+        this.isLoading = false;
+      }
+    });
+  }
+
+  mapApiResponseToRequests(apiData: any[]): ApprovalRequest[] {
+    return apiData.map((item: any) => {
+      const status = this.statusMap[item.request_status] || 'Draft';
+      const createdDate = new Date(item.created_date);
+      const today = new Date();
+      const daysWaiting = Math.floor((today.getTime() - createdDate.getTime()) / (1000 * 60 * 60 * 24));
+      
+      let priority: 'Normal' | 'High' | 'Critical' = 'Normal';
+      if (daysWaiting > 5) priority = 'Critical';
+      else if (daysWaiting > 3) priority = 'High';
+      
+      const timeline: TimelineEvent[] = [
+        {
+          date: item.created_date,
+          status: status,
+          description: `Request created by ${item.requested_by || 'User'}`,
+          user: item.requested_by ? `User ${item.requested_by}` : 'System'
+        }
+      ];
+      
+      if (item.modified_date && item.modified_date !== item.created_date) {
+        timeline.push({
+          date: item.modified_date,
+          status: status,
+          description: 'Request updated',
+          user: item.modified_by || 'System'
+        });
+      }
+
+      return {
+        request_id: item.request_id,
+        request_number: item.request_number || `STORE-${String(item.request_id).padStart(6, '0')}`,
+        request_type: 'store',
+        store_name: item.store_name || 'New Store',
+        store_id: item.store_id,
+        warehouse_id: item.warehouse_id,
+        requested_by: item.contact_person || 'Unknown',
+        requested_by_id: item.requested_by || 0,
+        requested_date: item.created_date,
+        status: status,
+        priority: priority,
+        days_waiting: daysWaiting,
+        remarks: item.admin_remarks || undefined,
+        timeline: timeline,
+        contact_person: item.contact_person,
+        contact_number: item.contact_number,
+        pincode: item.pincode,
+        email: item.email,
+        address_line1: item.address_line1,
+        address_line2: item.address_line2,
+        city: item.city,
+        state: item.state,
+        country: item.country,
+        expected_opening_date: item.expected_opening_date,
+        operating_hours: item.operating_hours,
+        store_type: item.store_type,
+        latitude: item.latitude,
+        longitude: item.longitude,
+        justification: item.justification
+      };
+    });
   }
 
   loadWarehouses(): void {
-    const currentUser = this.authService.currentUser();
-    // this.warehouseService.getWarehouseDetails(currentUser?.userid).subscribe({
-    //   next: (res: any) => {
-    //     if (res.status) {
-    //       this.warehouses = res.data || [];
-    //     }
-    //   },
-    //   error: (error) => {
-    //     console.error('Error loading warehouses:', error);
-    //   }
-    // });
+    // Load warehouses if needed
   }
 
   loadUsers(): void {
-    // Mock users - Replace with actual API call
     this.users = [
       { userid: 1, firstname: 'Admin', lastname: 'User', username: 'admin@smartstock.com' },
       { userid: 2, firstname: 'Harish', lastname: 'Neralla', username: 'harish@gmail.com' },
@@ -185,90 +279,18 @@ Math: any;
     ];
   }
 
-  generateMockRequests(): ApprovalRequest[] {
-    const statuses: ApprovalRequest['status'][] = [
-      'Draft', 'Submitted', 'Under Review', 'Need More Information',
-      'Approved', 'In Progress', 'Completed', 'Rejected', 'Cancelled'
-    ];
-    
-    const types: ('warehouse' | 'store')[] = ['warehouse', 'store'];
-    const warehouseNames = ['Central Warehouse', 'Regional Hub', 'Cold Storage', 'Distribution Center'];
-    const storeNames = ['Anna Nagar Store', 'Kadapa Branch', 'Hyderabad Outlet', 'Bangalore Store'];
-    
-    const requests: ApprovalRequest[] = [];
-    const currentDate = new Date();
-    
-    for (let i = 1; i <= 50; i++) {
-      const type = types[i % 2];
-      const status = statuses[i % statuses.length];
-      const daysWaiting = Math.floor(Math.random() * 10);
-      const priority = daysWaiting <= 2 ? 'Normal' : (daysWaiting <= 4 ? 'High' : 'Critical');
-      
-      const requestDate = new Date(currentDate);
-      requestDate.setDate(requestDate.getDate() - daysWaiting);
-      
-      const timeline: TimelineEvent[] = [
-        { date: requestDate.toISOString(), status: 'Submitted', description: 'Request submitted', user: 'Harish' }
-      ];
-      
-      if (daysWaiting > 1) {
-        const reviewDate = new Date(requestDate);
-        reviewDate.setDate(reviewDate.getDate() + 1);
-        timeline.push({ 
-          date: reviewDate.toISOString(), 
-          status: 'Under Review', 
-          description: 'Under review by Admin',
-          user: 'Admin'
-        });
-      }
-      
-      if (daysWaiting > 3 && status !== 'Submitted') {
-        const approvedDate = new Date(requestDate);
-        approvedDate.setDate(approvedDate.getDate() + 3);
-        timeline.push({ 
-          date: approvedDate.toISOString(), 
-          status: status, 
-          description: `Request ${status.toLowerCase()}`,
-          user: 'Admin'
-        });
-      }
-      
-      requests.push({
-        request_id: i,
-        request_number: `${type === 'warehouse' ? 'WH' : 'ST'}-REQ-${String(i).padStart(4, '0')}`,
-        request_type: type,
-        warehouse_name: type === 'warehouse' ? warehouseNames[i % warehouseNames.length] : undefined,
-        store_name: type === 'store' ? storeNames[i % storeNames.length] : undefined,
-        requested_by: ['Harish', 'Ramesh', 'Priya', 'Admin'][i % 4],
-        requested_by_id: (i % 4) + 1,
-        requested_date: requestDate.toISOString(),
-        status: status,
-        priority: priority as 'Normal' | 'High' | 'Critical',
-        days_waiting: daysWaiting,
-        timeline: timeline
-      });
-    }
-    
-    return requests;
-  }
-
   updateStats(): void {
-    // Update status stats
     this.statusStats = {};
     const statuses = ['Draft', 'Submitted', 'Under Review', 'Need More Information', 'Approved', 'In Progress', 'Completed', 'Rejected', 'Cancelled'];
     statuses.forEach(s => {
       this.statusStats[s] = this.requests.filter(r => r.status === s).length;
     });
     
-    // Update tab counts
     this.allCount = this.requests.length;
     this.warehouseCount = this.requests.filter(r => r.request_type === 'warehouse').length;
     this.storeCount = this.requests.filter(r => r.request_type === 'store').length;
     
-    // Update quick metrics
     const today = new Date().toDateString();
-    const threeDaysAgo = new Date();
-    threeDaysAgo.setDate(threeDaysAgo.getDate() - 3);
     
     this.pendingToday = this.requests.filter(r => 
       (r.status === 'Submitted' || r.status === 'Under Review') && 
@@ -294,45 +316,40 @@ Math: any;
   applyFilters(): void {
     let filtered = [...this.requests];
     
-    // Tab filter
     if (this.activeTab === 'warehouse') {
       filtered = filtered.filter(r => r.request_type === 'warehouse');
     } else if (this.activeTab === 'store') {
       filtered = filtered.filter(r => r.request_type === 'store');
     }
     
-    // Search filter
     if (this.searchTerm) {
       const term = this.searchTerm.toLowerCase();
       filtered = filtered.filter(r => 
         r.request_number.toLowerCase().includes(term) ||
-        (r.warehouse_name && r.warehouse_name.toLowerCase().includes(term)) ||
         (r.store_name && r.store_name.toLowerCase().includes(term)) ||
-        r.requested_by.toLowerCase().includes(term)
+        (r.warehouse_name && r.warehouse_name.toLowerCase().includes(term)) ||
+        r.requested_by.toLowerCase().includes(term) ||
+        (r.contact_person && r.contact_person.toLowerCase().includes(term)) ||
+        (r.city && r.city.toLowerCase().includes(term))
       );
     }
     
-    // Type filter
     if (this.filterType !== 'all') {
       filtered = filtered.filter(r => r.request_type === this.filterType);
     }
     
-    // Status filter
     if (this.filterStatus !== 'all') {
       filtered = filtered.filter(r => r.status === this.filterStatus);
     }
     
-    // Warehouse filter
     if (this.filterWarehouse !== 'all' && this.filterWarehouse) {
       filtered = filtered.filter(r => r.warehouse_id === parseInt(this.filterWarehouse));
     }
     
-    // Requested By filter
     if (this.filterRequestedBy !== 'all' && this.filterRequestedBy) {
       filtered = filtered.filter(r => r.requested_by_id === parseInt(this.filterRequestedBy));
     }
     
-    // Date range filter
     if (this.dateFrom) {
       const fromDate = new Date(this.dateFrom);
       filtered = filtered.filter(r => new Date(r.requested_date) >= fromDate);
@@ -391,7 +408,18 @@ Math: any;
   }
 
   viewRequest(request: ApprovalRequest): void {
-    this.selectedRequest = request;
+    console.log("view request : ", request);
+    
+    this.selectedRequest = {
+      ...request,
+      timeline: request.timeline || []
+    };
+    
+    console.log("Selected request after assignment: ", this.selectedRequest);
+    console.log("Store Name: ", this.selectedRequest.store_name);
+    console.log("Contact Person: ", this.selectedRequest.contact_person);
+    console.log("Address: ", this.selectedRequest.address_line1);
+    
     this.showDrawer = true;
     this.cdr.detectChanges();
   }
@@ -425,7 +453,6 @@ Math: any;
     this.isActionLoading = true;
     const remarks = this.remarksForm.get('remarks')?.value;
     
-    // Simulate API call
     setTimeout(() => {
       this.isActionLoading = false;
       this.isRemarksModalOpen = false;
@@ -437,7 +464,6 @@ Math: any;
         this.selectedRequest.status = newStatus as ApprovalRequest['status'];
         this.selectedRequest.remarks = remarks;
         
-        // Add timeline event
         this.selectedRequest.timeline.push({
           date: new Date().toISOString(),
           status: newStatus,
@@ -484,7 +510,8 @@ Math: any;
     return `priority-${priority.toLowerCase()}`;
   }
 
-  formatDate(date: string): string {
+  formatDate(date: string | undefined): string {
+    if (!date) return 'N/A';
     return new Date(date).toLocaleDateString('en-IN', {
       day: '2-digit',
       month: 'short',
@@ -492,7 +519,8 @@ Math: any;
     });
   }
 
-  formatDateTime(date: string): string {
+  formatDateTime(date: string | undefined): string {
+    if (!date) return 'N/A';
     return new Date(date).toLocaleDateString('en-IN', {
       day: '2-digit',
       month: 'short',

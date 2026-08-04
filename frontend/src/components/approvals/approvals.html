@@ -23,45 +23,44 @@
   </div>
 
   <!-- Quick Metrics -->
-  <!-- Quick Metrics -->
-<div class="quick-metrics">
-  <div class="metric-card">
-    <div class="metric-icon pending">
-      <span class="material-icons">hourglass_empty</span>
+  <div class="quick-metrics">
+    <div class="metric-card">
+      <div class="metric-icon pending">
+        <span class="material-icons">hourglass_empty</span>
+      </div>
+      <div class="metric-info">
+        <span class="metric-value">{{ pendingToday }}</span>
+        <span class="metric-label">Pending Today</span>
+      </div>
     </div>
-    <div class="metric-info">
-      <span class="metric-value">{{ pendingToday }}</span>
-      <span class="metric-label">Pending Today</span>
+    <div class="metric-card">
+      <div class="metric-icon warning">
+        <span class="material-icons">warning</span>
+      </div>
+      <div class="metric-info">
+        <span class="metric-value">{{ waitingOver3Days }}</span>
+        <span class="metric-label">Waiting >3 Days</span>
+      </div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-icon approved">
+        <span class="material-icons">check_circle</span>
+      </div>
+      <div class="metric-info">
+        <span class="metric-value">{{ approvedToday }}</span>
+        <span class="metric-label">Approved Today</span>
+      </div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-icon rejected">
+        <span class="material-icons">cancel</span>
+      </div>
+      <div class="metric-info">
+        <span class="metric-value">{{ rejectedToday }}</span>
+        <span class="metric-label">Rejected Today</span>
+      </div>
     </div>
   </div>
-  <div class="metric-card">
-    <div class="metric-icon warning">
-      <span class="material-icons">warning</span>
-    </div>
-    <div class="metric-info">
-      <span class="metric-value">{{ waitingOver3Days }}</span>
-      <span class="metric-label">Waiting >3 Days</span>
-    </div>
-  </div>
-  <div class="metric-card">
-    <div class="metric-icon approved">
-      <span class="material-icons">check_circle</span>
-    </div>
-    <div class="metric-info">
-      <span class="metric-value">{{ approvedToday }}</span>
-      <span class="metric-label">Approved Today</span>
-    </div>
-  </div>
-  <div class="metric-card">
-    <div class="metric-icon rejected">
-      <span class="material-icons">cancel</span>
-    </div>
-    <div class="metric-info">
-      <span class="metric-value">{{ rejectedToday }}</span>
-      <span class="metric-label">Rejected Today</span>
-    </div>
-  </div>
-</div>
 
   <!-- Stats Cards -->
   <div class="status-stats">
@@ -165,7 +164,7 @@
               </span>
             </td>
             <td>{{ getRequestTitle(request) }}</td>
-            <td>{{ request.requested_by }}</td>
+            <td>{{ request.contact_person || request.requested_by }}</td>
             <td>
               <span class="status-badge" [class]="getStatusBadgeClass(request.status)">
                 <span class="material-icons status-icon">{{ getStatusIcon(request.status) }}</span>
@@ -204,10 +203,10 @@
       </table>
     </div>
 
-    <!-- Pagination -->
+    <!-- Pagination - FIXED: Removed Math.min() -->
     <div class="pagination-wrapper">
       <div class="pagination-info">
-        <span>Showing {{ (currentPage * pageSize) + 1 }} - {{ Math.min((currentPage + 1) * pageSize, totalItems) }} of {{ totalItems }} requests</span>
+        <span>Showing {{ (currentPage * pageSize) + 1 }} - {{ ((currentPage + 1) * pageSize) > totalItems ? totalItems : ((currentPage + 1) * pageSize) }} of {{ totalItems }} requests</span>
         <select [(ngModel)]="pageSize" (change)="onPageSizeChange(pageSize)">
           <option *ngFor="let size of pageSizeOptions" [value]="size">{{ size }} per page</option>
         </select>
@@ -234,13 +233,13 @@
   </div>
 </div>
 
-<!-- Approval Details Drawer -->
+<!-- Approval Details Drawer - FIXED: Added safe navigation operators -->
 <div class="drawer-overlay" *ngIf="showDrawer" (click)="closeDrawer()"></div>
 <div class="drawer" [class.open]="showDrawer">
   <div class="drawer-header">
     <h2>
-      <span class="material-icons">fact_check</span>
-      Request Details
+      <span class="material-icons">storefront</span>
+      Store Request Details
     </h2>
     <button class="close-btn" (click)="closeDrawer()">
       <span class="material-icons">close</span>
@@ -253,86 +252,131 @@
       <div class="drawer-left">
         <!-- Status Header -->
         <div class="request-status-header">
-          <span class="status-badge" [class]="getStatusBadgeClass(selectedRequest.status)">
-            <span class="material-icons status-icon">{{ getStatusIcon(selectedRequest.status) }}</span>
-            {{ selectedRequest.status }}
+          <span class="status-badge" [class]="getStatusBadgeClass(selectedRequest?.status || 'Draft')">
+            <span class="material-icons status-icon">{{ getStatusIcon(selectedRequest?.status || 'Draft') }}</span>
+            {{ selectedRequest?.status || 'N/A' }}
           </span>
-          <span class="priority-badge" [class]="getPriorityBadgeClass(selectedRequest.priority)">
-            {{ selectedRequest.priority }}
+          <span class="priority-badge" [class]="getPriorityBadgeClass(selectedRequest?.priority || 'Normal')">
+            {{ selectedRequest?.priority || 'N/A' }}
           </span>
-          <span class="request-number">{{ selectedRequest.request_number }}</span>
+          <span class="request-number">{{ selectedRequest?.request_number || 'N/A' }}</span>
         </div>
 
-        <!-- Basic Information -->
+        <!-- Store Information -->
         <div class="detail-section">
-          <h4><span class="material-icons">info</span> Basic Information</h4>
+          <h4><span class="material-icons">store</span> Store Information</h4>
           <div class="detail-grid">
             <div class="detail-item">
+              <label>Store Name</label>
+              <span>{{ selectedRequest?.store_name || 'N/A' }}</span>
+            </div>
+            <div class="detail-item">
+              <label>Store Type</label>
+              <span>{{ selectedRequest?.store_type || 'N/A' }}</span>
+            </div>
+            <div class="detail-item">
               <label>Request Type</label>
-              <span>{{ getRequestTypeLabel(selectedRequest.request_type) }}</span>
+              <span>{{ getRequestTypeLabel(selectedRequest?.request_type || 'store') }}</span>
             </div>
             <div class="detail-item">
-              <label>Name</label>
-              <span>{{ getRequestTitle(selectedRequest) }}</span>
-            </div>
-            <div class="detail-item">
-              <label>Requested By</label>
-              <span>{{ selectedRequest.requested_by }}</span>
-            </div>
-            <div class="detail-item">
-              <label>Requested Date</label>
-              <span>{{ formatDateTime(selectedRequest.requested_date) }}</span>
+              <label>Expected Opening</label>
+              <span>{{ selectedRequest?.expected_opening_date ? formatDate(selectedRequest.expected_opening_date) : 'N/A' }}</span>
             </div>
             <div class="detail-item full-width">
-              <label>Warehouse</label>
-              <span>{{ selectedRequest.warehouse_name || 'N/A' }}</span>
+              <label>Operating Hours</label>
+              <span>{{ selectedRequest?.operating_hours || 'N/A' }}</span>
             </div>
           </div>
         </div>
 
-        <!-- Address / Location -->
-        <div class="detail-section">
+        <!-- Location / Address -->
+        <div class="detail-section" *ngIf="selectedRequest?.address_line1 || selectedRequest?.city">
           <h4><span class="material-icons">location_on</span> Location</h4>
           <div class="detail-grid">
-            <div class="detail-item full-width">
-              <label>Address</label>
-              <span>123 Main Street, {{ selectedRequest.request_type === 'warehouse' ? 'Industrial Area' : 'Shopping Complex' }}, City</span>
+            <div class="detail-item full-width" *ngIf="selectedRequest?.address_line1">
+              <label>Address Line 1</label>
+              <span>{{ selectedRequest.address_line1 }}</span>
+            </div>
+            <div class="detail-item full-width" *ngIf="selectedRequest?.address_line2">
+              <label>Address Line 2</label>
+              <span>{{ selectedRequest.address_line2 }}</span>
+            </div>
+            <div class="detail-item" *ngIf="selectedRequest?.city">
+              <label>City</label>
+              <span>{{ selectedRequest.city }}</span>
+            </div>
+            <div class="detail-item" *ngIf="selectedRequest?.state">
+              <label>State</label>
+              <span>{{ selectedRequest.state }}</span>
+            </div>
+            <div class="detail-item" *ngIf="selectedRequest?.country">
+              <label>Country</label>
+              <span>{{ selectedRequest.country }}</span>
+            </div>
+            <div class="detail-item" *ngIf="selectedRequest?.pincode">
+              <label>Pincode</label>
+              <span>{{ selectedRequest.pincode }}</span>
+            </div>
+            <div class="detail-item" *ngIf="selectedRequest?.latitude">
+              <label>Latitude</label>
+              <span>{{ selectedRequest.latitude }}</span>
+            </div>
+            <div class="detail-item" *ngIf="selectedRequest?.longitude">
+              <label>Longitude</label>
+              <span>{{ selectedRequest.longitude }}</span>
             </div>
           </div>
         </div>
 
         <!-- Contact Details -->
-        <div class="detail-section">
+        <div class="detail-section" *ngIf="selectedRequest?.contact_person || selectedRequest?.email">
           <h4><span class="material-icons">contact_mail</span> Contact Details</h4>
           <div class="detail-grid">
-            <div class="detail-item">
+            <div class="detail-item" *ngIf="selectedRequest?.contact_person || selectedRequest?.requested_by">
               <label>Contact Person</label>
-              <span>{{ selectedRequest.requested_by }}</span>
+              <span>{{ selectedRequest?.contact_person || selectedRequest?.requested_by || 'N/A' }}</span>
             </div>
-            <div class="detail-item">
-              <label>Mobile</label>
-              <span>+91 98765 43210</span>
+            <div class="detail-item" *ngIf="selectedRequest?.contact_number">
+              <label>Contact Number</label>
+              <span>{{ selectedRequest.contact_number }}</span>
             </div>
-            <div class="detail-item full-width">
+            <div class="detail-item full-width" *ngIf="selectedRequest?.email">
               <label>Email</label>
-              <span>{{ selectedRequest.requested_by }}@smartstock.com</span>
+              <span>{{ selectedRequest.email }}</span>
             </div>
           </div>
         </div>
 
-        <!-- Documents -->
+        <!-- Justification -->
+        <div class="detail-section" *ngIf="selectedRequest?.justification">
+          <h4><span class="material-icons">description</span> Justification / Reason</h4>
+          <div class="detail-grid">
+            <div class="detail-item full-width">
+              <span class="justification-text">{{ selectedRequest.justification }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Additional Info -->
         <div class="detail-section">
-          <h4><span class="material-icons">attach_file</span> Documents</h4>
-          <div class="documents-list">
-            <span class="doc-item">
-              <span class="material-icons">image</span> Store Front Image
-            </span>
-            <span class="doc-item">
-              <span class="material-icons">description</span> Rental Agreement
-            </span>
-            <span class="doc-item">
-              <span class="material-icons">receipt</span> GST Certificate
-            </span>
+          <h4><span class="material-icons">info</span> Additional Information</h4>
+          <div class="detail-grid">
+            <div class="detail-item" *ngIf="selectedRequest?.warehouse_id">
+              <label>Warehouse ID</label>
+              <span>{{ selectedRequest.warehouse_id }}</span>
+            </div>
+            <div class="detail-item">
+              <label>Store ID</label>
+              <span>{{ selectedRequest?.store_id || 'Not Assigned' }}</span>
+            </div>
+            <div class="detail-item" *ngIf="selectedRequest?.requested_by_id">
+              <label>Requested By ID</label>
+              <span>{{ selectedRequest.requested_by_id }}</span>
+            </div>
+            <div class="detail-item">
+              <label>Days Waiting</label>
+              <span>{{ selectedRequest?.days_waiting || 0 }} days</span>
+            </div>
           </div>
         </div>
       </div>
@@ -340,8 +384,8 @@
       <!-- Right Column - Timeline & Actions -->
       <div class="drawer-right">
         <!-- Timeline -->
-        <div class="detail-section timeline-section">
-          <h4><span class="material-icons">timeline</span> Approval Timeline</h4>
+        <div class="detail-section timeline-section" *ngIf="selectedRequest?.timeline && selectedRequest.timeline.length > 0">
+          <h4><span class="material-icons">timeline</span> Timeline</h4>
           <div class="timeline">
             <div *ngFor="let event of selectedRequest.timeline; let i = index" class="timeline-item">
               <div class="timeline-dot" [style.background]="getStatusColor(event.status)"></div>
@@ -361,11 +405,38 @@
         <!-- Remarks -->
         <div class="detail-section">
           <h4><span class="material-icons">comment</span> Remarks</h4>
-          <p class="remarks-text">{{ selectedRequest.remarks || 'No remarks yet' }}</p>
+          <p class="remarks-text">{{ selectedRequest?.remarks || 'No remarks yet' }}</p>
+        </div>
+
+        <!-- Request Details Summary -->
+        <div class="detail-section">
+          <h4><span class="material-icons">receipt</span> Request Summary</h4>
+          <div class="detail-grid summary-grid">
+            <div class="summary-item">
+              <label>Request Number</label>
+              <span>{{ selectedRequest?.request_number || 'N/A' }}</span>
+            </div>
+            <div class="summary-item">
+              <label>Created Date</label>
+              <span>{{ selectedRequest?.requested_date ? formatDateTime(selectedRequest.requested_date) : 'N/A' }}</span>
+            </div>
+            <div class="summary-item">
+              <label>Status</label>
+              <span class="status-badge" [class]="getStatusBadgeClass(selectedRequest?.status || 'Draft')">
+                {{ selectedRequest?.status || 'N/A' }}
+              </span>
+            </div>
+            <div class="summary-item">
+              <label>Priority</label>
+              <span class="priority-badge" [class]="getPriorityBadgeClass(selectedRequest?.priority || 'Normal')">
+                {{ selectedRequest?.priority || 'N/A' }}
+              </span>
+            </div>
+          </div>
         </div>
 
         <!-- Action Buttons -->
-        <div class="action-buttons" *ngIf="selectedRequest.status === 'Submitted' || selectedRequest.status === 'Under Review'">
+        <div class="action-buttons" *ngIf="selectedRequest?.status === 'Submitted' || selectedRequest?.status === 'Under Review'">
           <button class="btn btn-approve" (click)="openActionModal(selectedRequest, 'approve')">
             <span class="material-icons">check_circle</span> Approve
           </button>
@@ -376,9 +447,19 @@
             <span class="material-icons">info</span> Need More Info
           </button>
         </div>
-        <div class="action-buttons" *ngIf="selectedRequest.status === 'Approved' || selectedRequest.status === 'Completed'">
-          <button class="btn btn-primary" disabled>
-            <span class="material-icons">check_circle</span> Request {{ selectedRequest.status }}
+        <div class="action-buttons" *ngIf="selectedRequest?.status === 'Approved' || selectedRequest?.status === 'Completed'">
+          <button class="btn btn-success" disabled>
+            <span class="material-icons">check_circle</span> {{ selectedRequest?.status }}
+          </button>
+        </div>
+        <div class="action-buttons" *ngIf="selectedRequest?.status === 'Rejected' || selectedRequest?.status === 'Cancelled'">
+          <button class="btn btn-danger" disabled>
+            <span class="material-icons">cancel</span> {{ selectedRequest?.status }}
+          </button>
+        </div>
+        <div class="action-buttons" *ngIf="selectedRequest?.status === 'Draft'">
+          <button class="btn btn-secondary" disabled>
+            <span class="material-icons">edit</span> Draft - Pending Submission
           </button>
         </div>
       </div>
@@ -388,7 +469,7 @@
 
 <!-- Action Modal -->
 <div class="modal" *ngIf="isRemarksModalOpen" (click)="closeActionModal()">
-  <div class="modal-content action-modal">
+  <div class="modal-content action-modal" (click)="$event.stopPropagation()">
     <div class="modal-header">
       <h2>
         <span class="material-icons">{{ actionType === 'approve' ? 'check_circle' : (actionType === 'reject' ? 'cancel' : 'info') }}</span>
@@ -401,10 +482,11 @@
 
     <div class="modal-body">
       <div class="request-summary" *ngIf="selectedRequest">
-        <p><strong>Request:</strong> {{ selectedRequest.request_number }}</p>
-        <p><strong>Name:</strong> {{ getRequestTitle(selectedRequest) }}</p>
-        <p><strong>Type:</strong> {{ getRequestTypeLabel(selectedRequest.request_type) }}</p>
-        <p><strong>Requested By:</strong> {{ selectedRequest.requested_by }}</p>
+        <p><strong>Request:</strong> {{ selectedRequest?.request_number || 'N/A' }}</p>
+        <p><strong>Store Name:</strong> {{ selectedRequest?.store_name || 'N/A' }}</p>
+        <p><strong>Type:</strong> {{ getRequestTypeLabel(selectedRequest?.request_type || 'store') }}</p>
+        <p><strong>Requested By:</strong> {{ selectedRequest?.contact_person || selectedRequest?.requested_by || 'N/A' }}</p>
+        <p *ngIf="selectedRequest?.justification"><strong>Justification:</strong> {{ selectedRequest.justification }}</p>
       </div>
 
       <form [formGroup]="remarksForm">
