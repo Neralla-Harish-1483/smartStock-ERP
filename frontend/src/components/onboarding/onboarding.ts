@@ -50,6 +50,29 @@ export interface OnboardingData {
   [key: string]: any;
 }
 
+export interface StoreOnboardingData {
+  action: string;
+  request_id: number;
+  request_number: string;
+  store_name: string;
+  store_type: string;
+  contact_person: string;
+  contact_number: string;
+  email: string;
+  address_line1: string;
+  address_line2?: string;
+  city: string;
+  state: string;
+  country: string;
+  pincode: string;
+  latitude?: string;
+  longitude?: string;
+  expected_opening_date: string;
+  operating_hours: string;
+  justification: string;
+  warehouse_id: number;
+}
+
 @Component({
   selector: 'app-onboarding',
   imports: [
@@ -92,6 +115,9 @@ export class Onboarding implements OnInit {
   isStoreOnboarding: boolean = false;
   isWarehouseOnboarding: boolean = false;
 
+  // Onboarding data from localStorage
+  private onboardingData: StoreOnboardingData | null = null;
+
   constructor(
     private router: Router,
     private snackBar: MatSnackBar,
@@ -101,9 +127,34 @@ export class Onboarding implements OnInit {
   ) {}
 
   ngOnInit(): void {
+    this.checkLocalStorageData();
     this.getUserRole();
     this.initializeFormSections();
     this.initializeFormData();
+    this.autofillFormData();
+  }
+
+  /**
+   * Check if there's onboarding data in localStorage
+   */
+  private checkLocalStorageData(): void {
+    const action = localStorage.getItem('onboardingAction');
+    const data = localStorage.getItem('onboardingData');
+    
+    if (action === 'store' && data) {
+      try {
+        this.onboardingData = JSON.parse(data);
+        this.isStoreOnboarding = true;
+        console.log('Store onboarding data found:', this.onboardingData);
+      } catch (e) {
+        console.error('Error parsing onboarding data:', e);
+        this.onboardingData = null;
+      }
+    } else {
+      // Clear if no valid data
+      localStorage.removeItem('onboardingAction');
+      localStorage.removeItem('onboardingData');
+    }
   }
 
   /**
@@ -113,11 +164,18 @@ export class Onboarding implements OnInit {
     const currentUser = this.authService.currentUser();
     if (currentUser) {
       this.userRoleId = currentUser.role_id || 0;
-      this.isStoreOnboarding = this.userRoleId === 5;
-      this.isWarehouseOnboarding = [1, 2, 3].includes(this.userRoleId);
+      // If we have onboarding data, force store onboarding
+      if (this.onboardingData) {
+        this.isStoreOnboarding = true;
+        this.isWarehouseOnboarding = false;
+      } else {
+        this.isStoreOnboarding = this.userRoleId === 5;
+        this.isWarehouseOnboarding = [1, 2, 3].includes(this.userRoleId);
+      }
       console.log('User Role ID:', this.userRoleId);
       console.log('Store Onboarding:', this.isStoreOnboarding);
       console.log('Warehouse Onboarding:', this.isWarehouseOnboarding);
+      console.log('Has Onboarding Data:', !!this.onboardingData);
     }
   }
 
@@ -136,6 +194,126 @@ export class Onboarding implements OnInit {
       this.formSections = this.getStoreOnboardingSections();
       this.totalSteps = 6;
     }
+  }
+
+  /**
+   * Initialize form data with default values
+   */
+  private initializeFormData(): void {
+    this.formSections.forEach(section => {
+      section.fields.forEach(field => {
+        if (field.defaultValue !== undefined) {
+          this.formData[field.key] = field.defaultValue;
+        }
+        if (field.type === 'file') {
+          this.formData[field.key] = null;
+        }
+        if (field.key === 'storeCode') {
+          this.formData['storeCode'] = this.generateStoreCode();
+        }
+        if (field.key === 'warehouseCode') {
+          this.formData['warehouseCode'] = this.generateWarehouseCode();
+        }
+      });
+    });
+  }
+
+  /**
+   * Auto-fill form data from localStorage
+   */
+  private autofillFormData(): void {
+    if (!this.onboardingData) return;
+
+    console.log('Auto-filling form with data:', this.onboardingData);
+
+    // Map store data to form fields
+    const mapping: { [key: string]: string } = {
+      'storeName': 'store_name',
+      'storeType': 'store_type',
+      'ownerName': 'contact_person',
+      'ownerMobile': 'contact_number',
+      'ownerEmail': 'email',
+      'addressLine1': 'address_line1',
+      'addressLine2': 'address_line2',
+      'city': 'city',
+      'state': 'state',
+      'country': 'country',
+      'pincode': 'pincode',
+      'latitude': 'latitude',
+      'longitude': 'longitude',
+      'operatingHours': 'operating_hours',
+      'openingTime': 'opening_time',
+      'closingTime': 'closing_time',
+      'expectedOpeningDate': 'expected_opening_date'
+    };
+
+    // Fill the form data
+    Object.keys(mapping).forEach(formKey => {
+      const dataKey = mapping[formKey];
+      if (this.onboardingData && this.onboardingData[dataKey as keyof StoreOnboardingData] !== undefined) {
+        const value = this.onboardingData[dataKey as keyof StoreOnboardingData];
+        if (value !== null && value !== '') {
+          this.formData[formKey] = value;
+          console.log(`Auto-filled ${formKey} with:`, value);
+        }
+      }
+    });
+
+    // Handle special fields
+    if (this.onboardingData.store_name) {
+      this.formData['storeName'] = this.onboardingData.store_name;
+    }
+    if (this.onboardingData.contact_person) {
+      this.formData['ownerName'] = this.onboardingData.contact_person;
+    }
+    if (this.onboardingData.contact_number) {
+      this.formData['ownerMobile'] = this.onboardingData.contact_number;
+    }
+    if (this.onboardingData.email) {
+      this.formData['ownerEmail'] = this.onboardingData.email;
+    }
+
+    // Set store type
+    if (this.onboardingData.store_type) {
+      this.formData['businessType'] = this.onboardingData.store_type;
+    }
+
+    // Extract opening and closing time from operating_hours
+    if (this.onboardingData.operating_hours) {
+      const hours = this.onboardingData.operating_hours;
+      if (hours.includes(' - ')) {
+        const parts = hours.split(' - ');
+        if (parts.length === 2) {
+          this.formData['openingTime'] = parts[0].trim();
+          this.formData['closingTime'] = parts[1].trim();
+        }
+      } else {
+        this.formData['operatingHours'] = hours;
+      }
+    }
+
+    // Set expected opening date
+    if (this.onboardingData.expected_opening_date) {
+      this.formData['openingDate'] = this.onboardingData.expected_opening_date;
+      this.formData['expectedOpeningDate'] = this.onboardingData.expected_opening_date;
+    }
+
+    // Set justification as description
+    if (this.onboardingData.justification) {
+      this.formData['description'] = this.onboardingData.justification;
+    }
+
+    // Set warehouse_id
+    if (this.onboardingData.warehouse_id) {
+      this.formData['warehouseId'] = this.onboardingData.warehouse_id;
+    }
+
+    // Set request number
+    if (this.onboardingData.request_number) {
+      this.formData['requestNumber'] = this.onboardingData.request_number;
+    }
+
+    console.log('Form data after autofill:', this.formData);
   }
 
   /**
@@ -185,6 +363,8 @@ export class Onboarding implements OnInit {
               { label: 'Hardware', value: 'hardware' },
               { label: 'Furniture', value: 'furniture' },
               { label: 'Books', value: 'books' },
+              { label: 'Retail Store', value: 'Retail Store' },
+              { label: 'Wholesale Store', value: 'Wholesale Store' },
               { label: 'Other', value: 'other' }
             ]
           },
@@ -355,7 +535,7 @@ export class Onboarding implements OnInit {
             key: 'latitude',
             label: 'Latitude',
             type: 'number',
-            required: true,
+            required: false,
             placeholder: '17.3912',
             hint: 'For delivery services'
           },
@@ -363,7 +543,7 @@ export class Onboarding implements OnInit {
             key: 'longitude',
             label: 'Longitude',
             type: 'number',
-            required: true,
+            required: false,
             placeholder: '78.4744',
             hint: 'For delivery services'
           },
@@ -958,28 +1138,6 @@ export class Onboarding implements OnInit {
   }
 
   /**
-   * Initialize form data with default values
-   */
-  private initializeFormData(): void {
-    this.formSections.forEach(section => {
-      section.fields.forEach(field => {
-        if (field.defaultValue !== undefined) {
-          this.formData[field.key] = field.defaultValue;
-        }
-        if (field.type === 'file') {
-          this.formData[field.key] = null;
-        }
-        if (field.key === 'storeCode') {
-          this.formData['storeCode'] = this.generateStoreCode();
-        }
-        if (field.key === 'warehouseCode') {
-          this.formData['warehouseCode'] = this.generateWarehouseCode();
-        }
-      });
-    });
-  }
-
-  /**
    * Generate Store Code
    */
   generateStoreCode(): string {
@@ -1133,6 +1291,9 @@ export class Onboarding implements OnInit {
             this.isSubmitting = false;
             if (res.status) {
               this.isApproved = true;
+              // Clear localStorage after successful submission
+              localStorage.removeItem('onboardingAction');
+              localStorage.removeItem('onboardingData');
               this.snackBar.open('🎉 Store onboarding submitted successfully!', 'Close', {
                 duration: 5000,
                 panelClass: ['success-snackbar']
@@ -1243,10 +1404,15 @@ export class Onboarding implements OnInit {
       payload.delivery_charge = this.formData['deliveryCharge'];
       payload.free_delivery_above = this.formData['freeDeliveryAbove'];
       payload.gst_enabled = this.formData['gstEnabled'];
+      payload.payment_methods = this.formData['paymentMethods'];
+      payload.bank_account = this.formData['bankAccount'];
       payload.visible_to_customers = this.formData['visibleToCustomers'];
       payload.accept_online_orders = this.formData['acceptOnlineOrders'];
       payload.auto_accept_orders = this.formData['autoAcceptOrders'];
       payload.return_policy = this.formData['returnPolicy'];
+      payload.warehouse_id = this.onboardingData?.warehouse_id || this.formData['warehouseId'] || null;
+      payload.request_id = this.onboardingData?.request_id || null;
+      payload.request_number = this.onboardingData?.request_number || null;
       payload.is_active = true;
       payload.is_deleted = false;
     } else if (this.isWarehouseOnboarding) {

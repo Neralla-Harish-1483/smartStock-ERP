@@ -98,10 +98,13 @@ export class Approvals implements OnInit {
   currentPage: number = 0;
   totalItems: number = 0;
   
-  // Remarks Form
-  remarksForm!: FormGroup;
-  isRemarksModalOpen: boolean = false;
-  actionType: 'approve' | 'reject' | 'info' = 'approve';
+  // Confirmation Modal
+  showConfirmModal: boolean = false;
+  confirmRequest: ApprovalRequest | null = null;
+  confirmActionType: 'approve' | 'reject' | 'info' = 'approve';
+  
+  // Remarks Form for confirmation modal
+  confirmRemarksForm!: FormGroup;
 
   // Status colors
   statusColors: { [key: string]: string } = {
@@ -164,7 +167,7 @@ export class Approvals implements OnInit {
     private storeService: StoreService,
     private warehouseService: WarehouseService
   ) {
-    this.initRemarksForm();
+    this.initConfirmRemarksForm();
   }
 
   ngOnInit(): void {
@@ -173,8 +176,8 @@ export class Approvals implements OnInit {
     this.loadUsers();
   }
 
-  initRemarksForm(): void {
-    this.remarksForm = this.fb.group({
+  initConfirmRemarksForm(): void {
+    this.confirmRemarksForm = this.fb.group({
       remarks: ['', [Validators.required, Validators.minLength(5)]]
     });
   }
@@ -408,18 +411,10 @@ export class Approvals implements OnInit {
   }
 
   viewRequest(request: ApprovalRequest): void {
-    console.log("view request : ", request);
-    
     this.selectedRequest = {
       ...request,
       timeline: request.timeline || []
     };
-    
-    console.log("Selected request after assignment: ", this.selectedRequest);
-    console.log("Store Name: ", this.selectedRequest.store_name);
-    console.log("Contact Person: ", this.selectedRequest.contact_person);
-    console.log("Address: ", this.selectedRequest.address_line1);
-    
     this.showDrawer = true;
     this.cdr.detectChanges();
   }
@@ -430,59 +425,103 @@ export class Approvals implements OnInit {
     this.cdr.detectChanges();
   }
 
-  openActionModal(request: ApprovalRequest, action: 'approve' | 'reject' | 'info'): void {
-    this.selectedRequest = request;
-    this.actionType = action;
-    this.isRemarksModalOpen = true;
-    this.remarksForm.reset();
+  // Open confirmation modal for different actions
+  openConfirmModal(request: ApprovalRequest, action: 'approve' | 'reject' | 'info'): void {
+    this.confirmRequest = request;
+    this.confirmActionType = action;
+    this.confirmRemarksForm.reset();
+    this.showConfirmModal = true;
     this.cdr.detectChanges();
   }
 
-  closeActionModal(): void {
-    this.isRemarksModalOpen = false;
-    this.remarksForm.reset();
+  closeConfirmModal(): void {
+    this.showConfirmModal = false;
+    this.confirmRequest = null;
+    this.confirmRemarksForm.reset();
     this.cdr.detectChanges();
   }
 
-  performAction(): void {
-    if (this.remarksForm.invalid) {
-      this.snackBar.open('Please enter remarks', 'Close', { duration: 3000 });
+  confirmAction(): void {
+    if (this.confirmRemarksForm.invalid) {
+      this.snackBar.open('Please enter remarks (minimum 5 characters)', 'Close', { duration: 3000 });
       return;
     }
     
-    this.isActionLoading = true;
-    const remarks = this.remarksForm.get('remarks')?.value;
+    if (!this.confirmRequest) return;
     
-    setTimeout(() => {
-      this.isActionLoading = false;
-      this.isRemarksModalOpen = false;
-      
-      if (this.selectedRequest) {
-        const newStatus = this.actionType === 'approve' ? 'Approved' :
-                         (this.actionType === 'reject' ? 'Rejected' : 'Need More Information');
-        
-        this.selectedRequest.status = newStatus as ApprovalRequest['status'];
-        this.selectedRequest.remarks = remarks;
-        
-        this.selectedRequest.timeline.push({
-          date: new Date().toISOString(),
-          status: newStatus,
-          description: `Request ${newStatus.toLowerCase()} with remarks: ${remarks}`,
-          user: 'Admin'
-        });
-        
-        this.updateStats();
-        this.applyFilters();
-        
-        const message = this.actionType === 'approve' ? 'approved' :
-                       (this.actionType === 'reject' ? 'rejected' : 'marked for more information');
-        
-        this.snackBar.open(`Request ${message} successfully`, 'Close', { duration: 3000 });
-      }
-      
-      this.remarksForm.reset();
-      this.cdr.detectChanges();
-    }, 1500);
+    this.isActionLoading = true;
+    const remarks = this.confirmRemarksForm.get('remarks')?.value;
+    
+    // Determine new status
+    let newStatus: ApprovalRequest['status'];
+    let actionMessage: string;
+    
+    switch (this.confirmActionType) {
+      case 'approve':
+        newStatus = 'Approved';
+        actionMessage = 'approved';
+        // Store in localStorage for onboarding
+        const storeData = {
+          request_id: this.confirmRequest.request_id,
+          request_number: this.confirmRequest.request_number,
+          store_name: this.confirmRequest.store_name,
+          store_type: this.confirmRequest.store_type,
+          contact_person: this.confirmRequest.contact_person,
+          contact_number: this.confirmRequest.contact_number,
+          email: this.confirmRequest.email,
+          address_line1: this.confirmRequest.address_line1,
+          address_line2: this.confirmRequest.address_line2,
+          city: this.confirmRequest.city,
+          state: this.confirmRequest.state,
+          country: this.confirmRequest.country,
+          pincode: this.confirmRequest.pincode,
+          latitude: this.confirmRequest.latitude,
+          longitude: this.confirmRequest.longitude,
+          expected_opening_date: this.confirmRequest.expected_opening_date,
+          operating_hours: this.confirmRequest.operating_hours,
+          justification: this.confirmRequest.justification,
+          warehouse_id: this.confirmRequest.warehouse_id,
+          action: 'store'
+        };
+        localStorage.setItem('onboardingData', JSON.stringify(storeData));
+        localStorage.setItem('onboardingAction', 'store');
+        break;
+      case 'reject':
+        newStatus = 'Rejected';
+        actionMessage = 'rejected';
+        break;
+      case 'info':
+        newStatus = 'Need More Information';
+        actionMessage = 'marked for more information';
+        break;
+      default:
+        return;
+    }
+    
+    // Update status
+    this.confirmRequest.status = newStatus;
+    this.confirmRequest.remarks = remarks;
+    this.confirmRequest.timeline.push({
+      date: new Date().toISOString(),
+      status: newStatus,
+      description: `Request ${actionMessage} with remarks: ${remarks}`,
+      user: 'Admin'
+    });
+    
+    this.updateStats();
+    this.applyFilters();
+    
+    this.snackBar.open(`Request ${actionMessage} successfully!`, 'Close', { duration: 3000 });
+    
+    this.isActionLoading = false;
+    this.closeConfirmModal();
+    
+    // Navigate to onboarding only for approve action
+    if (this.confirmActionType === 'approve') {
+      setTimeout(() => {
+        this.router.navigate(['/onboarding']);
+      }, 500);
+    }
   }
 
   getStatusColor(status: string): string {
@@ -587,5 +626,55 @@ export class Approvals implements OnInit {
     }
     
     return pages;
+  }
+
+  // Helper to get confirmation modal title
+  getConfirmTitle(): string {
+    switch (this.confirmActionType) {
+      case 'approve': return 'Approve Request';
+      case 'reject': return 'Reject Request';
+      case 'info': return 'Need More Information';
+      default: return 'Confirm Action';
+    }
+  }
+
+  // Helper to get confirmation modal icon
+  getConfirmIcon(): string {
+    switch (this.confirmActionType) {
+      case 'approve': return 'check_circle';
+      case 'reject': return 'cancel';
+      case 'info': return 'info';
+      default: return 'help';
+    }
+  }
+
+  // Helper to get confirmation modal button text
+  getConfirmButtonText(): string {
+    switch (this.confirmActionType) {
+      case 'approve': return 'Approve';
+      case 'reject': return 'Reject';
+      case 'info': return 'Send for More Info';
+      default: return 'Confirm';
+    }
+  }
+
+  // Helper to get confirmation modal button class
+  getConfirmButtonClass(): string {
+    switch (this.confirmActionType) {
+      case 'approve': return 'btn-approve';
+      case 'reject': return 'btn-reject';
+      case 'info': return 'btn-info';
+      default: return 'btn-primary';
+    }
+  }
+
+  // Helper to get remarks placeholder
+  getRemarksPlaceholder(): string {
+    switch (this.confirmActionType) {
+      case 'approve': return 'Enter approval remarks...';
+      case 'reject': return 'Enter rejection reason...';
+      case 'info': return 'Enter additional information required...';
+      default: return 'Enter remarks...';
+    }
   }
 }
