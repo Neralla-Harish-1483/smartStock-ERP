@@ -1,0 +1,437 @@
+<!-- approval-management.html -->
+<div class="approval-container">
+  <!-- Header -->
+  <div class="page-header">
+    <div class="header-left">
+      <h1>
+        <span class="material-icons">fact_check</span>
+        Approval Management
+      </h1>
+      <p class="subtitle">Manage all Warehouse and Store onboarding requests</p>
+    </div>
+    <div class="header-right">
+      <button class="btn btn-outline" (click)="exportExcel()">
+        <span class="material-icons">excel</span> Export Excel
+      </button>
+      <button class="btn btn-outline" (click)="exportPDF()">
+        <span class="material-icons">picture_as_pdf</span> Export PDF
+      </button>
+      <button class="btn btn-outline" (click)="loadRequests()">
+        <span class="material-icons">refresh</span> Refresh
+      </button>
+    </div>
+  </div>
+
+  <!-- Quick Metrics -->
+  <!-- Quick Metrics -->
+<div class="quick-metrics">
+  <div class="metric-card">
+    <div class="metric-icon pending">
+      <span class="material-icons">hourglass_empty</span>
+    </div>
+    <div class="metric-info">
+      <span class="metric-value">{{ pendingToday }}</span>
+      <span class="metric-label">Pending Today</span>
+    </div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-icon warning">
+      <span class="material-icons">warning</span>
+    </div>
+    <div class="metric-info">
+      <span class="metric-value">{{ waitingOver3Days }}</span>
+      <span class="metric-label">Waiting >3 Days</span>
+    </div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-icon approved">
+      <span class="material-icons">check_circle</span>
+    </div>
+    <div class="metric-info">
+      <span class="metric-value">{{ approvedToday }}</span>
+      <span class="metric-label">Approved Today</span>
+    </div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-icon rejected">
+      <span class="material-icons">cancel</span>
+    </div>
+    <div class="metric-info">
+      <span class="metric-value">{{ rejectedToday }}</span>
+      <span class="metric-label">Rejected Today</span>
+    </div>
+  </div>
+</div>
+
+  <!-- Stats Cards -->
+  <div class="status-stats">
+    <div class="stat-card" *ngFor="let item of statusStats | keyvalue" (click)="filterByStatus(item.key)">
+      <div class="stat-dot" [style.background]="getStatusColor(item.key)"></div>
+      <div class="stat-content">
+        <span class="stat-value">{{ item.value }}</span>
+        <span class="stat-label">{{ item.key }}</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs-container">
+    <button class="tab-btn" [class.active]="activeTab === 'all'" (click)="setActiveTab('all')">
+      All Requests <span class="tab-count">{{ allCount }}</span>
+    </button>
+    <button class="tab-btn" [class.active]="activeTab === 'warehouse'" (click)="setActiveTab('warehouse')">
+      <span class="material-icons">warehouse</span> Warehouse <span class="tab-count">{{ warehouseCount }}</span>
+    </button>
+    <button class="tab-btn" [class.active]="activeTab === 'store'" (click)="setActiveTab('store')">
+      <span class="material-icons">storefront</span> Store <span class="tab-count">{{ storeCount }}</span>
+    </button>
+  </div>
+
+  <!-- Filters -->
+  <div class="filters-section">
+    <div class="filters-row">
+      <div class="search-box">
+        <span class="material-icons">search</span>
+        <input 
+          type="text" 
+          placeholder="Search by request number, name..." 
+          [(ngModel)]="searchTerm"
+          (input)="applyFilters()"
+        >
+      </div>
+      <select [(ngModel)]="filterType" (change)="applyFilters()">
+        <option value="all">Request Type</option>
+        <option value="warehouse">Warehouse</option>
+        <option value="store">Store</option>
+      </select>
+      <select [(ngModel)]="filterStatus" (change)="applyFilters()">
+        <option value="all">Status</option>
+        <option *ngFor="let status of statusStats | keyvalue" [value]="status.key">
+          {{ status.key }}
+        </option>
+      </select>
+      <select [(ngModel)]="filterWarehouse" (change)="applyFilters()">
+        <option value="all">All Warehouses</option>
+        <option *ngFor="let warehouse of warehouses" [value]="warehouse.warehouse_id">
+          {{ warehouse.warehouse_name }}
+        </option>
+      </select>
+      <select [(ngModel)]="filterRequestedBy" (change)="applyFilters()">
+        <option value="all">All Users</option>
+        <option *ngFor="let user of users" [value]="user.userid">
+          {{ user.firstname }} {{ user.lastname }}
+        </option>
+      </select>
+      <button class="reset-btn" (click)="resetFilters()">
+        <span class="material-icons">restart_alt</span> Reset
+      </button>
+    </div>
+    <div class="filters-row date-range">
+      <label>Date Range</label>
+      <input type="date" [(ngModel)]="dateFrom" (change)="applyFilters()">
+      <span>to</span>
+      <input type="date" [(ngModel)]="dateTo" (change)="applyFilters()">
+    </div>
+  </div>
+
+  <!-- Loading State -->
+  <div *ngIf="isLoading" class="loading-state">
+    <span class="material-icons spinning">refresh</span>
+    <p>Loading requests...</p>
+  </div>
+
+  <!-- Approval Grid -->
+  <div *ngIf="!isLoading" class="table-container">
+    <div class="table-wrapper">
+      <table class="approval-table">
+        <thead>
+          <tr>
+            <th>Req No</th>
+            <th>Type</th>
+            <th>Name</th>
+            <th>Requested By</th>
+            <th>Status</th>
+            <th>Priority</th>
+            <th>Requested On</th>
+            <th class="actions-header">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let request of displayedRequests">
+            <td class="request-number">{{ request.request_number }}</td>
+            <td>
+              <span class="type-badge" [class.warehouse]="request.request_type === 'warehouse'" [class.store]="request.request_type === 'store'">
+                {{ getRequestTypeLabel(request.request_type) }}
+              </span>
+            </td>
+            <td>{{ getRequestTitle(request) }}</td>
+            <td>{{ request.requested_by }}</td>
+            <td>
+              <span class="status-badge" [class]="getStatusBadgeClass(request.status)">
+                <span class="material-icons status-icon">{{ getStatusIcon(request.status) }}</span>
+                {{ request.status }}
+              </span>
+            </td>
+            <td>
+              <span class="priority-badge" [class]="getPriorityBadgeClass(request.priority)">
+                {{ request.priority }}
+              </span>
+            </td>
+            <td>{{ formatDate(request.requested_date) }}</td>
+            <td class="actions-cell">
+              <button class="btn-icon btn-icon-view" (click)="viewRequest(request)" title="View Details">
+                <span class="material-icons">visibility</span>
+              </button>
+              <button class="btn-icon btn-icon-approve" (click)="openActionModal(request, 'approve')" title="Approve" *ngIf="request.status === 'Submitted' || request.status === 'Under Review'">
+                <span class="material-icons">check</span>
+              </button>
+              <button class="btn-icon btn-icon-reject" (click)="openActionModal(request, 'reject')" title="Reject" *ngIf="request.status === 'Submitted' || request.status === 'Under Review'">
+                <span class="material-icons">close</span>
+              </button>
+              <button class="btn-icon btn-icon-info" (click)="openActionModal(request, 'info')" title="Need More Info" *ngIf="request.status === 'Submitted' || request.status === 'Under Review'">
+                <span class="material-icons">info</span>
+              </button>
+            </td>
+          </tr>
+          <tr *ngIf="displayedRequests.length === 0">
+            <td colspan="8" class="empty-cell">
+              <span class="material-icons" style="font-size: 48px;">fact_check</span>
+              <p>No requests found</p>
+              <span>Try adjusting your filters</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    <div class="pagination-wrapper">
+      <div class="pagination-info">
+        <span>Showing {{ (currentPage * pageSize) + 1 }} - {{ Math.min((currentPage + 1) * pageSize, totalItems) }} of {{ totalItems }} requests</span>
+        <select [(ngModel)]="pageSize" (change)="onPageSizeChange(pageSize)">
+          <option *ngFor="let size of pageSizeOptions" [value]="size">{{ size }} per page</option>
+        </select>
+      </div>
+      <div class="pagination-controls">
+        <button class="page-btn" (click)="onPageChange(currentPage - 1)" [disabled]="currentPage === 0">
+          <span class="material-icons">chevron_left</span>
+        </button>
+        <button 
+          *ngFor="let page of getPages()" 
+          class="page-btn" 
+          [class.active]="page === currentPage"
+          [class.dots]="page === -1"
+          (click)="page !== -1 && onPageChange(page)"
+          [disabled]="page === -1"
+        >
+          {{ page === -1 ? '...' : page + 1 }}
+        </button>
+        <button class="page-btn" (click)="onPageChange(currentPage + 1)" [disabled]="currentPage >= getTotalPages() - 1">
+          <span class="material-icons">chevron_right</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Approval Details Drawer -->
+<div class="drawer-overlay" *ngIf="showDrawer" (click)="closeDrawer()"></div>
+<div class="drawer" [class.open]="showDrawer">
+  <div class="drawer-header">
+    <h2>
+      <span class="material-icons">fact_check</span>
+      Request Details
+    </h2>
+    <button class="close-btn" (click)="closeDrawer()">
+      <span class="material-icons">close</span>
+    </button>
+  </div>
+
+  <div class="drawer-body" *ngIf="selectedRequest">
+    <div class="drawer-grid">
+      <!-- Left Column - Request Information -->
+      <div class="drawer-left">
+        <!-- Status Header -->
+        <div class="request-status-header">
+          <span class="status-badge" [class]="getStatusBadgeClass(selectedRequest.status)">
+            <span class="material-icons status-icon">{{ getStatusIcon(selectedRequest.status) }}</span>
+            {{ selectedRequest.status }}
+          </span>
+          <span class="priority-badge" [class]="getPriorityBadgeClass(selectedRequest.priority)">
+            {{ selectedRequest.priority }}
+          </span>
+          <span class="request-number">{{ selectedRequest.request_number }}</span>
+        </div>
+
+        <!-- Basic Information -->
+        <div class="detail-section">
+          <h4><span class="material-icons">info</span> Basic Information</h4>
+          <div class="detail-grid">
+            <div class="detail-item">
+              <label>Request Type</label>
+              <span>{{ getRequestTypeLabel(selectedRequest.request_type) }}</span>
+            </div>
+            <div class="detail-item">
+              <label>Name</label>
+              <span>{{ getRequestTitle(selectedRequest) }}</span>
+            </div>
+            <div class="detail-item">
+              <label>Requested By</label>
+              <span>{{ selectedRequest.requested_by }}</span>
+            </div>
+            <div class="detail-item">
+              <label>Requested Date</label>
+              <span>{{ formatDateTime(selectedRequest.requested_date) }}</span>
+            </div>
+            <div class="detail-item full-width">
+              <label>Warehouse</label>
+              <span>{{ selectedRequest.warehouse_name || 'N/A' }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Address / Location -->
+        <div class="detail-section">
+          <h4><span class="material-icons">location_on</span> Location</h4>
+          <div class="detail-grid">
+            <div class="detail-item full-width">
+              <label>Address</label>
+              <span>123 Main Street, {{ selectedRequest.request_type === 'warehouse' ? 'Industrial Area' : 'Shopping Complex' }}, City</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Contact Details -->
+        <div class="detail-section">
+          <h4><span class="material-icons">contact_mail</span> Contact Details</h4>
+          <div class="detail-grid">
+            <div class="detail-item">
+              <label>Contact Person</label>
+              <span>{{ selectedRequest.requested_by }}</span>
+            </div>
+            <div class="detail-item">
+              <label>Mobile</label>
+              <span>+91 98765 43210</span>
+            </div>
+            <div class="detail-item full-width">
+              <label>Email</label>
+              <span>{{ selectedRequest.requested_by }}@smartstock.com</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Documents -->
+        <div class="detail-section">
+          <h4><span class="material-icons">attach_file</span> Documents</h4>
+          <div class="documents-list">
+            <span class="doc-item">
+              <span class="material-icons">image</span> Store Front Image
+            </span>
+            <span class="doc-item">
+              <span class="material-icons">description</span> Rental Agreement
+            </span>
+            <span class="doc-item">
+              <span class="material-icons">receipt</span> GST Certificate
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column - Timeline & Actions -->
+      <div class="drawer-right">
+        <!-- Timeline -->
+        <div class="detail-section timeline-section">
+          <h4><span class="material-icons">timeline</span> Approval Timeline</h4>
+          <div class="timeline">
+            <div *ngFor="let event of selectedRequest.timeline; let i = index" class="timeline-item">
+              <div class="timeline-dot" [style.background]="getStatusColor(event.status)"></div>
+              <div class="timeline-content">
+                <div class="timeline-header">
+                  <span class="timeline-status">{{ event.status }}</span>
+                  <span class="timeline-date">{{ formatDateTime(event.date) }}</span>
+                </div>
+                <p class="timeline-description">{{ event.description }}</p>
+                <span class="timeline-user" *ngIf="event.user">by {{ event.user }}</span>
+              </div>
+              <div class="timeline-line" *ngIf="i < selectedRequest.timeline.length - 1"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Remarks -->
+        <div class="detail-section">
+          <h4><span class="material-icons">comment</span> Remarks</h4>
+          <p class="remarks-text">{{ selectedRequest.remarks || 'No remarks yet' }}</p>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="action-buttons" *ngIf="selectedRequest.status === 'Submitted' || selectedRequest.status === 'Under Review'">
+          <button class="btn btn-approve" (click)="openActionModal(selectedRequest, 'approve')">
+            <span class="material-icons">check_circle</span> Approve
+          </button>
+          <button class="btn btn-reject" (click)="openActionModal(selectedRequest, 'reject')">
+            <span class="material-icons">cancel</span> Reject
+          </button>
+          <button class="btn btn-info" (click)="openActionModal(selectedRequest, 'info')">
+            <span class="material-icons">info</span> Need More Info
+          </button>
+        </div>
+        <div class="action-buttons" *ngIf="selectedRequest.status === 'Approved' || selectedRequest.status === 'Completed'">
+          <button class="btn btn-primary" disabled>
+            <span class="material-icons">check_circle</span> Request {{ selectedRequest.status }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Action Modal -->
+<div class="modal" *ngIf="isRemarksModalOpen" (click)="closeActionModal()">
+  <div class="modal-content action-modal">
+    <div class="modal-header">
+      <h2>
+        <span class="material-icons">{{ actionType === 'approve' ? 'check_circle' : (actionType === 'reject' ? 'cancel' : 'info') }}</span>
+        {{ actionType === 'approve' ? 'Approve Request' : (actionType === 'reject' ? 'Reject Request' : 'Need More Information') }}
+      </h2>
+      <button class="close-btn" (click)="closeActionModal()">
+        <span class="material-icons">close</span>
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <div class="request-summary" *ngIf="selectedRequest">
+        <p><strong>Request:</strong> {{ selectedRequest.request_number }}</p>
+        <p><strong>Name:</strong> {{ getRequestTitle(selectedRequest) }}</p>
+        <p><strong>Type:</strong> {{ getRequestTypeLabel(selectedRequest.request_type) }}</p>
+        <p><strong>Requested By:</strong> {{ selectedRequest.requested_by }}</p>
+      </div>
+
+      <form [formGroup]="remarksForm">
+        <div class="form-group">
+          <label>
+            <span class="material-icons">comment</span>
+            {{ actionType === 'approve' ? 'Approval Remarks' : (actionType === 'reject' ? 'Rejection Reason' : 'Additional Information Required') }}
+          </label>
+          <textarea 
+            rows="4" 
+            formControlName="remarks" 
+            placeholder="{{ actionType === 'approve' ? 'Enter approval remarks...' : (actionType === 'reject' ? 'Enter rejection reason...' : 'Enter additional information required...') }}"
+            [class.error]="remarksForm.get('remarks')?.invalid && remarksForm.get('remarks')?.touched"
+          ></textarea>
+          <div *ngIf="remarksForm.get('remarks')?.invalid && remarksForm.get('remarks')?.touched" class="error-message">
+            Remarks is required (minimum 5 characters)
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn btn-secondary" (click)="closeActionModal()">Cancel</button>
+      <button class="btn btn-primary" (click)="performAction()" [disabled]="isActionLoading || remarksForm.invalid">
+        <span class="material-icons">{{ isActionLoading ? 'hourglass_empty' : 'send' }}</span>
+        {{ isActionLoading ? 'Processing...' : 'Confirm' }}
+      </button>
+    </div>
+  </div>
+</div>

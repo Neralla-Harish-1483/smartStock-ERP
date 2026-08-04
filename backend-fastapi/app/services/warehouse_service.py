@@ -1,7 +1,8 @@
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 from datetime import datetime
-from app.models.warehouses.models_warehouses import (WarehouseResponse,PincodeResponse,DeleteWarehouseResponse,AddStaffToWarehouseRequest)
+from app.models.warehouses.models_warehouses import (WarehouseResponse,PincodeResponse,DeleteWarehouseResponse
+,AddStaffToWarehouseRequest,StaffStatusResponse,StaffDeleteResponse)
 from app.db_models import TWarehouse,TWarehouseTypes,TUsers
 
 def CreateWarehouse(request: WarehouseResponse, db: Session):
@@ -481,4 +482,82 @@ def get_staff_count(warehouse_id: int, db: Session):
             "total_staff": 0,
             "active_staff": 0,
             "inactive_staff": 0
+        }
+
+def toggle_staff_status(request: StaffStatusResponse, db: Session):
+    print("Toggle staff status is calling")
+
+    try:
+
+        user = (
+            db.query(TUsers)
+            .filter(
+                TUsers.userid == request.user_id,
+                TUsers.is_deleted == False
+            )
+            .first()
+        )
+
+        if user is None:
+            return {
+                "status": False,
+                "message": "User not found"
+            }
+
+        user.isactive = request.is_active
+        user.modified_by = request.modified_by
+        user.modifieddate = datetime.now()
+
+        db.commit()
+        db.refresh(user)
+
+        return {
+            "status": True,
+            "message": "Staff status updated successfully"
+        }
+
+    except Exception as e:
+        db.rollback()
+
+        return {
+            "status": False,
+            "message": str(e)
+        }
+        
+def delete_staff(request: StaffDeleteResponse,db:Session):
+    print("Delete staff service is calling")
+    try:
+        user = (
+            db.query(TUsers)
+            .filter(
+                TUsers.userid == request.user_id,
+                TUsers.is_deleted == False
+            )
+            .first()
+        )
+
+        if user is None:
+            return {
+                "status": False,
+                "message": "User not found"
+            }
+
+        # Mark the user as deleted
+        user.is_deleted = True
+        user.modified_by = request.modified_by
+        user.modifieddate = datetime.now()
+
+        db.commit()
+        db.refresh(user)
+
+        return {
+            "status": True,
+            "message": "Staff deleted successfully"
+        }
+    except Exception as e:
+        db.rollback()
+
+        return {
+            "status": False,
+            "message": str(e)
         }

@@ -67,3 +67,13 @@ class AddStaffToWarehouseRequest(BaseModel):
     is_active : bool
     modified_by : int
     modified_date : datetime
+class StaffStatusResponse(BaseModel):
+    user_id : int
+    is_active : bool
+    modified_by: int
+    modified_date: datetime
+    
+class StaffDeleteResponse(BaseModel):
+    user_id : int
+    modified_by : int
+    modified_date: datetime

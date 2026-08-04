@@ -25,4 +25,10 @@ export class StoreService{
     deletestore(store_id: number){
         return this.api.post("/dstore",{store_id})
     }
+    storerequest(){
+        return this.api.get("/getallstorerequests")
+    }
+    submitStoreRequest(payload: any){
+        return this.api.post("/createrequest",payload)
+    }
 }

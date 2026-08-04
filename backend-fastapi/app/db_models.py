@@ -534,3 +534,118 @@ class TStores(Base):
         onupdate=func.now()
     )
     is_deleted = Column(Boolean, default=False)
+
+class TStoreOnboardingRequest(Base):
+
+    __tablename__ = "t_store_onboarding_request"
+
+    request_id = Column(Integer, primary_key=True, index=True)
+
+    request_number = Column(String(30), unique=True, nullable=False)
+
+    warehouse_id = Column(
+        Integer,
+        ForeignKey("t_warehouse.warehouse_id"),
+        nullable=False
+    )
+
+    requested_by = Column(
+        Integer,
+        ForeignKey("t_users.userid"),
+        nullable=False
+    )
+
+    store_name = Column(String(150), nullable=False)
+
+    store_type = Column(String(50), nullable=False)
+
+    contact_person = Column(String(100), nullable=False)
+
+    contact_number = Column(String(20), nullable=False)
+
+    email = Column(String(150))
+
+    address_line1 = Column(String(255), nullable=False)
+
+    address_line2 = Column(String(255))
+
+    city = Column(String(100), nullable=False)
+
+    state = Column(String(100), nullable=False)
+
+    country = Column(String(100), default="India")
+
+    pincode = Column(String(10))
+
+    latitude = Column(String(50))
+
+    longitude = Column(String(50))
+
+    expected_opening_date = Column(Date)
+
+    operating_hours = Column(String(100))
+
+    proposed_store_manager = Column(
+        Integer,
+        ForeignKey("t_users.userid"),
+        nullable=True
+    )
+
+    justification = Column(Text)
+
+    request_status = Column(
+        String(30),
+        default="Submitted"
+    )
+
+    admin_remarks = Column(Text)
+
+    approved_by = Column(
+        Integer,
+        ForeignKey("t_users.userid"),
+        nullable=True
+    )
+
+    approved_date = Column(DateTime)
+
+    rejected_by = Column(
+        Integer,
+        ForeignKey("t_users.userid"),
+        nullable=True
+    )
+
+    rejected_date = Column(DateTime)
+
+    created_by = Column(
+        Integer,
+        ForeignKey("t_users.userid"),
+        nullable=False
+    )
+
+    created_date = Column(
+        DateTime(timezone=True),
+        server_default=func.now()
+    )
+
+    modified_by = Column(
+        Integer,
+        ForeignKey("t_users.userid"),
+        nullable=True
+    )
+
+    modified_date = Column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now()
+    )
+
+    is_deleted = Column(
+        Boolean,
+        default=False
+    )
+
+    store_id = Column(
+        Integer,
+        ForeignKey("t_stores.store_id"),
+        nullable=True
+    )

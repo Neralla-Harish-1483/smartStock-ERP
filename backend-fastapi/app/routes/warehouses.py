@@ -4,11 +4,12 @@ from sqlalchemy.orm import Session
 from app.env import get_db
 
 from app.models.warehouses.models_warehouses import(
-    WarehouseResponse,PincodeResponse,DeleteWarehouseResponse,AddStaffToWarehouseRequest
+    WarehouseResponse,PincodeResponse,DeleteWarehouseResponse,AddStaffToWarehouseRequest,StaffStatusResponse,StaffDeleteResponse
 )
 
 from app.services.warehouse_service import (CreateWarehouse,GetWarehouseDetails,GenerateWarehouseUniqueCode
-,GetWarehouseType,CheckingExistingPincode,DeleteWarehouse,get_warehouse_managers,get_staff_to_warehouse,get_user_not_assigned_wh,add_staff_to_warehouse,get_staff_count)
+,GetWarehouseType,CheckingExistingPincode,DeleteWarehouse,get_warehouse_managers,get_staff_to_warehouse,get_user_not_assigned_wh
+,add_staff_to_warehouse,get_staff_count,toggle_staff_status,delete_staff)
 
 router = APIRouter()
 
@@ -53,3 +54,10 @@ def addStaffToWarehouse(request:AddStaffToWarehouseRequest,db: Session = Depends
 @router.get("/getstaffcount/{warehouse_id}")
 def getStaffCount(warehouse_id: int, db: Session = Depends(get_db)):
     return get_staff_count(warehouse_id, db)
+    
+@router.put("/toggle")
+def toggleStaffStatus(request: StaffStatusResponse,db: Session = Depends(get_db)):
+    return toggle_staff_status(request,db)
+@router.put("/deletestaff")
+def deleteStaff(request: StaffDeleteResponse,db: Session = Depends(get_db)):
+    return delete_staff(request,db)

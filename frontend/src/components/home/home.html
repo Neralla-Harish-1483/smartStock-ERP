@@ -67,18 +67,26 @@
             <span *ngIf="!isSidebarCollapsed">Users</span>
           </a>
         </li>
-        <li>
-          <a routerLink="/roles" routerLinkActive="active">
-            <i class="fas fa-user-tag"></i>
-            <span *ngIf="!isSidebarCollapsed">Roles</span>
-          </a>
-        </li>
-        <li>
-          <a routerLink="/onboarding" routerLinkActive="active">
-            <i class="fas fa-rocket"></i>
-            <span *ngIf="!isSidebarCollapsed">Onboarding</span>
-          </a>
-        </li>
+        @if(this.role_id() !== 5){
+          <li>
+            <a routerLink="/approvals" routerLinkActive="Active">
+              <i class="fas fa-user-tag"></i>
+              <span *ngIf="!isSidebarCollapsed">Approvals</span>
+            </a>
+          </li>
+          <li>
+            <a routerLink="/roles" routerLinkActive="active">
+              <i class="fas fa-user-tag"></i>
+              <span *ngIf="!isSidebarCollapsed">Roles</span>
+            </a>
+          </li>
+          <li>
+            <a routerLink="/onboarding" routerLinkActive="active">
+              <i class="fas fa-rocket"></i>
+              <span *ngIf="!isSidebarCollapsed">Onboarding</span>
+            </a>
+          </li>
+        }
       </ul>
     </nav>
 

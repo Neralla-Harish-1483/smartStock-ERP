@@ -4,7 +4,7 @@
     <!-- Header -->
     <div class="header">
       <div class="logo">
-        <mat-icon class="logo-icon">inventory_2</mat-icon>
+        <mat-icon class="logo-icon">{{ isStoreOnboarding ? 'storefront' : 'warehouse' }}</mat-icon>
         <span class="brand">SmartStock <span class="highlight">ERP</span></span>
       </div>
       <div class="header-info">
@@ -48,7 +48,7 @@
 
       <div class="form-fields">
         @for (field of getCurrentFields(); track field.key) {
-          <div class="field-group" [class.full-width]="field.type === 'textarea' || field.type === 'file'">
+          <div class="field-group" [class.full-width]="field.type === 'textarea' || field.type === 'file' || field.type === 'radio'">
             <label [for]="field.key" class="field-label">
               {{ field.label }}
               <span class="required" *ngIf="field.required">*</span>
@@ -105,8 +105,11 @@
                   [(ngModel)]="formData[field.key]"
                   class="form-select"
                   [class.error]="hasError(field.key)"
+                  [multiple]="field.multiple"
                 >
-                  <option value="" disabled selected>{{ field.placeholder || 'Select an option' }}</option>
+                  @if (!field.multiple) {
+                    <option value="" disabled selected>{{ field.placeholder || 'Select an option' }}</option>
+                  }
                   @for (option of field.options; track option.value) {
                     <option [value]="option.value">{{ option.label }}</option>
                   }
@@ -229,7 +232,7 @@
             class="nav-btn submit-btn"
           >
             @if (!isSubmitting) {
-              <span>Submit for Approval</span>
+              <span>{{ isStoreOnboarding ? 'Submit Store' : 'Submit Warehouse' }}</span>
             } @else {
               <span><mat-icon class="spinner">hourglass_top</mat-icon> Submitting...</span>
             }
@@ -243,9 +246,9 @@
         <div class="approval-status">
           <mat-icon>check_circle</mat-icon>
           <div>
-            <h3>Store Onboarding Submitted!</h3>
-            <p>Your store is under review. You will receive login credentials via email after approval.</p>
-            <button mat-raised-button color="primary" >
+            <h3>{{ isStoreOnboarding ? 'Store Onboarding Submitted!' : 'Warehouse Onboarding Submitted!' }}</h3>
+            <p>{{ isStoreOnboarding ? 'Your store is under review. You will receive login credentials via email after approval.' : 'Your warehouse is under review. You will receive confirmation via email after approval.' }}</p>
+            <button mat-raised-button color="primary" (click)="goToDashboard()">
               Go to Dashboard
             </button>
           </div>

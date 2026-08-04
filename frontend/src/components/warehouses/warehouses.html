@@ -5,15 +5,15 @@
     <div class="header-left">
       <h1>
         <span class="material-icons">warehouse</span>
-        Warehouse Management
+        {{ getCurrentUser()?.role_id === 5 ? 'My Warehouse' : 'Warehouse Management' }}
       </h1>
-      <p class="subtitle">Manage your inventory hubs and storage facilities</p>
+      <p class="subtitle">{{ getCurrentUser()?.role_id === 5 ? 'Manage your warehouse operations' : 'Manage your inventory hubs and storage facilities' }}</p>
     </div>
     <div class="header-right">
       @if(getCurrentUser()?.role_id === 5) {
-        <!-- <button class="btn btn-primary" (click)="openCreateStore()">
-          <span class="material-icons">add</span> New Store
-        </button> -->
+        <button class="btn btn-primary" (click)="openRequestStore()">
+          <span class="material-icons">request_page</span> Request New Store
+        </button>
       }
       @else{
         <button class="btn btn-primary" (click)="openCreateWarehouse()">
@@ -21,11 +21,12 @@
         </button>
       }
       <button class="btn btn-outline" (click)="refreshData()">
-        <span class="material-icons">refresh</span>
+        <span class="material-icons">refresh</span> 
       </button>
     </div>
   </div>
 
+  <!-- Stats Cards -->
   @if(getCurrentUser()?.role_id === 5) {
     <div class="stats-grid">
       <div class="stat-card">
@@ -101,6 +102,161 @@
         </div>
       </div>
     </div>
+
+    <!-- Warehouse Manager Dashboard Layout -->
+    <div class="manager-dashboard">
+      <!-- Left Column: Quick Actions -->
+      <div class="dashboard-left">
+        <div class="dashboard-card quick-actions-card">
+          <div class="card-header">
+            <h3>
+              <span class="material-icons">flash_on</span>
+              Quick Actions
+            </h3>
+          </div>
+          <div class="card-body">
+            <div class="quick-actions-grid">
+              <button class="quick-action-btn" (click)="openAddStaff()" style="background: #3b82f6;">
+                <span class="material-icons">person_add</span>
+                <span>Add Staff</span>
+              </button>
+              <button class="quick-action-btn" (click)="openRequestStore()" style="background: #22c55e;">
+                <span class="material-icons">request_page</span>
+                <span>Request Store</span>
+              </button>
+              <button class="quick-action-btn" (click)="openAddProduct()" style="background: #f59e0b;">
+                <span class="material-icons">add_shopping_cart</span>
+                <span>Products</span>
+              </button>
+              <button class="quick-action-btn" (click)="openAddCategory()" style="background: #8b5cf6;">
+                <span class="material-icons">add_box</span>
+                <span>Categories</span>
+              </button>
+              <button class="quick-action-btn" (click)="openInventory()" style="background: #06b6d4;">
+                <span class="material-icons">inventory</span>
+                <span>Inventory</span>
+              </button>
+              <button class="quick-action-btn" (click)="openReports()" style="background: #ec4899;">
+                <span class="material-icons">assessment</span>
+                <span>Reports</span>
+              </button>
+              <button class="quick-action-btn" (click)="openDispatch()" style="background: #f97316;">
+                <span class="material-icons">local_shipping</span>
+                <span>Dispatch</span>
+              </button>
+              <button class="quick-action-btn" (click)="openReceive()" style="background: #14b8a6;">
+                <span class="material-icons">inbox</span>
+                <span>Receive</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Stores List -->
+      <div class="dashboard-right">
+        <div class="dashboard-card stores-card">
+          <div class="card-header">
+            <h3>
+              <span class="material-icons">storefront</span>
+              Stores Under This Warehouse
+            </h3>
+          </div>
+          <div class="card-body">
+            <div *ngIf="storesList.length === 0" class="empty-state-small">
+              <span class="material-icons">storefront</span>
+              <p>No stores added yet</p>
+              <span>Click "Request Store" to submit a new store request</span>
+            </div>
+            <div *ngFor="let store of storesList" class="store-item">
+              <div class="store-info">
+                <div class="store-icon">
+                  <span class="material-icons">store</span>
+                </div>
+                <div class="store-details">
+                  <h4>{{ store.store_name }}</h4>
+                  <div class="store-meta">
+                    <span class="store-code">{{ store.store_code }}</span>
+                    <span class="store-location">{{ store.city }}, {{ store.state }}</span>
+                  </div>
+                </div>
+              </div>
+              <div class="store-actions">
+                <span class="status-badge" [class.active]="store.is_active">
+                  {{ store.is_active ? 'Active' : 'Inactive' }}
+                </span>
+                <button class="btn-icon btn-icon-view" (click)="viewStore(store)" title="View">
+                  <span class="material-icons">visibility</span>
+                </button>
+                <button class="btn-icon btn-icon-edit" (click)="editStore(store)" title="Edit">
+                  <span class="material-icons">edit</span>
+                </button>
+                <button class="btn-icon btn-icon-delete" (click)="deleteStore(store)" title="Delete">
+                  <span class="material-icons">delete</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Store Requests Section -->
+    <div class="dashboard-card requests-card">
+      <div class="card-header">
+        <h3>
+          <span class="material-icons">request_page</span>
+          Store Requests
+        </h3>
+      </div>
+      <div class="card-body">
+        <!-- Request Stats -->
+        <div class="request-stats">
+          <div class="stat-item">
+            <span class="stat-label">Pending</span>
+            <span class="stat-value pending">{{ pendingRequests() }}</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">Approved</span>
+            <span class="stat-value approved">{{ approvedRequests }}</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">Rejected</span>
+            <span class="stat-value rejected">{{ rejectedRequests }}</span>
+          </div>
+        </div>
+
+        <!-- Requests List -->
+        <div *ngIf="storeRequests.length === 0" class="empty-state-small">
+          <span class="material-icons">request_page</span>
+          <p>No store requests</p>
+          <span>Click "New Request" to submit a store request</span>
+        </div>
+        <div *ngFor="let request of storeRequests" class="request-item">
+          <div class="request-info">
+            <div class="request-icon">
+              <span class="material-icons">storefront</span>
+            </div>
+            <div class="request-details">
+              <h4>{{ request.store_name }}</h4>
+              <div class="request-meta">
+                <span class="request-number">{{ request.request_number || 'REQ-' + request.request_id }}</span>
+                <span class="request-date">{{ request.requested_date || request.created_date | date:'mediumDate' }}</span>
+              </div>
+            </div>
+          </div>
+          <div class="request-status">
+            <span class="status-badge" [class]="getRequestStatusClass(request.status)">
+              <span class="material-icons status-icon">{{ getRequestStatusIcon(request.status) }}</span>
+              {{ request.status || 'Submitted' }}
+            </span>
+            <button class="btn-icon btn-icon-view" (click)="viewStoreRequest(request)" title="View Details">
+              <span class="material-icons">visibility</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   }
   @else{
     <!-- Stats Cards -->
@@ -143,107 +299,6 @@
       </div>
     </div>
 
-  }
-
-   @if(getCurrentUser()?.role_id === 5) {
-    <!-- Warehouse Manager Dashboard Layout -->
-    <div class="manager-dashboard">
-      <!-- Left Column: Quick Actions -->
-      <div class="dashboard-left">
-        <div class="dashboard-card quick-actions-card">
-          <div class="card-header">
-            <h3>
-              <span class="material-icons">flash_on</span>
-              Quick Actions
-            </h3>
-          </div>
-          <div class="card-body">
-            <div class="quick-actions-grid">
-              <button class="quick-action-btn" (click)="openAddStaff()" style="background: #3b82f6;">
-                <span class="material-icons">person_add</span>
-                <span>Add Staff</span>
-              </button>
-              <button class="quick-action-btn" (click)="openAddProduct()" style="background: #f59e0b;">
-                <span class="material-icons">add_shopping_cart</span>
-                <span>Products</span>
-              </button>
-              <button class="quick-action-btn" (click)="openAddCategory()" style="background: #8b5cf6;">
-                <span class="material-icons">add_box</span>
-                <span>Categories</span>
-              </button>
-              <button class="quick-action-btn" (click)="openInventory()" style="background: #06b6d4;">
-                <span class="material-icons">inventory</span>
-                <span>Inventory</span>
-              </button>
-              <button class="quick-action-btn" (click)="openReports()" style="background: #ec4899;">
-                <span class="material-icons">assessment</span>
-                <span>Reports</span>
-              </button>
-              <button class="quick-action-btn" (click)="openDispatch()" style="background: #f97316;">
-                <span class="material-icons">local_shipping</span>
-                <span>Dispatch</span>
-              </button>
-              <button class="quick-action-btn" (click)="openReceive()" style="background: #14b8a6;">
-                <span class="material-icons">inbox</span>
-                <span>Receive</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Right Column: Stores List -->
-      <div class="dashboard-right">
-        <div class="dashboard-card stores-card">
-          <div class="card-header">
-            <h3>
-              <span class="material-icons">storefront</span>
-              Stores Under This Warehouse
-            </h3>
-            <button class="view-all-btn" (click)="openCreateStore()">
-              + Add Store
-            </button>
-          </div>
-          <div class="card-body">
-            <div *ngIf="storesList.length === 0" class="empty-state-small">
-              <span class="material-icons">storefront</span>
-              <p>No stores added yet</p>
-              <span>Click "Add Store" to create your first store</span>
-            </div>
-            <div *ngFor="let store of storesList" class="store-item">
-              <div class="store-info">
-                <div class="store-icon">
-                  <span class="material-icons">store</span>
-                </div>
-                <div class="store-details">
-                  <h4>{{ store.store_name }}</h4>
-                  <div class="store-meta">
-                    <span class="store-code">{{ store.store_code }}</span>
-                    <span class="store-location">{{ store.city }}, {{ store.state }}</span>
-                  </div>
-                </div>
-              </div>
-              <div class="store-actions">
-                <span class="status-badge" [class.active]="store.is_active">
-                  {{ store.is_active ? 'Active' : 'Inactive' }}
-                </span>
-                <button class="btn-icon btn-icon-view" (click)="viewStore(store)" title="View">
-                  <span class="material-icons">visibility</span>
-                </button>
-                <button class="btn-icon btn-icon-edit" (click)="editStore(store)" title="Edit">
-                  <span class="material-icons">edit</span>
-                </button>
-                <button class="btn-icon btn-icon-delete" (click)="deleteStore(store)" title="Delete">
-                  <span class="material-icons">delete</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  }
-  @else{
     <!-- Search & Filter (Admin View) -->
     <div class="search-filter-bar">
       <div class="search-box">
@@ -338,7 +393,6 @@
       </div>
     </div>
   }
-
 </div>
 
 <!-- Create/Edit Warehouse Modal -->
@@ -667,40 +721,65 @@
   </div>
 </div>
 
-<!-- Store Management Modal -->
-<div class="modal" *ngIf="showStore()" (click)="onStoreModalBackdrop($event)">
-  <div class="modal-content store-modal">
+<!-- Store Request Modal -->
+<div class="modal" *ngIf="showStoreRequest()" (click)="onStoreRequestBackdrop($event)">
+  <div class="modal-content store-request-modal">
     <div class="modal-header">
       <h2>
-        <span class="material-icons">storefront</span>
-        {{ isStoreEditMode ? 'Edit Store' : 'Create New Store' }}
+        <span class="material-icons">request_page</span>
+        Request New Store
       </h2>
-      <button class="close-btn" (click)="closeStoreModal()">
+      <button class="close-btn" (click)="closeStoreRequest()">
         <span class="material-icons">close</span>
       </button>
     </div>
 
     <div class="modal-body">
+      <!-- Progress Tracker -->
+      <div class="request-progress">
+        <div class="progress-steps">
+          <div class="progress-step active">
+            <div class="step-circle">1</div>
+            <span>Request</span>
+          </div>
+          <div class="progress-line"></div>
+          <div class="progress-step">
+            <div class="step-circle">2</div>
+            <span>Review</span>
+          </div>
+          <div class="progress-line"></div>
+          <div class="progress-step">
+            <div class="step-circle">3</div>
+            <span>Approve</span>
+          </div>
+          <div class="progress-line"></div>
+          <div class="progress-step">
+            <div class="step-circle">4</div>
+            <span>Complete</span>
+          </div>
+        </div>
+      </div>
+
       <!-- Tab Navigation -->
       <div class="tab-navigation">
-        <button class="tab-btn" [class.active]="storeActiveTab === 'basic'" (click)="setStoreActiveTab('basic')">
+        <button class="tab-btn" [class.active]="storeRequestTab === 'basic'" (click)="setStoreRequestTab('basic')">
           <span class="material-icons">info</span> Basic Info
         </button>
-        <button class="tab-btn" [class.active]="storeActiveTab === 'contact'" (click)="setStoreActiveTab('contact')">
+        <button class="tab-btn" [class.active]="storeRequestTab === 'location'" (click)="setStoreRequestTab('location')">
+          <span class="material-icons">location_on</span> Location
+        </button>
+        <button class="tab-btn" [class.active]="storeRequestTab === 'contact'" (click)="setStoreRequestTab('contact')">
           <span class="material-icons">contact_mail</span> Contact
         </button>
-        <button class="tab-btn" [class.active]="storeActiveTab === 'address'" (click)="setStoreActiveTab('address')">
-          <span class="material-icons">location_on</span> Address
-        </button>
-        <button class="tab-btn" [class.active]="storeActiveTab === 'details'" (click)="setStoreActiveTab('details')">
+        <button class="tab-btn" [class.active]="storeRequestTab === 'details'" (click)="setStoreRequestTab('details')">
           <span class="material-icons">more_horiz</span> Details
         </button>
       </div>
 
       <!-- Tab Content -->
-      <form [formGroup]="storeForm">
+      <form [formGroup]="storeRequestForm">
         <!-- Basic Info Tab -->
-        <div *ngIf="storeActiveTab === 'basic'" class="tab-pane">
+        <div *ngIf="storeRequestTab === 'basic'" class="tab-pane">
           <div class="form-row">
             <div class="form-group">
               <label>
@@ -711,44 +790,10 @@
                 type="text" 
                 formControlName="store_name" 
                 placeholder="Enter store name"
-                [class.error]="isStoreFieldInvalid('store_name')"
+                [class.error]="isStoreRequestFieldInvalid('store_name')"
               >
-              <div *ngIf="isStoreFieldInvalid('store_name')" class="error-message">
-                {{ getStoreFieldError('store_name') }}
-              </div>
-            </div>
-            <div class="form-group">
-              <label>
-                <span class="material-icons">confirmation_number</span> 
-                Store Code *
-              </label>
-              <input 
-                type="text" 
-                formControlName="store_code" 
-                placeholder="Auto-generated"
-                readonly
-                [class.error]="isStoreFieldInvalid('store_code')"
-              >
-              <div *ngIf="isStoreFieldInvalid('store_code')" class="error-message">
-                {{ getStoreFieldError('store_code') }}
-              </div>
-            </div>
-          </div>
-
-          <div class="form-row">
-            <div class="form-group">
-              <label>
-                <span class="material-icons">warehouse</span> 
-                Warehouse *
-              </label>
-              <select formControlName="warehouse_id" [disabled]="isStoreEditMode">
-                <option value="">Select Warehouse</option>
-                <option *ngFor="let warehouse of warehouses" [value]="warehouse.warehouse_id">
-                  {{ warehouse.warehouse_name }} ({{ warehouse.warehouse_code }})
-                </option>
-              </select>
-              <div *ngIf="isStoreFieldInvalid('warehouse_id')" class="error-message">
-                {{ getStoreFieldError('warehouse_id') }}
+              <div *ngIf="isStoreRequestFieldInvalid('store_name')" class="error-message">
+                {{ getStoreRequestFieldError('store_name') }}
               </div>
             </div>
             <div class="form-group">
@@ -762,74 +807,28 @@
                   {{ type }}
                 </option>
               </select>
-              <div *ngIf="isStoreFieldInvalid('store_type')" class="error-message">
-                {{ getStoreFieldError('store_type') }}
+              <div *ngIf="isStoreRequestFieldInvalid('store_type')" class="error-message">
+                {{ getStoreRequestFieldError('store_type') }}
               </div>
             </div>
           </div>
 
           <div class="form-group">
-            <label><span class="material-icons">description</span> Description</label>
-            <textarea rows="3" formControlName="description" placeholder="Enter store description"></textarea>
-          </div>
-        </div>
-
-        <!-- Contact Tab -->
-        <div *ngIf="storeActiveTab === 'contact'" class="tab-pane">
-          <div class="form-group">
-            <label>
-              <span class="material-icons">person_outline</span> 
-              Store Manager *
-            </label>
-            <select formControlName="store_manager_id">
-              <option value="">Select Manager</option>
-              <option *ngFor="let manager of managers" [value]="manager.userid">
-                {{ manager.firstname }} {{ manager.lastname }} ({{ manager.username }})
-              </option>
-            </select>
-            <div *ngIf="isStoreFieldInvalid('store_manager_id')" class="error-message">
-              {{ getStoreFieldError('store_manager_id') }}
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label><span class="material-icons">person</span> Contact Person</label>
-            <input type="text" formControlName="contact_person" placeholder="Contact person name">
-          </div>
-
-          <div class="form-row">
-            <div class="form-group">
-              <label>
-                <span class="material-icons">phone</span> 
-                Contact Number *
-              </label>
-              <input 
-                type="text" 
-                formControlName="contact_number" 
-                placeholder="10-digit mobile number"
-                [class.error]="isStoreFieldInvalid('contact_number')"
-              >
-              <div *ngIf="isStoreFieldInvalid('contact_number')" class="error-message">
-                {{ getStoreFieldError('contact_number') }}
-              </div>
-            </div>
-            <div class="form-group">
-              <label><span class="material-icons">email</span> Email</label>
-              <input 
-                type="email" 
-                formControlName="email" 
-                placeholder="Email address"
-                [class.error]="isStoreFieldInvalid('email')"
-              >
-              <div *ngIf="isStoreFieldInvalid('email')" class="error-message">
-                {{ getStoreFieldError('email') }}
-              </div>
+            <label><span class="material-icons">description</span> Business Justification *</label>
+            <textarea 
+              rows="4" 
+              formControlName="business_justification" 
+              placeholder="Why are you requesting this store? e.g., Increasing demand in Kadapa region. Need new retail outlet. Expected monthly sales ₹15 Lakhs."
+              [class.error]="isStoreRequestFieldInvalid('business_justification')"
+            ></textarea>
+            <div *ngIf="isStoreRequestFieldInvalid('business_justification')" class="error-message">
+              {{ getStoreRequestFieldError('business_justification') }}
             </div>
           </div>
         </div>
 
-        <!-- Address Tab -->
-        <div *ngIf="storeActiveTab === 'address'" class="tab-pane">
+        <!-- Location Tab -->
+        <div *ngIf="storeRequestTab === 'location'" class="tab-pane">
           <div class="form-group">
             <label>
               <span class="material-icons">home</span> 
@@ -839,10 +838,10 @@
               type="text" 
               formControlName="address_line1" 
               placeholder="Street address"
-              [class.error]="isStoreFieldInvalid('address_line1')"
+              [class.error]="isStoreRequestFieldInvalid('address_line1')"
             >
-            <div *ngIf="isStoreFieldInvalid('address_line1')" class="error-message">
-              {{ getStoreFieldError('address_line1') }}
+            <div *ngIf="isStoreRequestFieldInvalid('address_line1')" class="error-message">
+              {{ getStoreRequestFieldError('address_line1') }}
             </div>
           </div>
 
@@ -861,10 +860,10 @@
                 type="text" 
                 formControlName="city" 
                 placeholder="City"
-                [class.error]="isStoreFieldInvalid('city')"
+                [class.error]="isStoreRequestFieldInvalid('city')"
               >
-              <div *ngIf="isStoreFieldInvalid('city')" class="error-message">
-                {{ getStoreFieldError('city') }}
+              <div *ngIf="isStoreRequestFieldInvalid('city')" class="error-message">
+                {{ getStoreRequestFieldError('city') }}
               </div>
             </div>
             <div class="form-group">
@@ -876,10 +875,10 @@
                 type="text" 
                 formControlName="state" 
                 placeholder="State"
-                [class.error]="isStoreFieldInvalid('state')"
+                [class.error]="isStoreRequestFieldInvalid('state')"
               >
-              <div *ngIf="isStoreFieldInvalid('state')" class="error-message">
-                {{ getStoreFieldError('state') }}
+              <div *ngIf="isStoreRequestFieldInvalid('state')" class="error-message">
+                {{ getStoreRequestFieldError('state') }}
               </div>
             </div>
           </div>
@@ -899,30 +898,100 @@
                 formControlName="pincode" 
                 placeholder="6-digit pincode"
                 maxlength="6"
-                [class.error]="isStoreFieldInvalid('pincode')"
+                [class.error]="isStoreRequestFieldInvalid('pincode')"
               >
-              <div *ngIf="isStoreFieldInvalid('pincode')" class="error-message">
-                {{ getStoreFieldError('pincode') }}
+              <div *ngIf="isStoreRequestFieldInvalid('pincode')" class="error-message">
+                {{ getStoreRequestFieldError('pincode') }}
               </div>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label><span class="material-icons">explore</span> Latitude</label>
+              <input type="number" step="0.00000001" formControlName="latitude" placeholder="e.g., 17.3850">
+            </div>
+            <div class="form-group">
+              <label><span class="material-icons">explore</span> Longitude</label>
+              <input type="number" step="0.00000001" formControlName="longitude" placeholder="e.g., 78.4867">
             </div>
           </div>
         </div>
 
+        <!-- Contact Tab -->
+        <div *ngIf="storeRequestTab === 'contact'" class="tab-pane">
+          <div class="form-group">
+            <label>
+              <span class="material-icons">person</span> 
+              Contact Person *
+            </label>
+            <input 
+              type="text" 
+              formControlName="contact_person" 
+              placeholder="Contact person name"
+              [class.error]="isStoreRequestFieldInvalid('contact_person')"
+            >
+            <div *ngIf="isStoreRequestFieldInvalid('contact_person')" class="error-message">
+              {{ getStoreRequestFieldError('contact_person') }}
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>
+                <span class="material-icons">phone</span> 
+                Mobile Number *
+              </label>
+              <input 
+                type="text" 
+                formControlName="contact_number" 
+                placeholder="10-digit mobile number"
+                [class.error]="isStoreRequestFieldInvalid('contact_number')"
+              >
+              <div *ngIf="isStoreRequestFieldInvalid('contact_number')" class="error-message">
+                {{ getStoreRequestFieldError('contact_number') }}
+              </div>
+            </div>
+            <div class="form-group">
+              <label><span class="material-icons">email</span> Email</label>
+              <input 
+                type="email" 
+                formControlName="email" 
+                placeholder="Email address"
+                [class.error]="isStoreRequestFieldInvalid('email')"
+              >
+              <div *ngIf="isStoreRequestFieldInvalid('email')" class="error-message">
+                {{ getStoreRequestFieldError('email') }}
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label><span class="material-icons">person_outline</span> Proposed Store Manager</label>
+            <select formControlName="store_manager_id">
+              <option value="">Not Assigned</option>
+              <option *ngFor="let manager of managers" [value]="manager.userid">
+                {{ manager.firstname }} {{ manager.lastname }} ({{ manager.username }})
+              </option>
+            </select>
+          </div>
+        </div>
+
         <!-- Details Tab -->
-        <div *ngIf="storeActiveTab === 'details'" class="tab-pane">
+        <div *ngIf="storeRequestTab === 'details'" class="tab-pane">
           <div class="form-row">
             <div class="form-group">
               <label>
                 <span class="material-icons">event</span> 
-                Opening Date *
+                Expected Opening Date *
               </label>
               <input 
                 type="date" 
-                formControlName="opening_date"
-                [class.error]="isStoreFieldInvalid('opening_date')"
+                formControlName="expected_opening_date"
+                [class.error]="isStoreRequestFieldInvalid('expected_opening_date')"
               >
-              <div *ngIf="isStoreFieldInvalid('opening_date')" class="error-message">
-                {{ getStoreFieldError('opening_date') }}
+              <div *ngIf="isStoreRequestFieldInvalid('expected_opening_date')" class="error-message">
+                {{ getStoreRequestFieldError('expected_opening_date') }}
               </div>
             </div>
             <div class="form-group">
@@ -931,39 +1000,47 @@
             </div>
           </div>
 
-          <div class="form-row">
-            <div class="form-group">
-              <label><span class="material-icons">storage</span> Capacity</label>
-              <input type="number" formControlName="capacity" placeholder="Store capacity" min="0">
-            </div>
-            <div class="form-group">
-              <label><span class="material-icons">power_settings_new</span> Status</label>
-              <select formControlName="is_active">
-                <option [value]="true">Active</option>
-                <option [value]="false">Inactive</option>
-              </select>
+          <div class="form-group">
+            <label><span class="material-icons">storage</span> Storage Capacity</label>
+            <input type="number" formControlName="capacity" placeholder="Store capacity" min="0">
+          </div>
+
+          <div class="form-group">
+            <label><span class="material-icons">comment</span> Remarks</label>
+            <textarea rows="3" formControlName="remarks" placeholder="Any additional remarks..."></textarea>
+          </div>
+
+          <!-- Documents Upload -->
+          <div class="form-group">
+            <label><span class="material-icons">attach_file</span> Documents (Optional)</label>
+            <div class="documents-upload">
+              <div class="doc-upload-item">
+                <label class="doc-label">Store Front Image</label>
+                <input type="file" accept="image/*" (change)="onStoreRequestFileChange($event, 'store_image')">
+              </div>
+              <div class="doc-upload-item">
+                <label class="doc-label">Rental Agreement</label>
+                <input type="file" accept=".pdf,.jpg,.png" (change)="onStoreRequestFileChange($event, 'rental_agreement')">
+              </div>
+              <div class="doc-upload-item">
+                <label class="doc-label">GST Certificate</label>
+                <input type="file" accept=".pdf,.jpg,.png" (change)="onStoreRequestFileChange($event, 'gst_certificate')">
+              </div>
+              <div class="doc-upload-item">
+                <label class="doc-label">Trade License</label>
+                <input type="file" accept=".pdf,.jpg,.png" (change)="onStoreRequestFileChange($event, 'trade_license')">
+              </div>
             </div>
           </div>
 
-          <div *ngIf="isStoreEditMode" class="audit-info">
-            <h4>Audit Information</h4>
-            <div class="audit-grid">
-              <div class="audit-item">
-                <label>Created By</label>
-                <span>{{ storeForm.get('created_by')?.value || '-' }}</span>
-              </div>
-              <div class="audit-item">
-                <label>Created Date</label>
-                <span>{{ storeForm.get('created_date')?.value  }}</span>
-              </div>
-              <div class="audit-item">
-                <label>Modified By</label>
-                <span>{{ storeForm.get('modified_by')?.value || '-' }}</span>
-              </div>
-              <div class="audit-item">
-                <label>Modified Date</label>
-                <span>{{ storeForm.get('modified_date')?.value  }}</span>
-              </div>
+          <!-- Agreement -->
+          <div class="form-group">
+            <label class="checkbox-label">
+              <input type="checkbox" formControlName="agreeTerms">
+              I confirm that all information provided is accurate and complete
+            </label>
+            <div *ngIf="isStoreRequestFieldInvalid('agreeTerms')" class="error-message">
+              {{ getStoreRequestFieldError('agreeTerms') }}
             </div>
           </div>
         </div>
@@ -971,18 +1048,274 @@
     </div>
 
     <div class="modal-footer">
-      <button class="btn btn-secondary" (click)="closeStoreModal()">
+      <button class="btn btn-secondary" (click)="closeStoreRequest()">
         <span class="material-icons">close</span> Cancel
       </button>
-      <button class="btn btn-primary" (click)="saveStore()" [disabled]="storeForm.invalid || isSaving">
-        <span class="material-icons">{{ isSaving ? 'hourglass_empty' : 'save' }}</span>
-        {{ isSaving ? 'Saving...' : (isStoreEditMode ? 'Update' : 'Create') }}
+      <button class="btn btn-primary" (click)="submitStoreRequest()" [disabled]="storeRequestForm.invalid || isSubmittingRequest">
+        <span class="material-icons">{{ isSubmittingRequest ? 'hourglass_empty' : 'send' }}</span>
+        {{ isSubmittingRequest ? 'Submitting...' : 'Submit Request' }}
       </button>
     </div>
   </div>
 </div>
 
-<!-- Staff Management Modal -->
+<!-- Store Request View Modal -->
+<!-- Store Request Details Modal - Redesigned -->
+<div class="modal" *ngIf="showStoreRequestView()" (click)="closeStoreRequestViewOnBackdrop($event)">
+  <div class="modal-content request-detail-modal">
+    <div class="modal-header">
+      <div class="header-left-section">
+        <span class="request-status-badge" [class]="getRequestStatusClass(selectedStoreRequest?.status)">
+          <span class="material-icons status-icon">{{ getRequestStatusIcon(selectedStoreRequest?.status) }}</span>
+          {{ selectedStoreRequest?.status || 'Submitted' }}
+        </span>
+        <span class="request-number">{{ selectedStoreRequest?.request_number || 'REQ-' + selectedStoreRequest?.request_id }}</span>
+      </div>
+      <button class="close-btn" (click)="closeStoreRequestView()">
+        <span class="material-icons">close</span>
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <div *ngIf="selectedStoreRequest" class="request-detail-content">
+        <!-- Request Title -->
+        <div class="request-title-section">
+          <h2>{{ selectedStoreRequest.store_name }}</h2>
+          <span class="request-type" [class.warehouse]="selectedStoreRequest.request_type === 'warehouse'" [class.store]="selectedStoreRequest.request_type === 'store'">
+            {{ selectedStoreRequest.request_type === 'warehouse' ? 'Warehouse' : 'Store' }} Request
+          </span>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="progress-section">
+          <div class="progress-header">
+            <span class="progress-label">Approval Progress</span>
+            <span class="progress-percentage">{{ getRequestProgress(selectedStoreRequest.status) }}%</span>
+          </div>
+          <div class="progress-bar-container">
+            <div class="progress-fill" [style.width.%]="getRequestProgress(selectedStoreRequest.status)"></div>
+          </div>
+        </div>
+
+        <!-- Two Column Grid -->
+        <div class="detail-grid-container">
+          <!-- Left Column -->
+          <div class="detail-left-column">
+            <!-- Basic Information -->
+            <div class="info-card">
+              <div class="info-card-header">
+                <span class="material-icons">info</span>
+                <h4>Basic Information</h4>
+              </div>
+              <div class="info-card-body">
+                <div class="info-row">
+                  <div class="info-item">
+                    <label>Store Name</label>
+                    <span>{{ selectedStoreRequest.store_name }}</span>
+                  </div>
+                  <div class="info-item">
+                    <label>Store Type</label>
+                    <span class="type-tag">{{ selectedStoreRequest.store_type }}</span>
+                  </div>
+                </div>
+                <div class="info-row">
+                  <div class="info-item full-width">
+                    <label>Business Justification</label>
+                    <span class="justification-text">{{ selectedStoreRequest.business_justification || 'Not provided' }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Address -->
+            <div class="info-card">
+              <div class="info-card-header">
+                <span class="material-icons">location_on</span>
+                <h4>Address</h4>
+              </div>
+              <div class="info-card-body">
+                <div class="address-display">
+                  <span class="address-line">{{ selectedStoreRequest.address_line1 }}</span>
+                  <span class="address-line" *ngIf="selectedStoreRequest.address_line2">{{ selectedStoreRequest.address_line2 }}</span>
+                  <span class="address-line">{{ selectedStoreRequest.city }}, {{ selectedStoreRequest.state }}</span>
+                  <span class="address-line">{{ selectedStoreRequest.country || 'India' }} - {{ selectedStoreRequest.pincode }}</span>
+                </div>
+                <div class="location-coords" *ngIf="selectedStoreRequest.latitude || selectedStoreRequest.longitude">
+                  <span class="coord"><span class="material-icons">explore</span> {{ selectedStoreRequest.latitude || 'N/A' }}, {{ selectedStoreRequest.longitude || 'N/A' }}</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Contact Details -->
+            <div class="info-card">
+              <div class="info-card-header">
+                <span class="material-icons">contact_mail</span>
+                <h4>Contact Details</h4>
+              </div>
+              <div class="info-card-body">
+                <div class="info-row">
+                  <div class="info-item">
+                    <label>Contact Person</label>
+                    <span>{{ selectedStoreRequest.contact_person }}</span>
+                  </div>
+                  <div class="info-item">
+                    <label>Mobile</label>
+                    <span>{{ selectedStoreRequest.contact_number }}</span>
+                  </div>
+                </div>
+                <div class="info-row">
+                  <div class="info-item">
+                    <label>Email</label>
+                    <span>{{ selectedStoreRequest.email || 'Not provided' }}</span>
+                  </div>
+                  <div class="info-item">
+                    <label>Proposed Store Manager</label>
+                    <span>{{ getManagerName(selectedStoreRequest.store_manager_id) }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Column -->
+          <div class="detail-right-column">
+            <!-- Operational Details -->
+            <div class="info-card">
+              <div class="info-card-header">
+                <span class="material-icons">settings</span>
+                <h4>Operational Details</h4>
+              </div>
+              <div class="info-card-body">
+                <div class="info-row">
+                  <div class="info-item">
+                    <label>Expected Opening</label>
+                    <span>{{ selectedStoreRequest.expected_opening_date | date:'mediumDate' }}</span>
+                  </div>
+                  <div class="info-item">
+                    <label>Operating Hours</label>
+                    <span>{{ selectedStoreRequest.operating_hours || 'Not specified' }}</span>
+                  </div>
+                </div>
+                <div class="info-row">
+                  <div class="info-item">
+                    <label>Storage Capacity</label>
+                    <span>{{ selectedStoreRequest.capacity || 0 }} units</span>
+                  </div>
+                  <div class="info-item">
+                    <label>Status</label>
+                    <span class="status-tag" [class]="getRequestStatusClass(selectedStoreRequest.status)">
+                      {{ selectedStoreRequest.status || 'Submitted' }}
+                    </span>
+                  </div>
+                </div>
+                <div class="info-row">
+                  <div class="info-item full-width">
+                    <label>Remarks</label>
+                    <span class="remarks-text">{{ selectedStoreRequest.remarks || 'No remarks' }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Documents -->
+            <div class="info-card" *ngIf="selectedStoreRequest.documents">
+              <div class="info-card-header">
+                <span class="material-icons">attach_file</span>
+                <h4>Documents</h4>
+              </div>
+              <div class="info-card-body">
+                <div class="documents-grid">
+                  <div *ngIf="selectedStoreRequest.documents.store_image" class="doc-item">
+                    <span class="material-icons">image</span>
+                    <span>Store Front</span>
+                  </div>
+                  <div *ngIf="selectedStoreRequest.documents.rental_agreement" class="doc-item">
+                    <span class="material-icons">description</span>
+                    <span>Rental Agreement</span>
+                  </div>
+                  <div *ngIf="selectedStoreRequest.documents.gst_certificate" class="doc-item">
+                    <span class="material-icons">receipt</span>
+                    <span>GST Certificate</span>
+                  </div>
+                  <div *ngIf="selectedStoreRequest.documents.trade_license" class="doc-item">
+                    <span class="material-icons">assignment</span>
+                    <span>Trade License</span>
+                  </div>
+                  <div *ngIf="!selectedStoreRequest.documents.store_image && !selectedStoreRequest.documents.rental_agreement && !selectedStoreRequest.documents.gst_certificate && !selectedStoreRequest.documents.trade_license" class="no-documents">
+                    <span>No documents uploaded</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Timeline -->
+            <div class="info-card timeline-card">
+              <div class="info-card-header">
+                <span class="material-icons">timeline</span>
+                <h4>Approval Timeline</h4>
+              </div>
+              <div class="info-card-body">
+                <div class="timeline">
+                  <div *ngFor="let event of selectedStoreRequest.timeline; let i = index" class="timeline-item">
+                    <div class="timeline-dot" [style.background]="getStatusColor(event.status)"></div>
+                    <div class="timeline-content">
+                      <div class="timeline-header">
+                        <span class="timeline-status">{{ event.status }}</span>
+                        <span class="timeline-date">{{ event.date | date:'medium' }}</span>
+                      </div>
+                      <p class="timeline-description">{{ event.description }}</p>
+                      <span class="timeline-user" *ngIf="event.user">by {{ event.user }}</span>
+                    </div>
+                    <div class="timeline-line" *ngIf="i < selectedStoreRequest.timeline.length - 1"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Audit Information -->
+            <div class="info-card audit-card">
+              <div class="info-card-header">
+                <span class="material-icons">history</span>
+                <h4>Audit Information</h4>
+              </div>
+              <div class="info-card-body">
+                <div class="audit-grid">
+                  <div class="audit-item">
+                    <label>Requested By</label>
+                    <span>{{ selectedStoreRequest.requested_by || 'Unknown' }}</span>
+                  </div>
+                  <div class="audit-item">
+                    <label>Requested Date</label>
+                    <span>{{ selectedStoreRequest.requested_date || selectedStoreRequest.created_date | date:'medium' }}</span>
+                  </div>
+                  <div class="audit-item" *ngIf="selectedStoreRequest.approved_by">
+                    <label>Approved By</label>
+                    <span>{{ selectedStoreRequest.approved_by }}</span>
+                  </div>
+                  <div class="audit-item" *ngIf="selectedStoreRequest.approved_date">
+                    <label>Approved Date</label>
+                    <span>{{ selectedStoreRequest.approved_date | date:'medium' }}</span>
+                  </div>
+                  <div class="audit-item full-width" *ngIf="selectedStoreRequest.rejection_reason">
+                    <label>Rejection Reason</label>
+                    <span class="rejection-reason">{{ selectedStoreRequest.rejection_reason }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn btn-secondary" (click)="closeStoreRequestView()">
+        <span class="material-icons">close</span> Close
+      </button>
+    </div>
+  </div>
+</div>
+
 <!-- Staff Management Modal -->
 <div class="modal" *ngIf="showStaffModal" (click)="onStaffModalBackdrop($event)">
   <div class="modal-content staff-modal">
@@ -1086,30 +1419,23 @@
               <span class="material-icons">account_circle</span>
             </div>
             <div class="staff-details">
-              <!-- ✅ Full Name with fallback -->
               <h4>{{ getStaffDisplayName(staff) }}</h4>
               
               <div class="staff-meta">
-                <!-- ✅ Role with fallback -->
                 <span class="staff-role">{{ getStaffRoleDisplay(staff) }}</span>
-                
-                <!-- ✅ Employee Code with safe navigation -->
                 <span class="staff-code" *ngIf="staff.user_details?.employee_code">
                   {{ staff.user_details?.employee_code }}
                 </span>
               </div>
               
-              <!-- ✅ Email with safe navigation -->
               <span class="staff-email" *ngIf="staff.user_details?.username">
                 {{ staff.user_details?.username }}
               </span>
               
-              <!-- ✅ Mobile with safe navigation -->
               <span class="staff-mobile" *ngIf="staff.user_details?.mobilenumber">
                 📱 {{ staff.user_details?.mobilenumber }}
               </span>
               
-              <!-- ✅ Joined Date -->
               <span class="staff-date">
                 <span class="material-icons" style="font-size: 12px;">event</span> 
                 Joined: {{ staff.assigned_date | date:'mediumDate' }}

@@ -10,9 +10,8 @@ import { WarehouseStaff } from '../../interfaces/warehouse/warehousestaff';
 import { User } from '../../interfaces/warehouse/user';
 import { WarehouseService } from '../../services/warehouses/warehouses';
 import { WarehouseTypes } from '../../interfaces/warehouse/warehouseTypes';
-import { jwtDecode } from 'jwt-decode';
 import { RolesServices } from '../../services/roles/roles';
-import {GetActiveRoles, Role} from '../../interfaces/roles/roles'
+import { GetActiveRoles } from '../../interfaces/roles/roles';
 import { GetLoginFromTokenService } from '../../services/auth.service';
 import { StoreService } from '../../services/stores/store_service';
 
@@ -28,11 +27,12 @@ export class Warehouses implements OnInit {
   filteredWarehouses: Warehouse[] = [];
   managers: Manager[] = [];
   allUsers: User[] = [];
-  availableUsersList: User[] = []; // ✅ Separate list for available users
+  availableUsersList: User[] = [];
   warehouseStaff: WarehouseStaff[] = [];
   warehousetypes: WarehouseTypes[] = [];
   activeRoles: GetActiveRoles[] = [];
-  // ✅ Store Management Properties
+  
+  // Store Management Properties
   showStore = signal(false);
   isStoreEditMode: boolean = false;
   isSaving: boolean = false;
@@ -47,14 +47,28 @@ export class Warehouses implements OnInit {
     'Franchise Store'
   ];
 
-  activeStaff = signal(0)
-  inactiveStaff = signal(0)
+  // Store Request Properties
+  showStoreRequest = signal(false);
+  showStoreRequestView = signal(false);
+  storeRequestTab: string = 'basic';
+  storeRequestForm!: FormGroup;
+  isSubmittingRequest: boolean = false;
+  storeRequestDocuments: any = {};
+  storeRequests: any[] = [];
+  selectedStoreRequest: any = null;
+
+  // Stats
+  activeStaff = signal(0);
+  inactiveStaff = signal(0);
   totalProducts: number = 2540;
   totalCategories: number = 18;
   totalStores: number = 12;
   totalDispatched: number = 98;
   warehouseCapacity: number = 78;
   storesList: any[] = [];
+  pendingRequests = signal(0);
+  approvedRequests: number = 0;
+  rejectedRequests: number = 0;
 
   // UI State
   showModal: boolean = false;
@@ -75,7 +89,7 @@ export class Warehouses implements OnInit {
   // Stats
   activeWarehouses: number = 0;
   totalCapacity: number = 0;
-  totalStaff = signal(0)
+  totalStaff = signal(0);
 
   // Loading state
   isLoading: boolean = false;
@@ -123,7 +137,6 @@ export class Warehouses implements OnInit {
   public getCurrentUser(): any {
     return this.authService.currentUser();
   }
-  
 
   loadAllData(): void {
     this.isLoading = true;
@@ -131,8 +144,10 @@ export class Warehouses implements OnInit {
     this.loadManagers();
     this.loadWarehouseStaff();
     this.loadWarehouseRoles();
-    this.initStoreForm(); // Initialize store form
-    this.loadallstores()
+    this.initStoreForm();
+    this.initStoreRequestForm();
+    this.loadallstores();
+    this.loadStoreRequests();
     
     if (this.getCurrentUser()?.role_id === 5) {
       this.statscardmanagerrole();
@@ -179,7 +194,6 @@ export class Warehouses implements OnInit {
     });
   }
 
-  // ✅ Initialize Store Form
   initStoreForm(): void {
     this.storeForm = this.fb.group({
       store_id: [null],
@@ -207,6 +221,31 @@ export class Warehouses implements OnInit {
       created_date: [null],
       modified_by: [null],
       modified_date: [null]
+    });
+  }
+
+  initStoreRequestForm(): void {
+    this.storeRequestForm = this.fb.group({
+      store_name: ['', [Validators.required, Validators.minLength(2)]],
+      store_type: ['', [Validators.required]],
+      business_justification: ['', [Validators.required, Validators.minLength(10)]],
+      address_line1: ['', [Validators.required]],
+      address_line2: [''],
+      city: ['', [Validators.required]],
+      state: ['', [Validators.required]],
+      country: ['India'],
+      pincode: ['', [Validators.required, Validators.pattern('^[0-9]{6}$')]],
+      latitude: [0],
+      longitude: [0],
+      contact_person: ['', [Validators.required]],
+      contact_number: ['', [Validators.required, Validators.pattern('^[0-9]{10}$')]],
+      email: ['', [Validators.email]],
+      store_manager_id: [null],
+      expected_opening_date: ['', [Validators.required]],
+      operating_hours: [''],
+      capacity: [0],
+      remarks: [''],
+      agreeTerms: [false, [Validators.requiredTrue]]
     });
   }
 
@@ -265,9 +304,6 @@ export class Warehouses implements OnInit {
     this.warehouseStaff = [];
   }
 
-  /**
-   * ✅ Load available users for the selected warehouse
-   */
   loadAvailableUsers(warehouseId: number): void {
     this.isLoadingUsers = true;
     const currentUser = this.getCurrentUser();
@@ -276,7 +312,6 @@ export class Warehouses implements OnInit {
         this.isLoadingUsers = false;
         
         if (res.status && res.data) {
-          // ✅ Map API response to User interface
           this.availableUsersList = res.data.map((item: any) => ({
             user_id: item.userid,
             employee_code: item.employee_code || '',
@@ -322,7 +357,7 @@ export class Warehouses implements OnInit {
     this.totalStaff.set(this.warehouseStaff.filter(s => s.is_active === true).length);
   }
 
-  getManagerName(managerId: number): string {
+  getManagerName(managerId: number | null | undefined): string {
     if (!managerId) return 'Not Assigned';
     const manager = this.managers.find(m => m.userid === managerId);
     return manager ? `${manager.firstname} ${manager.lastname}` : 'Not Assigned';
@@ -386,9 +421,6 @@ export class Warehouses implements OnInit {
     return 'Unknown User';
   }
 
-  /**
-   * ✅ Get available users for dropdown - FIXED
-   */
   get availableUsers(): User[] {
     return this.availableUsersList;
   }
@@ -488,7 +520,6 @@ export class Warehouses implements OnInit {
   manageStaff(warehouse: Warehouse): void {
     console.log("Manage Staff button clicked:", warehouse);
 
-    // ✅ Load available users for this warehouse
     this.loadAvailableUsers(warehouse.warehouse_id!);
 
     this.apiService.getstafftowarehouse(warehouse.warehouse_id!).subscribe({
@@ -504,7 +535,7 @@ export class Warehouses implements OnInit {
             user_id: item.userid,
             role_id: item.role_id || 'Staff',
             assigned_date: item.assigned_date || new Date().toISOString().split('T')[0],
-            is_active: item.is_active !== undefined ? item.is_active : true,
+            is_active: item.isactive,
             user_details: {
               userid: item.userid,
               employee_code: item.employee_code || '',
@@ -512,7 +543,8 @@ export class Warehouses implements OnInit {
               firstname: item.firstname || '',
               lastname: item.lastname || '',
               mobilenumber: item.mobilenumber || '',
-              role_id: item.role_id || 0
+              role_id: item.role_id || 0,
+              is_active : item.isactive
             }
           }));
 
@@ -545,154 +577,190 @@ export class Warehouses implements OnInit {
     });
   }
 
- addStaffToWarehouse(): void {
-  if (this.staffForm.invalid) {
-    this.snackBar.open('Please fill all required fields', 'Close', { duration: 3000 });
-    return;
+  addStaffToWarehouse(): void {
+    if (this.staffForm.invalid) {
+      this.snackBar.open('Please fill all required fields', 'Close', { duration: 3000 });
+      return;
+    }
+
+    const staffData = this.staffForm.value;
+    const currentUser = this.getCurrentUser();
+    const warehouseId = this.selectedWarehouse!.warehouse_id!;
+    
+    const payload = {
+      warehouse_id: warehouseId,
+      userid: staffData.user_id,
+      role_id: staffData.role_id,
+      created_by: currentUser?.userid || 0,
+      created_date: new Date().toISOString(),
+      modified_by: currentUser?.userid || 0,
+      modified_date: new Date().toISOString(),
+      is_active: staffData.is_active,
+      assigned_date: staffData.assigned_date || new Date().toISOString().split('T')[0]
+    };
+
+    console.log("add staff to warehouses is calling..", payload);
+
+    this.apiService.addStaffToWarehouse(payload).subscribe({
+      next: (res: any) => {
+        if (res.status) {
+          const responseData = res.data || {};
+          
+          const newStaff: WarehouseStaff = {
+            warehouse_user_id: responseData.warehouse_user_id || Date.now(),
+            warehouse_id: warehouseId,
+            user_id: responseData.userid || staffData.user_id,
+            role_id: responseData.role_id || staffData.role_id,
+            assigned_date: responseData.assigned_date || staffData.assigned_date || new Date().toISOString().split('T')[0],
+            is_active: responseData.is_active !== undefined ? responseData.is_active : staffData.is_active,
+            user_details: {
+              userid: responseData.userid || staffData.user_id,
+              employee_code: responseData.employee_code || '',
+              username: responseData.username || '',
+              firstname: responseData.firstname || '',
+              lastname: responseData.lastname || '',
+              mobilenumber: responseData.mobilenumber || '',
+              role_id: responseData.role_id || staffData.role_id
+            }
+          };
+          
+          const userDetails = this.availableUsersList.find(u => u.user_id === staffData.user_id);
+          if (userDetails) {
+            newStaff.user_details = {
+              userid: userDetails.user_id,
+              employee_code: userDetails.employee_code || '',
+              username: userDetails.username || '',
+              firstname: userDetails.firstname || '',
+              lastname: userDetails.lastname || '',
+              mobilenumber: userDetails.mobilenumber || '',
+              role_id: userDetails.role_id || 0
+            };
+          }
+          
+          this.warehouseStaff.push(newStaff);
+          this.updateStaffCount();
+          
+          this.snackBar.open('Staff member added successfully', 'Close', { duration: 3000 });
+          
+          this.loadAvailableUsers(warehouseId);
+          
+          this.staffForm.reset({
+            is_active: true,
+            assigned_date: new Date().toISOString().split('T')[0]
+          });
+          
+          this.refreshStaffList();
+          
+          this.cdr.detectChanges();
+          
+        } else {
+          this.snackBar.open(res.message || 'Failed to add staff', 'Close', { duration: 3000 });
+        }
+      },
+      error: (error) => {
+        console.error('Error adding staff:', error);
+        this.snackBar.open('Error adding staff member', 'Close', { duration: 3000 });
+      }
+    });
   }
 
-  const staffData = this.staffForm.value;
-  const currentUser = this.getCurrentUser();
-  const warehouseId = this.selectedWarehouse!.warehouse_id!;
-  
-  const payload = {
-    warehouse_id: warehouseId,
-    userid: staffData.user_id,
-    role_id: staffData.role_id,
-    created_by: currentUser?.userid || 0,
-    created_date: new Date().toISOString(),
-    modified_by: currentUser?.userid || 0,
-    modified_date: new Date().toISOString(),
-    is_active: staffData.is_active,
-    assigned_date: staffData.assigned_date || new Date().toISOString().split('T')[0]
-  };
-
-  console.log("add staff to warehouses is calling..", payload);
-
-  this.apiService.addStaffToWarehouse(payload).subscribe({
-    next: (res: any) => {
-      if (res.status) {
-        // ✅ Use the response data if available, otherwise create from payload
-        const responseData = res.data || {};
-        
-        const newStaff: WarehouseStaff = {
-          warehouse_user_id: responseData.warehouse_user_id || Date.now(),
-          warehouse_id: warehouseId,
-          user_id: responseData.userid || staffData.user_id,
-          role_id: responseData.role_id || staffData.role_id,
-          assigned_date: responseData.assigned_date || staffData.assigned_date || new Date().toISOString().split('T')[0],
-          is_active: responseData.is_active !== undefined ? responseData.is_active : staffData.is_active,
-          user_details: {
-            userid: responseData.userid || staffData.user_id,
-            employee_code: responseData.employee_code || '',
-            username: responseData.username || '',
-            firstname: responseData.firstname || '',
-            lastname: responseData.lastname || '',
-            mobilenumber: responseData.mobilenumber || '',
-            role_id: responseData.role_id || staffData.role_id
-          }
-        };
-        
-        // ✅ Find user details from availableUsersList to get full info
-        const userDetails = this.availableUsersList.find(u => u.user_id === staffData.user_id);
-        if (userDetails) {
-          newStaff.user_details = {
-            userid: userDetails.user_id,
-            employee_code: userDetails.employee_code || '',
-            username: userDetails.username || '',
-            firstname: userDetails.firstname || '',
-            lastname: userDetails.lastname || '',
-            mobilenumber: userDetails.mobilenumber || '',
-            role_id: userDetails.role_id || 0
-          };
+  refreshStaffList(): void {
+    if (!this.selectedWarehouse) return;
+    
+    this.apiService.getstafftowarehouse(this.selectedWarehouse.warehouse_id!).subscribe({
+      next: (res: any) => {
+        if (res.status && res.data) {
+          this.warehouseStaff = res.data.map((item: any) => ({
+            warehouse_user_id: item.warehouse_user_id || null,
+            warehouse_id: this.selectedWarehouse!.warehouse_id!,
+            user_id: item.userid,
+            role_id: item.role_id || 'Staff',
+            assigned_date: item.assigned_date || new Date().toISOString().split('T')[0],
+            is_active: item.is_active !== undefined ? item.is_active : true,
+            user_details: {
+              userid: item.userid,
+              employee_code: item.employee_code || '',
+              username: item.username || '',
+              firstname: item.firstname || '',
+              lastname: item.lastname || '',
+              mobilenumber: item.mobilenumber || '',
+              role_id: item.role_id || 0
+            }
+          }));
+          this.updateStaffCount();
+          this.cdr.detectChanges();
         }
-        
-        this.warehouseStaff.push(newStaff);
-        this.updateStaffCount();
-        
-        this.snackBar.open('Staff member added successfully', 'Close', { duration: 3000 });
-        
-        // ✅ Refresh available users list
-        this.loadAvailableUsers(warehouseId);
-        
-        // ✅ Reset form
-        this.staffForm.reset({
-          is_active: true,
-          assigned_date: new Date().toISOString().split('T')[0]
-        });
-        
-        // ✅ Refresh staff list from API
-        this.refreshStaffList();
-        
-        this.cdr.detectChanges();
-        
-      } else {
-        this.snackBar.open(res.message || 'Failed to add staff', 'Close', { duration: 3000 });
+      },
+      error: (error) => {
+        console.error('Error refreshing staff list:', error);
       }
-    },
-    error: (error) => {
-      console.error('Error adding staff:', error);
-      this.snackBar.open('Error adding staff member', 'Close', { duration: 3000 });
-    }
-  });
-}
-
-/**
- * ✅ Refresh staff list from API
- */
-refreshStaffList(): void {
-  if (!this.selectedWarehouse) return;
-  
-  this.apiService.getstafftowarehouse(this.selectedWarehouse.warehouse_id!).subscribe({
-    next: (res: any) => {
-      if (res.status && res.data) {
-        this.warehouseStaff = res.data.map((item: any) => ({
-          warehouse_user_id: item.warehouse_user_id || null,
-          warehouse_id: this.selectedWarehouse!.warehouse_id!,
-          user_id: item.userid,
-          role_id: item.role_id || 'Staff',
-          assigned_date: item.assigned_date || new Date().toISOString().split('T')[0],
-          is_active: item.is_active !== undefined ? item.is_active : true,
-          user_details: {
-            userid: item.userid,
-            employee_code: item.employee_code || '',
-            username: item.username || '',
-            firstname: item.firstname || '',
-            lastname: item.lastname || '',
-            mobilenumber: item.mobilenumber || '',
-            role_id: item.role_id || 0
-          }
-        }));
-        this.updateStaffCount();
-        this.cdr.detectChanges();
-      }
-    },
-    error: (error) => {
-      console.error('Error refreshing staff list:', error);
-    }
-  });
-}
-
-
+    });
+  }
 
   toggleStaffStatus(staff: WarehouseStaff): void {
+    console.log("toggle staff status is calling: ", staff);
     staff.is_active = !staff.is_active;
-    this.updateStaffCount();
-    this.snackBar.open(
-      `Staff ${staff.is_active ? 'activated' : 'deactivated'} successfully`,
-      'Close',
-      { duration: 3000 }
-    );
+    const payload = {
+      "user_id" : staff.user_id,
+      "is_active" : staff.is_active,
+      "modified_by" : this.getCurrentUser()?.userid,
+      "modified_date" : new Date().toISOString()
+    };
+    this.apiService.toggleStaffS(payload).subscribe({
+      next: (res: any) => {
+        if (res.status) {
+          this.updateStaffCount();
+          this.snackBar.open(
+            `Staff ${staff.is_active ? 'activated' : 'deactivated'} successfully`,
+            'Close',
+            { duration: 3000 }
+          );
+          if (this.getCurrentUser()?.role_id === 5) {
+            this.statscardmanagerrole();
+          }
+        }
+      },
+      error: () => {
+        this.snackBar.open("Error Processing Request","Ok",{duration:200});
+      }
+    });
   }
 
   removeStaff(staff: WarehouseStaff): void {
     if (confirm(`Are you sure you want to remove this staff member?`)) {
-      const index = this.warehouseStaff.indexOf(staff);
-      if (index > -1) {
-        this.warehouseStaff.splice(index, 1);
-        this.updateStaffCount();
-        this.snackBar.open('Staff member removed successfully', 'Close', { duration: 3000 });
-      }
+      const payload = {
+        "user_id": staff.user_id,
+        "modified_by": this.getCurrentUser()?.userid,
+        "modified_date": new Date().toISOString()
+      };
+      
+      this.apiService.deleteStaff(payload).subscribe({
+        next: (res: any) => {
+          if (res.status) {
+            const index = this.warehouseStaff.findIndex(s => s.user_id === staff.user_id);
+            if (index > -1) {
+              this.warehouseStaff.splice(index, 1);
+            }
+            
+            this.updateStaffCount();
+            
+            if (this.getCurrentUser()?.role_id === 5) {
+              this.statscardmanagerrole();
+            }
+            
+            this.refreshStaffList();
+            
+            this.snackBar.open('Staff member removed successfully', 'Close', { duration: 3000 });
+            this.cdr.detectChanges();
+          } else {
+            this.snackBar.open(res.message || 'Failed to remove staff', 'Close', { duration: 3000 });
+          }
+        },
+        error: (error) => {
+          console.error('Error removing staff:', error);
+          this.snackBar.open('Error removing staff member. Please try again.', 'Close', { duration: 3000 });
+        }
+      });
     }
   }
 
@@ -819,7 +887,7 @@ refreshStaffList(): void {
     this.showStaffModal = false;
     this.selectedWarehouse = null;
     this.warehouseStaff = [];
-    this.availableUsersList = []; // ✅ Clear available users
+    this.availableUsersList = [];
     this.staffForm.reset();
     this.cdr.detectChanges();
   }
@@ -932,13 +1000,11 @@ refreshStaffList(): void {
         this.isLoadingRoles = false;
         
         if (res.status && res.data) {
-          // ✅ Map API response to Role interface
           this.activeRoles = res.data.map((item: any) => ({
             role_id: item.role_id,
             role_name: item.role_name || this.getRoleName(item.role_id)
           }));
           
-          // ✅ Also update the roleMap for display
           this.activeRoles.forEach((role: GetActiveRoles) => {
             this.roleMap[role.role_id] = role.role_name;
           });
@@ -958,37 +1024,133 @@ refreshStaffList(): void {
     });
   }
 
-  statscardmanagerrole() {
-  const currentUser = this.getCurrentUser();
+  // ✅ Load Store Requests
+  loadStoreRequests(): void {
+    const currentUser = this.getCurrentUser();
+    const warehouseId = this.warehouses[0]?.warehouse_id;
+    
+    this.storeService.storerequest().subscribe({
+      next: (res: any) => {
+        if (res.status) {
+          this.storeRequests = res.data || [];
+          this.updateRequestStats();
+          console.log("Store requests loaded:", this.storeRequests);
+          this.cdr.detectChanges();
+        } else {
+          this.snackBar.open(res.message || 'Failed to load store requests', 'Close', { duration: 3000 });
+        }
+      },
+      error: () => {
+        this.snackBar.open('Error loading store requests. Please try again.', 'Close', { duration: 3000 });
+      }
+    });
+  }
 
-  this.apiService.getStaffCount(currentUser.warehouse_id).subscribe({
-    next: (res: any) => {
-      if (res.status && res.data.length > 0) {
+  // ✅ Update Request Stats
+  updateRequestStats(): void {
+    this.pendingRequests.set(this.storeRequests.filter(r => r.request_status === 2 ).length);
+    this.approvedRequests = this.storeRequests.filter(r => r.request_status === 5 ).length;
+    this.rejectedRequests = this.storeRequests.filter(r => r.request_status === 8).length;
+  }
 
-        const data = res.data[0];
+  // ✅ View Store Request
+  viewStoreRequest(request: any): void {
+    this.selectedStoreRequest = request;
+    this.showStoreRequestView.set(true);
+  }
 
-        this.totalStaff.set(data.total_staff || 0);
-        this.activeStaff.set(data.active_staff || 0);
-        this.inactiveStaff.set(data.inactive_staff || 0);
+  // ✅ Close Store Request View
+  closeStoreRequestView(): void {
+    this.showStoreRequestView.set(false);
+    this.selectedStoreRequest = null;
+    this.cdr.detectChanges();
+  }
 
-        console.log(data);
+  // ✅ Close Store Request View on Backdrop
+  closeStoreRequestViewOnBackdrop(event: MouseEvent): void {
+    if ((event.target as HTMLElement).classList.contains('modal')) {
+      this.closeStoreRequestView();
+    }
+  }
 
-      } else {
+  // ✅ Get Status Badge Class
+  getRequestStatusClass(status: string): string {
+    const classes: { [key: string]: string } = {
+      'Draft': 'status-draft',
+      'Submitted': 'status-submitted',
+      'Under Review': 'status-review',
+      'Need More Information': 'status-info-needed',
+      'Approved': 'status-approved',
+      'Store Creation In Progress': 'status-progress',
+      'Store Created': 'status-created',
+      'Completed': 'status-completed',
+      'Rejected': 'status-rejected',
+      'Cancelled': 'status-cancelled'
+    };
+    return classes[status] || 'status-pending';
+  }
+
+  // ✅ Get Status Icon
+  getRequestStatusIcon(status: string): string {
+    const icons: { [key: string]: string } = {
+      'Draft': 'edit',
+      'Submitted': 'send',
+      'Under Review': 'hourglass_top',
+      'Need More Information': 'info',
+      'Approved': 'check_circle',
+      'Store Creation In Progress': 'build',
+      'Store Created': 'check_circle',
+      'Completed': 'done_all',
+      'Rejected': 'cancel',
+      'Cancelled': 'block'
+    };
+    return icons[status] || 'pending';
+  }
+
+  // ✅ Get Progress Percentage for Request
+  getRequestProgress(status: string): number {
+    const progress: { [key: string]: number } = {
+      'Draft': 10,
+      'Submitted': 25,
+      'Under Review': 50,
+      'Need More Information': 35,
+      'Approved': 70,
+      'Store Creation In Progress': 85,
+      'Store Created': 90,
+      'Completed': 100,
+      'Rejected': 0,
+      'Cancelled': 0
+    };
+    return progress[status] || 0;
+  }
+
+  statscardmanagerrole(): void {
+    const currentUser = this.getCurrentUser();
+
+    this.apiService.getStaffCount(currentUser.warehouse_id).subscribe({
+      next: (res: any) => {
+        if (res.status && res.data.length > 0) {
+          const data = res.data[0];
+          this.totalStaff.set(data.total_staff || 0);
+          this.activeStaff.set(data.active_staff || 0);
+          this.inactiveStaff.set(data.inactive_staff || 0);
+          console.log(data);
+        } else {
+          this.snackBar.open(
+            res.message || "Failed to load staff stats",
+            "Ok",
+            { duration: 2000 }
+          );
+        }
+      },
+      error: () => {
         this.snackBar.open(
-          res.message || "Failed to load staff stats",
+          "Error loading staff stats",
           "Ok",
           { duration: 2000 }
         );
       }
-    },
-    error: () => {
-      this.snackBar.open(
-        "Error loading staff stats",
-        "Ok",
-        { duration: 2000 }
-      );
-    }
-  });
+    });
   }
 
   // ✅ Generate Store Code
@@ -999,12 +1161,19 @@ refreshStaffList(): void {
     return `${prefix}${timestamp}${random}`;
   }
 
+  // ✅ Generate Request Number
+  generateRequestNumber(): string {
+    const prefix = 'REQ';
+    const timestamp = Date.now().toString().slice(-6);
+    const random = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
+    return `${prefix}${timestamp}${random}`;
+  }
+
   // ✅ Open Create Store Modal
   openCreateStore(): void {
     this.isStoreEditMode = false;
     this.storeActiveTab = 'basic';
     
-    // If user is warehouse manager, auto-select their warehouse
     const currentUser = this.getCurrentUser();
     let defaultWarehouseId = null;
     
@@ -1025,6 +1194,18 @@ refreshStaffList(): void {
     this.showStore.set(true);
   }
 
+  // ✅ Open Store Request Modal
+  openRequestStore(): void {
+    this.storeRequestTab = 'basic';
+    this.storeRequestForm.reset({
+      country: 'India',
+      capacity: 0,
+      expected_opening_date: new Date().toISOString().split('T')[0]
+    });
+    this.storeRequestDocuments = {};
+    this.showStoreRequest.set(true);
+  }
+
   // ✅ Edit Store
   editStore(store: any): void {
     this.isStoreEditMode = true;
@@ -1040,7 +1221,6 @@ refreshStaffList(): void {
 
   // ✅ Save Store
   saveStore(): void {
-    
     if (this.storeForm.invalid) {
       Object.keys(this.storeForm.controls).forEach(key => {
         const control = this.storeForm.get(key);
@@ -1054,7 +1234,6 @@ refreshStaffList(): void {
     const formData = this.storeForm.value;
     const currentUser = this.getCurrentUser();
 
-    // For warehouse manager, auto-set warehouse_id
     if (currentUser?.role_id === 5 && this.warehouses.length > 0) {
       formData.warehouse_id = this.warehouses[0]?.warehouse_id;
     }
@@ -1069,14 +1248,13 @@ refreshStaffList(): void {
     };
 
     if (this.isStoreEditMode) {
-      // Update existing store
+      // Update existing store (uncomment when API ready)
       // this.apiService.updateStore(payload.store_id, payload).subscribe({
       //   next: (res: any) => {
       //     this.isSaving = false;
       //     if (res.status) {
       //       this.snackBar.open('Store updated successfully', 'Close', { duration: 3000 });
       //       this.closeStoreModal();
-      //       // Update total stores count
       //       this.totalStores = this.totalStores;
       //     } else {
       //       this.snackBar.open(res.message || 'Failed to update store', 'Close', { duration: 3000 });
@@ -1096,8 +1274,8 @@ refreshStaffList(): void {
           if (res.status) {
             this.snackBar.open('Store created successfully', 'Close', { duration: 3000 });
             this.closeStoreModal();
-            // Update total stores count
             this.totalStores++;
+            this.loadallstores();
             this.cdr.detectChanges();
           } else {
             this.snackBar.open(res.message || 'Failed to create store', 'Close', { duration: 3000 });
@@ -1161,25 +1339,145 @@ refreshStaffList(): void {
     }
     return '';
   }
+
+  // ✅ Close Store Request
+  closeStoreRequest(): void {
+    this.showStoreRequest.set(false);
+    this.isSubmittingRequest = false;
+    this.storeRequestForm.reset();
+    this.cdr.detectChanges();
+  }
+
+  // ✅ Store Request Backdrop Click
+  onStoreRequestBackdrop(event: MouseEvent): void {
+    if ((event.target as HTMLElement).classList.contains('modal')) {
+      this.closeStoreRequest();
+    }
+  }
+
+  // ✅ Set Store Request Tab
+  setStoreRequestTab(tab: string): void {
+    this.storeRequestTab = tab;
+  }
+
+  // ✅ Store Request File Change
+  onStoreRequestFileChange(event: any, fieldKey: string): void {
+    const file = event.target.files[0];
+    if (file) {
+      this.storeRequestDocuments[fieldKey] = file;
+    }
+  }
+
+  // ✅ Submit Store Request
+  submitStoreRequest(): void {
+    console.log("store request form : ",this.storeRequestForm.value)
+    if (this.storeRequestForm.invalid) {
+      Object.keys(this.storeRequestForm.controls).forEach(key => {
+        const control = this.storeRequestForm.get(key);
+        control?.markAsTouched();
+      });
+      this.snackBar.open('Please fill all required fields', 'Close', { duration: 3000 });
+      return;
+    }
+
+    this.isSubmittingRequest = true;
+    const formData = this.storeRequestForm.value;
+    const currentUser = this.getCurrentUser();
+
+    const payload = {
+      ...formData,
+      warehouse_id: this.warehouses[0]?.warehouse_id,
+      request_number: this.generateRequestNumber(),
+      requested_by: currentUser?.userid,
+      requested_date: new Date().toISOString(),
+      status: 2 ,
+      created_by: currentUser?.userid || 0,
+      created_date: new Date().toISOString(),
+      modified_by: currentUser?.userid || 0,
+      modified_date: new Date().toISOString(),
+      documents: this.storeRequestDocuments
+    };
+
+    // Call API to submit store request
+    this.storeService.submitStoreRequest(payload).subscribe({
+      next: (res: any) => {
+        this.isSubmittingRequest = false;
+        if (res.status) {
+          this.snackBar.open('✅ Store request submitted successfully! Awaiting admin approval.', 'Close', {
+            duration: 5000,
+            panelClass: ['success-snackbar']
+          });
+          this.closeStoreRequest();
+          this.loadStoreRequests();
+          this.loadallstores();
+          this.cdr.detectChanges();
+        } else {
+          this.snackBar.open(res.message || 'Failed to submit store request', 'Close', {
+            duration: 3000,
+            panelClass: ['error-snackbar']
+          });
+        }
+      },
+      error: (error) => {
+        this.isSubmittingRequest = false;
+        console.error('Error submitting store request:', error);
+        this.snackBar.open('Error submitting store request. Please try again.', 'Close', {
+          duration: 3000,
+          panelClass: ['error-snackbar']
+        });
+      }
+    });
+  }
+
+  // ✅ Store Request Form Validation Helpers
+  isStoreRequestFieldInvalid(fieldName: string): boolean {
+    const field = this.storeRequestForm.get(fieldName);
+    return field ? (field.invalid && (field.dirty || field.touched)) : false;
+  }
+
+  getStoreRequestFieldError(fieldName: string): string {
+    const field = this.storeRequestForm.get(fieldName);
+    if (field?.errors) {
+      if (field.errors['required']) {
+        return 'This field is required';
+      }
+      if (field.errors['requiredTrue']) {
+        return 'You must agree to continue';
+      }
+      if (field.errors['minlength']) {
+        return `Minimum ${field.errors['minlength'].requiredLength} characters required`;
+      }
+      if (field.errors['email']) {
+        return 'Please enter a valid email address';
+      }
+      if (field.errors['pattern']) {
+        if (fieldName === 'contact_number') {
+          return 'Please enter a valid 10-digit mobile number';
+        }
+        if (fieldName === 'pincode') {
+          return 'Please enter a valid 6-digit pincode';
+        }
+      }
+    }
+    return '';
+  }
+
   openInventory(): void {
     this.snackBar.open('Opening Inventory Management...', 'Close', { duration: 3000 });
-    // this.router.navigate(['/inventory']);
   }
 
   openReports(): void {
     this.snackBar.open('Opening Reports...', 'Close', { duration: 3000 });
-    // this.router.navigate(['/reports']);
   }
 
   openDispatch(): void {
     this.snackBar.open('Opening Dispatch Management...', 'Close', { duration: 3000 });
-    // this.router.navigate(['/dispatch']);
   }
 
   openReceive(): void {
     this.snackBar.open('Opening Receive Goods...', 'Close', { duration: 3000 });
-    // this.router.navigate(['/receive']);
   }
+
   openAddStaff(): void {
     if (this.warehouses.length > 0) {
       this.manageStaff(this.warehouses[0]);
@@ -1187,6 +1485,7 @@ refreshStaffList(): void {
       this.snackBar.open('No warehouse assigned to you', 'Close', { duration: 3000 });
     }
   }
+
   openAddProduct(): void {
     this.snackBar.open('Opening Add Product form...', 'Close', { duration: 2000 });
     this.router.navigate(['/products']);
@@ -1196,11 +1495,28 @@ refreshStaffList(): void {
     this.snackBar.open('Opening Add Category form...', 'Close', { duration: 2000 });
     this.router.navigate(['/categories']);
   }
-  deleteStore(store: any){
 
+  deleteStore(store: any): void {
+    if (confirm(`Are you sure you want to delete store "${store.store_name}"?`)) {
+      // this.storeService.deleteStore(store.store_id).subscribe({
+      //   next: (res: any) => {
+      //     if (res.status) {
+      //       this.snackBar.open('Store deleted successfully', 'Close', { duration: 3000 });
+      //       this.loadallstores();
+      //       this.cdr.detectChanges();
+      //     } else {
+      //       this.snackBar.open(res.message || 'Failed to delete store', 'Close', { duration: 3000 });
+      //     }
+      //   },
+      //   error: (error) => {
+      //     console.error('Error deleting store:', error);
+      //     this.snackBar.open('Error deleting store. Please try again.', 'Close', { duration: 3000 });
+      //   }
+      // });
+    }
   }
 
-  loadallstores(){
+  loadallstores(): void {
     this.storeService.getStoreDetails().subscribe({
       next: (res: any) => {
         if (res.status) {
@@ -1219,5 +1535,23 @@ refreshStaffList(): void {
       }
     });
   }
-}
+  // Add this method in the Warehouses class
 
+// ✅ Get status color for timeline dots
+getStatusColor(status: string): string {
+  const colors: { [key: string]: string } = {
+    'Draft': '#94a3b8',
+    'Submitted': '#3b82f6',
+    'Under Review': '#f59e0b',
+    'Need More Information': '#8b5cf6',
+    'Approved': '#22c55e',
+    'In Progress': '#06b6d4',
+    'Store Creation In Progress': '#06b6d4',
+    'Store Created': '#16a34a',
+    'Completed': '#16a34a',
+    'Rejected': '#ef4444',
+    'Cancelled': '#64748b'
+  };
+  return colors[status] || '#94a3b8';
+}
+}

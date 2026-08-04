@@ -12,6 +12,7 @@ import { Warehouses } from '../components/warehouses/warehouses';
 import { Purchasein } from '../components/purchasein/purchasein';
 import { Purchaseout } from '../components/purchaseout/purchaseout';
 import { Landingpage } from '../components/landingpage/landingpage';
+import { Approvals } from '../components/approvals/approvals';
 
 export const routes: Routes = [
     { path: '', redirectTo: 'login', pathMatch: 'full' },
@@ -30,7 +31,8 @@ export const routes: Routes = [
             {path: 'warehouse',component:Warehouses},
             {path: 'purchasein',component: Purchasein},
             {path: 'purchaseout',component: Purchaseout},
-            {path: 'landingpage',component:Landingpage}
+            {path: 'landingpage',component:Landingpage},
+            {path: 'approvals', component: Approvals}
         ]
     }
 ];

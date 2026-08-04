@@ -46,5 +46,11 @@ export class WarehouseService{
     getStaffCount(warehouse_id: number){
         return this.api.get(`/getstaffcount/${warehouse_id}`);
     }
+    toggleStaffS(payload: any){
+        return this.api.put("/toggle",payload)
+    }
+    deleteStaff(payload: any){
+        return this.api.put("/deletestaff",payload)
+    }
 }
 
