@@ -1,7 +1,7 @@
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 from datetime import datetime
-from app.models.storesModels.stores import StoreRequestResponse
+from app.models.storesModels.stores import StoreRequestResponse,CreateRequestResponse
 from app.db_models import TStores,TStoreOnboardingRequest
 
 def get_all_stores(db: Session):
@@ -103,7 +103,7 @@ def create_staff_request(request: StoreRequestResponse, db: Session):
 
             justification = request.business_justification,
 
-            request_status = request.status,
+            request_status = request.request_status,
 
             created_by = request.created_by,
 
@@ -126,6 +126,147 @@ def create_staff_request(request: StoreRequestResponse, db: Session):
 
     except Exception as e:
         db.rollback()
+        return {
+            "status": False,
+            "message": str(e)
+        }
+
+
+def create_store(request: CreateRequestResponse, db: Session):
+    print("Create Store is calling...")
+
+    try:
+
+        # Check Duplicate Store
+        existing_store = (
+            db.query(TStores)
+            .filter(
+                TStores.store_name == request.store_name,
+                TStores.warehouse_id == request.warehouse_id,
+                TStores.is_deleted == False
+            )
+            .first()
+        )
+
+        if existing_store:
+            return {
+                "status": False,
+                "message": "Store already exists."
+            }
+
+        # Generate Store Code
+        last_store = (
+            db.query(TStores.store_id)
+            .order_by(TStores.store_id.desc())
+            .first()
+        )
+
+        next_id = (last_store[0] + 1) if last_store else 1
+        store_code = f"STR-{next_id:05d}"
+
+        # Create Store
+        store = TStores(
+
+            store_name=request.store_name,
+            display_name=request.display_name,
+            store_code=store_code,
+            store_type=request.store_type,
+            business_type=request.business_type,
+            description=request.description,
+
+            warehouse_id=request.warehouse_id,
+            store_manager_id=request.store_manager_id,
+
+            owner_name=request.owner_name,
+            owner_email=request.owner_email,
+            owner_mobile=request.owner_mobile,
+            alternate_mobile=request.alternate_mobile,
+            username=request.username,
+
+            contact_person=request.contact_person,
+            contact_number=request.contact_number,
+            email=request.email,
+
+            address_line1=request.address_line1,
+            address_line2=request.address_line2,
+            area=request.area,
+            landmark=request.landmark,
+            city=request.city,
+            district=request.district,
+            state=request.state,
+            country=request.country,
+            pincode=request.pincode,
+
+            latitude=request.latitude,
+            longitude=request.longitude,
+
+            delivery_radius=request.delivery_radius,
+            delivery_available=request.delivery_available,
+            pickup_available=request.pickup_available,
+
+            minimum_order=request.minimum_order,
+            delivery_charge=request.delivery_charge,
+            free_delivery_above=request.free_delivery_above,
+
+            opening_date=request.expected_opening_date,
+            opening_time=request.opening_time,
+            closing_time=request.closing_time,
+            operating_hours=request.operating_hours,
+            weekly_off=request.weekly_off,
+            is_24x7=request.is_24x7,
+
+            gst_enabled=request.gst_enabled,
+            payment_methods=request.payment_methods,
+            bank_account=request.bank_account,
+
+            visible_to_customers=request.visible_to_customers,
+            accept_online_orders=request.accept_online_orders,
+            auto_accept_orders=request.auto_accept_orders,
+            return_policy=request.return_policy,
+
+            request_id=request.request_id,
+            request_number=request.request_number,
+
+            is_active=request.is_active,
+            is_deleted=request.is_deleted,
+
+            created_by=request.created_by,
+            created_date=request.created_date,
+            modified_by=request.modified_by,
+            modified_date=request.modified_date
+        )
+
+        db.add(store)
+        db.flush()
+
+        # Update Onboarding Request
+        onboarding_request = (
+            db.query(TStoreOnboardingRequest)
+            .filter(
+                TStoreOnboardingRequest.request_id == request.request_id
+            )
+            .first()
+        )
+
+        if onboarding_request:
+            onboarding_request.store_id = store.store_id
+            onboarding_request.request_status = 7      # Completed
+            onboarding_request.modified_by = request.modified_by
+            onboarding_request.modified_date = datetime.now()
+
+        db.commit()
+        db.refresh(store)
+
+        return {
+            "status": True,
+            "message": "Store created successfully.",
+            "store_id": store.store_id,
+            "store_code": store.store_code
+        }
+
+    except Exception as e:
+        db.rollback()
+
         return {
             "status": False,
             "message": str(e)

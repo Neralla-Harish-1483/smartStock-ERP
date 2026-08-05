@@ -1,1478 +1,662 @@
-import { Component, OnInit, signal, WritableSignal, inject } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef, signal, WritableSignal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { MatStepperModule } from '@angular/material/stepper';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
-import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatRadioModule } from '@angular/material/radio';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
-import { MatDatepickerModule } from '@angular/material/datepicker';
-import { MatNativeDateModule } from '@angular/material/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { GetLoginFromTokenService } from '../../services/auth.service';
 import { StoreService } from '../../services/stores/store_service';
 import { WarehouseService } from '../../services/warehouses/warehouses';
+import { OnboardingService } from '../../services/onboarding/onbaording';
 
 // ============================================
 // INTERFACES
 // ============================================
-export interface FormField {
-  key: string;
-  label: string;
-  type: 'text' | 'email' | 'password' | 'number' | 'tel' | 'textarea' | 'select' | 'checkbox' | 'radio' | 'date' | 'file' | 'hidden';
-  required?: boolean;
-  placeholder?: string;
-  options?: { label: string; value: any }[];
-  defaultValue?: any;
-  validation?: (value: any) => string | null;
-  disabled?: boolean;
-  hint?: string;
-  class?: string;
-  icon?: string;
-  multiple?: boolean;
-  accept?: string;
-}
-
-export interface FormSection {
-  id: string;
-  title: string;
-  subtitle: string;
-  icon: string;
-  fields: FormField[];
-  step: number;
-}
-
-export interface OnboardingData {
-  [key: string]: any;
-}
-
-export interface StoreOnboardingData {
-  action: string;
+export interface OnboardingRequest {
   request_id: number;
   request_number: string;
-  store_name: string;
-  store_type: string;
+  request_type: 'STORE' | 'WAREHOUSE';
+  store_name?: string | null;
+  warehouse_name?: string | null;
+  store_type?: string | null;
+  warehouse_type?: string | null;
+  warehouse_id?: number | null;
+  status: string;
+  request_status: number;
+  requested_by: number;
+  requested_date: string;
+  expected_opening_date?: string | null;
+  opening_date?: string | null;
+  progress: number;
   contact_person: string;
   contact_number: string;
   email: string;
   address_line1: string;
-  address_line2?: string;
+  address_line2?: string | null;
   city: string;
   state: string;
   country: string;
   pincode: string;
-  latitude?: string;
-  longitude?: string;
-  expected_opening_date: string;
-  operating_hours: string;
-  justification: string;
-  warehouse_id: number;
+  latitude?: string | null;
+  longitude?: string | null;
+  operating_hours?: string | null;
+  justification?: string | null;
+  admin_remarks?: string | null;
+  created_by: number;
+  created_date: string;
+  modified_by?: number | null;
+  modified_date?: string | null;
+}
+
+export interface Stats {
+  pending: number;
+  inProgress: number;
+  completed: number;
+  rejected: number;
+  needMoreInfo: number;
+  total: number;
 }
 
 @Component({
   selector: 'app-onboarding',
-  imports: [
-    CommonModule,
-    FormsModule,
-    MatStepperModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatSelectModule,
-    MatCheckboxModule,
-    MatRadioModule,
-    MatButtonModule,
-    MatIconModule,
-    MatDatepickerModule,
-    MatNativeDateModule
-  ],
+  imports: [CommonModule, FormsModule],
   templateUrl: './onboarding.html',
   styleUrl: './onboarding.css',
 })
 export class Onboarding implements OnInit {
-  // Current step
-  currentStep: WritableSignal<number> = signal(0);
-  totalSteps = 6;
+  // ============================================
+  // STATE
+  // ============================================
+  
+  // Queue Data
+  onboardingRequests: OnboardingRequest[] = [];
+  filteredRequests: OnboardingRequest[] = [];
+  
+  // Selected Request
+  selectedRequest: OnboardingRequest | null = null;
+  showFormView: boolean = false;
+  isViewOnly: boolean = false;
+  
+  // UI State
+  isLoading: boolean = false;
+  isSubmitting: boolean = false;
+  
+  // Filters
+  searchTerm: string = '';
+  filterType: string = 'all';
+  filterStatus: string = 'all';
+  dateFrom: string = '';
+  dateTo: string = '';
+  
+  // Pagination
+  currentPage: number = 1;
+  pageSize: number = 10;
+  totalItems: number = 0;
+  
+  // Statistics
+  stats: Stats = {
+    pending: 0,
+    inProgress: 0,
+    completed: 0,
+    rejected: 0,
+    needMoreInfo: 0,
+    total: 0
+  };
 
-  // Form data
-  formData: OnboardingData = {};
+  // Form Data
+  formData: any = {};
 
-  // Form sections configuration
-  formSections: FormSection[] = [];
+  // Math reference for template
+  Math: any = Math;
 
-  // Validation errors
-  errors: { [key: string]: string } = {};
-
-  // Loading state
-  isSubmitting = false;
-  isApproved = false;
-
-  // User Role
-  userRoleId: number = 0;
-  isStoreOnboarding: boolean = false;
-  isWarehouseOnboarding: boolean = false;
-
-  // Onboarding data from localStorage
-  private onboardingData: StoreOnboardingData | null = null;
-
+  // ============================================
+  // CONSTRUCTOR
+  // ============================================
   constructor(
     private router: Router,
     private snackBar: MatSnackBar,
+    private cdr: ChangeDetectorRef,
     private authService: GetLoginFromTokenService,
     private storeService: StoreService,
-    private warehouseService: WarehouseService
+    private warehouseService: WarehouseService,
+    private onboardService: OnboardingService
   ) {}
 
+  // ============================================
+  // LIFECYCLE
+  // ============================================
   ngOnInit(): void {
-    this.checkLocalStorageData();
-    this.getUserRole();
-    this.initializeFormSections();
-    this.initializeFormData();
-    this.autofillFormData();
+    this.loadOnboardingRequests();
   }
 
-  /**
-   * Check if there's onboarding data in localStorage
-   */
-  private checkLocalStorageData(): void {
-    const action = localStorage.getItem('onboardingAction');
-    const data = localStorage.getItem('onboardingData');
+  // ============================================
+  // DATA LOADING
+  // ============================================
+  
+  loadOnboardingRequests(): void {
+    this.isLoading = true;
+    this.cdr.detectChanges();
     
-    if (action === 'store' && data) {
-      try {
-        this.onboardingData = JSON.parse(data);
-        this.isStoreOnboarding = true;
-        console.log('Store onboarding data found:', this.onboardingData);
-      } catch (e) {
-        console.error('Error parsing onboarding data:', e);
-        this.onboardingData = null;
+    // Get store requests from API
+    this.onboardService.onboardingRequest().subscribe({
+      next: (res: any) => {
+        if (res.status && res.data) {
+          this.onboardingRequests = this.mapApiResponseToRequests(res.data);
+          this.updateStats();
+          this.applyFilters();
+          this.isLoading = false;
+          // Force change detection
+          this.cdr.detectChanges();
+        } else {
+          this.snackBar.open('No onboarding requests found', 'Close', { duration: 3000 });
+          this.isLoading = false;
+          this.cdr.detectChanges();
+        }
+      },
+      error: (error) => {
+        console.error('Error loading onboarding requests:', error);
+        this.snackBar.open('Error loading requests. Please try again.', 'Close', { duration: 3000 });
+        this.isLoading = false;
+        // Load mock data for demo
+        this.loadMockData();
+        this.cdr.detectChanges();
       }
-    } else {
-      // Clear if no valid data
-      localStorage.removeItem('onboardingAction');
-      localStorage.removeItem('onboardingData');
-    }
-  }
-
-  /**
-   * Get user role from token
-   */
-  getUserRole(): void {
-    const currentUser = this.authService.currentUser();
-    if (currentUser) {
-      this.userRoleId = currentUser.role_id || 0;
-      // If we have onboarding data, force store onboarding
-      if (this.onboardingData) {
-        this.isStoreOnboarding = true;
-        this.isWarehouseOnboarding = false;
-      } else {
-        this.isStoreOnboarding = this.userRoleId === 5;
-        this.isWarehouseOnboarding = [1, 2, 3].includes(this.userRoleId);
-      }
-      console.log('User Role ID:', this.userRoleId);
-      console.log('Store Onboarding:', this.isStoreOnboarding);
-      console.log('Warehouse Onboarding:', this.isWarehouseOnboarding);
-      console.log('Has Onboarding Data:', !!this.onboardingData);
-    }
-  }
-
-  /**
-   * Initialize form sections based on user role
-   */
-  private initializeFormSections(): void {
-    if (this.isStoreOnboarding) {
-      this.formSections = this.getStoreOnboardingSections();
-      this.totalSteps = 6;
-    } else if (this.isWarehouseOnboarding) {
-      this.formSections = this.getWarehouseOnboardingSections();
-      this.totalSteps = 4;
-    } else {
-      // Default fallback
-      this.formSections = this.getStoreOnboardingSections();
-      this.totalSteps = 6;
-    }
-  }
-
-  /**
-   * Initialize form data with default values
-   */
-  private initializeFormData(): void {
-    this.formSections.forEach(section => {
-      section.fields.forEach(field => {
-        if (field.defaultValue !== undefined) {
-          this.formData[field.key] = field.defaultValue;
-        }
-        if (field.type === 'file') {
-          this.formData[field.key] = null;
-        }
-        if (field.key === 'storeCode') {
-          this.formData['storeCode'] = this.generateStoreCode();
-        }
-        if (field.key === 'warehouseCode') {
-          this.formData['warehouseCode'] = this.generateWarehouseCode();
-        }
-      });
     });
   }
 
-  /**
-   * Auto-fill form data from localStorage
-   */
-  private autofillFormData(): void {
-    if (!this.onboardingData) return;
-
-    console.log('Auto-filling form with data:', this.onboardingData);
-
-    // Map store data to form fields
-    const mapping: { [key: string]: string } = {
-      'storeName': 'store_name',
-      'storeType': 'store_type',
-      'ownerName': 'contact_person',
-      'ownerMobile': 'contact_number',
-      'ownerEmail': 'email',
-      'addressLine1': 'address_line1',
-      'addressLine2': 'address_line2',
-      'city': 'city',
-      'state': 'state',
-      'country': 'country',
-      'pincode': 'pincode',
-      'latitude': 'latitude',
-      'longitude': 'longitude',
-      'operatingHours': 'operating_hours',
-      'openingTime': 'opening_time',
-      'closingTime': 'closing_time',
-      'expectedOpeningDate': 'expected_opening_date'
+  mapApiResponseToRequests(data: any[]): OnboardingRequest[] {
+    const statusMap: { [key: number]: string } = {
+      1: 'Draft',
+      2: 'Submitted',
+      3: 'Under Review',
+      4: 'Need More Information',
+      5: 'Approved',
+      6: 'In Progress',
+      7: 'Completed',
+      8: 'Rejected',
+      9: 'Cancelled'
     };
 
-    // Fill the form data
-    Object.keys(mapping).forEach(formKey => {
-      const dataKey = mapping[formKey];
-      if (this.onboardingData && this.onboardingData[dataKey as keyof StoreOnboardingData] !== undefined) {
-        const value = this.onboardingData[dataKey as keyof StoreOnboardingData];
-        if (value !== null && value !== '') {
-          this.formData[formKey] = value;
-          console.log(`Auto-filled ${formKey} with:`, value);
-        }
-      }
-    });
+    const progressMap: { [key: number]: number } = {
+      1: 0,
+      2: 10,
+      3: 25,
+      4: 40,
+      5: 60,
+      6: 75,
+      7: 100,
+      8: 0,
+      9: 0
+    };
 
-    // Handle special fields
-    if (this.onboardingData.store_name) {
-      this.formData['storeName'] = this.onboardingData.store_name;
-    }
-    if (this.onboardingData.contact_person) {
-      this.formData['ownerName'] = this.onboardingData.contact_person;
-    }
-    if (this.onboardingData.contact_number) {
-      this.formData['ownerMobile'] = this.onboardingData.contact_number;
-    }
-    if (this.onboardingData.email) {
-      this.formData['ownerEmail'] = this.onboardingData.email;
-    }
-
-    // Set store type
-    if (this.onboardingData.store_type) {
-      this.formData['businessType'] = this.onboardingData.store_type;
-    }
-
-    // Extract opening and closing time from operating_hours
-    if (this.onboardingData.operating_hours) {
-      const hours = this.onboardingData.operating_hours;
-      if (hours.includes(' - ')) {
-        const parts = hours.split(' - ');
-        if (parts.length === 2) {
-          this.formData['openingTime'] = parts[0].trim();
-          this.formData['closingTime'] = parts[1].trim();
-        }
-      } else {
-        this.formData['operatingHours'] = hours;
-      }
-    }
-
-    // Set expected opening date
-    if (this.onboardingData.expected_opening_date) {
-      this.formData['openingDate'] = this.onboardingData.expected_opening_date;
-      this.formData['expectedOpeningDate'] = this.onboardingData.expected_opening_date;
-    }
-
-    // Set justification as description
-    if (this.onboardingData.justification) {
-      this.formData['description'] = this.onboardingData.justification;
-    }
-
-    // Set warehouse_id
-    if (this.onboardingData.warehouse_id) {
-      this.formData['warehouseId'] = this.onboardingData.warehouse_id;
-    }
-
-    // Set request number
-    if (this.onboardingData.request_number) {
-      this.formData['requestNumber'] = this.onboardingData.request_number;
-    }
-
-    console.log('Form data after autofill:', this.formData);
+    return data.map((item: any) => ({
+      request_id: item.request_id,
+      request_number: item.request_number,
+      request_type: 'STORE',
+      store_name: item.store_name || null,
+      store_type: item.store_type || null,
+      warehouse_id: item.warehouse_id || null,
+      status: statusMap[item.request_status] || 'Submitted',
+      request_status: item.request_status,
+      requested_by: item.requested_by,
+      requested_date: item.created_date,
+      expected_opening_date: item.expected_opening_date || null,
+      progress: progressMap[item.request_status] || 0,
+      contact_person: item.contact_person || '',
+      contact_number: item.contact_number || '',
+      email: item.email || '',
+      address_line1: item.address_line1 || '',
+      address_line2: item.address_line2 || null,
+      city: item.city || '',
+      state: item.state || '',
+      country: item.country || 'India',
+      pincode: item.pincode || '',
+      latitude: item.latitude || null,
+      longitude: item.longitude || null,
+      operating_hours: item.operating_hours || null,
+      justification: item.justification || null,
+      admin_remarks: item.admin_remarks || null,
+      created_by: item.created_by,
+      created_date: item.created_date,
+      modified_by: item.modified_by || null,
+      modified_date: item.modified_date || null
+    }));
   }
 
-  /**
-   * Get Store Onboarding Sections (For Warehouse Manager - role_id 5)
-   */
-  private getStoreOnboardingSections(): FormSection[] {
-    return [
-      // ============================================
-      // STEP 1: Business Information
-      // ============================================
+  loadMockData(): void {
+    // Mock data for demo - using undefined instead of null
+    this.onboardingRequests = [
       {
-        id: 'business-info',
-        title: 'Business Information',
-        subtitle: 'Tell us about your store',
-        icon: 'business',
-        step: 1,
-        fields: [
-          {
-            key: 'storeName',
-            label: 'Store Name',
-            type: 'text',
-            required: true,
-            placeholder: 'e.g. ABC Super Market',
-            hint: 'Your official store name'
-          },
-          {
-            key: 'displayName',
-            label: 'Business Display Name',
-            type: 'text',
-            required: true,
-            placeholder: 'e.g. ABC Store',
-            hint: 'Name shown to customers on the marketplace'
-          },
-          {
-            key: 'businessType',
-            label: 'Business Type',
-            type: 'select',
-            required: true,
-            placeholder: 'Select business type',
-            options: [
-              { label: 'Grocery', value: 'grocery' },
-              { label: 'Pharmacy', value: 'pharmacy' },
-              { label: 'Electronics', value: 'electronics' },
-              { label: 'Bakery', value: 'bakery' },
-              { label: 'Restaurant', value: 'restaurant' },
-              { label: 'Clothing', value: 'clothing' },
-              { label: 'Hardware', value: 'hardware' },
-              { label: 'Furniture', value: 'furniture' },
-              { label: 'Books', value: 'books' },
-              { label: 'Retail Store', value: 'Retail Store' },
-              { label: 'Wholesale Store', value: 'Wholesale Store' },
-              { label: 'Other', value: 'other' }
-            ]
-          },
-          {
-            key: 'storeCode',
-            label: 'Store Code',
-            type: 'text',
-            required: false,
-            disabled: true,
-            placeholder: 'Auto-generated'
-          },
-          {
-            key: 'description',
-            label: 'Store Description',
-            type: 'textarea',
-            required: false,
-            placeholder: 'Describe your store...',
-            hint: 'Brief description about your store'
-          }
-        ]
+        request_id: 21,
+        request_number: 'SOR-000021',
+        request_type: 'STORE',
+        store_name: 'ABC Retail Store',
+        store_type: 'Retail Store',
+        warehouse_id: 8,
+        status: 'Pending Onboarding',
+        request_status: 2,
+        requested_by: 4,
+        requested_date: '2026-08-04T10:30:00',
+        expected_opening_date: '2026-08-15',
+        progress: 0,
+        contact_person: 'Harish Kumar',
+        contact_number: '9876543210',
+        email: 'harish@example.com',
+        address_line1: '123 Main Road',
+        address_line2: 'Near City Center',
+        city: 'Bangalore',
+        state: 'Karnataka',
+        country: 'India',
+        pincode: '560001',
+        latitude: '12.9716',
+        longitude: '77.5946',
+        operating_hours: '09:00 AM - 09:00 PM',
+        justification: 'Customer demand is increasing in Bangalore city.',
+        admin_remarks: undefined,
+        created_by: 4,
+        created_date: '2026-08-04T10:30:00'
       },
-
-      // ============================================
-      // STEP 2: Owner & Login Information
-      // ============================================
       {
-        id: 'owner-info',
-        title: 'Owner & Login Details',
-        subtitle: 'Who owns this store?',
-        icon: 'person',
-        step: 2,
-        fields: [
-          {
-            key: 'ownerName',
-            label: 'Owner Name',
-            type: 'text',
-            required: true,
-            placeholder: 'Full name of the owner'
-          },
-          {
-            key: 'ownerEmail',
-            label: 'Email Address',
-            type: 'email',
-            required: true,
-            placeholder: 'owner@business.com',
-            validation: (value) => {
-              if (value && !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(value)) {
-                return 'Please enter a valid email address';
-              }
-              return null;
-            }
-          },
-          {
-            key: 'ownerMobile',
-            label: 'Mobile Number',
-            type: 'tel',
-            required: true,
-            placeholder: '9876543210',
-            validation: (value) => {
-              if (value && !/^[0-9]{10}$/.test(value)) {
-                return 'Please enter a valid 10-digit mobile number';
-              }
-              return null;
-            }
-          },
-          {
-            key: 'alternateMobile',
-            label: 'Alternate Mobile',
-            type: 'tel',
-            required: false,
-            placeholder: '9876543211'
-          },
-          {
-            key: 'username',
-            label: 'Username',
-            type: 'text',
-            required: true,
-            placeholder: 'Auto-generated or custom username',
-            hint: 'Used for login access'
-          },
-          {
-            key: 'temporaryPassword',
-            label: 'Temporary Password',
-            type: 'password',
-            required: false,
-            disabled: true,
-            placeholder: 'Auto-generated',
-            hint: 'Will be sent via email after approval'
-          }
-        ]
+        request_id: 23,
+        request_number: 'SOR-000023',
+        request_type: 'STORE',
+        store_name: 'Sree Vinayaka Medical Agency',
+        store_type: 'Retail Store',
+        warehouse_id: 8,
+        status: 'In Progress',
+        request_status: 6,
+        requested_by: 4,
+        requested_date: '2026-08-04T14:53:00',
+        expected_opening_date: '2026-08-12',
+        progress: 62,
+        contact_person: 'Neralla Harish',
+        contact_number: '9988776655',
+        email: 'nerellaharish1483@gmail.com',
+        address_line1: '8/646, Giddangi Street',
+        address_line2: 'Proddatur',
+        city: 'Proddatur',
+        state: 'Andhra Pradesh',
+        country: 'India',
+        pincode: '516360',
+        latitude: undefined,
+        longitude: undefined,
+        operating_hours: undefined,
+        justification: 'Expanding Medical Agency',
+        admin_remarks: undefined,
+        created_by: 4,
+        created_date: '2026-08-04T14:53:00'
       },
-
-      // ============================================
-      // STEP 3: Store Address & Location
-      // ============================================
       {
-        id: 'address-location',
-        title: 'Address & Location',
-        subtitle: 'Where is your store located?',
-        icon: 'location_on',
-        step: 3,
-        fields: [
-          {
-            key: 'addressLine1',
-            label: 'Address Line 1',
-            type: 'text',
-            required: true,
-            placeholder: 'Shop #123, Main Road'
-          },
-          {
-            key: 'addressLine2',
-            label: 'Address Line 2',
-            type: 'text',
-            required: false,
-            placeholder: 'Near City Center'
-          },
-          {
-            key: 'area',
-            label: 'Area / Locality',
-            type: 'text',
-            required: true,
-            placeholder: 'Downtown'
-          },
-          {
-            key: 'landmark',
-            label: 'Landmark',
-            type: 'text',
-            required: false,
-            placeholder: 'Near City Hospital'
-          },
-          {
-            key: 'city',
-            label: 'City',
-            type: 'text',
-            required: true,
-            placeholder: 'Mumbai'
-          },
-          {
-            key: 'district',
-            label: 'District',
-            type: 'text',
-            required: true,
-            placeholder: 'Mumbai'
-          },
-          {
-            key: 'state',
-            label: 'State',
-            type: 'text',
-            required: true,
-            placeholder: 'Maharashtra'
-          },
-          {
-            key: 'country',
-            label: 'Country',
-            type: 'text',
-            required: true,
-            placeholder: 'India',
-            defaultValue: 'India'
-          },
-          {
-            key: 'pincode',
-            label: 'Pincode',
-            type: 'number',
-            required: true,
-            placeholder: '400001'
-          },
-          {
-            key: 'latitude',
-            label: 'Latitude',
-            type: 'number',
-            required: false,
-            placeholder: '17.3912',
-            hint: 'For delivery services'
-          },
-          {
-            key: 'longitude',
-            label: 'Longitude',
-            type: 'number',
-            required: false,
-            placeholder: '78.4744',
-            hint: 'For delivery services'
-          },
-          {
-            key: 'deliveryRadius',
-            label: 'Delivery Radius (KM)',
-            type: 'number',
-            required: true,
-            placeholder: '5',
-            defaultValue: 5
-          }
-        ]
-      },
-
-      // ============================================
-      // STEP 4: Business Details & Documents
-      // ============================================
-      {
-        id: 'business-details',
-        title: 'Business Details & Documents',
-        subtitle: 'Licenses and verification',
-        icon: 'verified',
-        step: 4,
-        fields: [
-          {
-            key: 'gstNumber',
-            label: 'GST Number',
-            type: 'text',
-            required: false,
-            placeholder: '22AAAAA0000A1Z5',
-            hint: 'Required for billing'
-          },
-          {
-            key: 'panNumber',
-            label: 'PAN Number',
-            type: 'text',
-            required: false,
-            placeholder: 'AAAAA0000A'
-          },
-          {
-            key: 'fssaiLicense',
-            label: 'FSSAI License',
-            type: 'text',
-            required: false,
-            placeholder: '11234567890123',
-            hint: 'Required for food/grocery stores'
-          },
-          {
-            key: 'drugLicense',
-            label: 'Drug License',
-            type: 'text',
-            required: false,
-            placeholder: 'DL-12345',
-            hint: 'Required for pharmacies'
-          },
-          {
-            key: 'tradeLicense',
-            label: 'Trade License',
-            type: 'text',
-            required: false,
-            placeholder: 'TL-12345'
-          },
-          {
-            key: 'shopPhoto',
-            label: 'Shop Photo',
-            type: 'file',
-            required: true,
-            accept: 'image/*',
-            hint: 'Upload a photo of your store front'
-          },
-          {
-            key: 'ownerPhoto',
-            label: 'Owner Photo',
-            type: 'file',
-            required: true,
-            accept: 'image/*',
-            hint: 'Upload a passport size photo'
-          },
-          {
-            key: 'gstCertificate',
-            label: 'GST Certificate',
-            type: 'file',
-            required: false,
-            accept: '.pdf,.jpg,.png',
-            hint: 'PDF or image format'
-          },
-          {
-            key: 'addressProof',
-            label: 'Address Proof',
-            type: 'file',
-            required: true,
-            accept: '.pdf,.jpg,.png',
-            hint: 'Electricity bill, Rent agreement, etc.'
-          }
-        ]
-      },
-
-      // ============================================
-      // STEP 5: Store Configuration
-      // ============================================
-      {
-        id: 'store-config',
-        title: 'Store Configuration',
-        subtitle: 'Working hours, delivery & payment settings',
-        icon: 'settings',
-        step: 5,
-        fields: [
-          {
-            key: 'openingTime',
-            label: 'Opening Time',
-            type: 'text',
-            required: true,
-            placeholder: '09:00 AM'
-          },
-          {
-            key: 'closingTime',
-            label: 'Closing Time',
-            type: 'text',
-            required: true,
-            placeholder: '09:00 PM'
-          },
-          {
-            key: 'weeklyOff',
-            label: 'Weekly Off',
-            type: 'select',
-            required: false,
-            options: [
-              { label: 'No Weekly Off', value: 'none' },
-              { label: 'Sunday', value: 'sunday' },
-              { label: 'Monday', value: 'monday' },
-              { label: 'Tuesday', value: 'tuesday' },
-              { label: 'Wednesday', value: 'wednesday' },
-              { label: 'Thursday', value: 'thursday' },
-              { label: 'Friday', value: 'friday' },
-              { label: 'Saturday', value: 'saturday' }
-            ]
-          },
-          {
-            key: 'is24x7',
-            label: '24x7 Store',
-            type: 'radio',
-            required: true,
-            defaultValue: false,
-            options: [
-              { label: 'Yes', value: true },
-              { label: 'No', value: false }
-            ]
-          },
-          {
-            key: 'deliveryAvailable',
-            label: 'Delivery Available',
-            type: 'radio',
-            required: true,
-            defaultValue: true,
-            options: [
-              { label: 'Yes', value: true },
-              { label: 'No', value: false }
-            ]
-          },
-          {
-            key: 'pickupAvailable',
-            label: 'Pickup Available',
-            type: 'radio',
-            required: true,
-            defaultValue: true,
-            options: [
-              { label: 'Yes', value: true },
-              { label: 'No', value: false }
-            ]
-          },
-          {
-            key: 'minimumOrder',
-            label: 'Minimum Order (₹)',
-            type: 'number',
-            required: false,
-            placeholder: '100'
-          },
-          {
-            key: 'deliveryCharge',
-            label: 'Delivery Charge (₹)',
-            type: 'number',
-            required: false,
-            placeholder: '30'
-          },
-          {
-            key: 'freeDeliveryAbove',
-            label: 'Free Delivery Above (₹)',
-            type: 'number',
-            required: false,
-            placeholder: '500'
-          },
-          {
-            key: 'gstEnabled',
-            label: 'GST Enabled',
-            type: 'radio',
-            required: true,
-            defaultValue: true,
-            options: [
-              { label: 'Yes', value: true },
-              { label: 'No', value: false }
-            ]
-          },
-          {
-            key: 'paymentMethods',
-            label: 'Payment Methods Accepted',
-            type: 'select',
-            required: true,
-            multiple: true,
-            options: [
-              { label: 'Cash', value: 'cash' },
-              { label: 'UPI', value: 'upi' },
-              { label: 'Credit Card', value: 'credit_card' },
-              { label: 'Debit Card', value: 'debit_card' },
-              { label: 'Net Banking', value: 'net_banking' },
-              { label: 'Wallet', value: 'wallet' }
-            ]
-          },
-          {
-            key: 'bankAccount',
-            label: 'Bank Account Details',
-            type: 'textarea',
-            required: false,
-            placeholder: 'Account Holder Name, Bank Name, Account Number, IFSC Code'
-          }
-        ]
-      },
-
-      // ============================================
-      // STEP 6: Marketplace & Review
-      // ============================================
-      {
-        id: 'marketplace-review',
-        title: 'Marketplace Settings & Review',
-        subtitle: 'Finalize and submit for approval',
-        icon: 'storefront',
-        step: 6,
-        fields: [
-          {
-            key: 'visibleToCustomers',
-            label: 'Visible to Customers',
-            type: 'radio',
-            required: true,
-            defaultValue: true,
-            options: [
-              { label: 'Yes (Show on marketplace)', value: true },
-              { label: 'No (Hidden from customers)', value: false }
-            ]
-          },
-          {
-            key: 'acceptOnlineOrders',
-            label: 'Accept Online Orders',
-            type: 'radio',
-            required: true,
-            defaultValue: true,
-            options: [
-              { label: 'Yes', value: true },
-              { label: 'No', value: false }
-            ]
-          },
-          {
-            key: 'autoAcceptOrders',
-            label: 'Auto Accept Orders',
-            type: 'radio',
-            required: true,
-            defaultValue: true,
-            options: [
-              { label: 'Yes (Auto accept all orders)', value: true },
-              { label: 'No (Manual confirmation required)', value: false }
-            ]
-          },
-          {
-            key: 'returnPolicy',
-            label: 'Return Policy',
-            type: 'textarea',
-            required: false,
-            placeholder: 'Describe your return policy...'
-          },
-          {
-            key: 'agreeTerms',
-            label: 'I agree to the Terms of Service and Privacy Policy',
-            type: 'checkbox',
-            required: true,
-            defaultValue: false
-          }
-        ]
+        request_id: 25,
+        request_number: 'SOR-000025',
+        request_type: 'STORE',
+        store_name: 'Sai Baba Wholesale Store',
+        store_type: 'Wholesale Store',
+        warehouse_id: 8,
+        status: 'Completed',
+        request_status: 7,
+        requested_by: 4,
+        requested_date: '2026-07-28T21:29:00',
+        expected_opening_date: '2026-08-05',
+        progress: 100,
+        contact_person: 'Neralla Harish',
+        contact_number: '9988776655',
+        email: 'nerellaharish1483@gmail.com',
+        address_line1: '8/646, Giddangi Street',
+        address_line2: undefined,
+        city: 'Proddatur',
+        state: 'Andhra Pradesh',
+        country: 'India',
+        pincode: '516360',
+        latitude: undefined,
+        longitude: undefined,
+        operating_hours: undefined,
+        justification: 'Whole store expansion',
+        admin_remarks: undefined,
+        created_by: 4,
+        created_date: '2026-07-28T21:29:00'
       }
     ];
+    this.updateStats();
+    this.applyFilters();
+    this.isLoading = false;
+    this.cdr.detectChanges();
   }
 
-  /**
-   * Get Warehouse Onboarding Sections (For Admin/Manager - role_id 1,2,3)
-   */
-  private getWarehouseOnboardingSections(): FormSection[] {
-    return [
-      // ============================================
-      // STEP 1: Warehouse Basic Information
-      // ============================================
-      {
-        id: 'warehouse-basic',
-        title: 'Warehouse Basic Information',
-        subtitle: 'Tell us about your warehouse',
-        icon: 'warehouse',
-        step: 1,
-        fields: [
-          {
-            key: 'warehouseName',
-            label: 'Warehouse Name',
-            type: 'text',
-            required: true,
-            placeholder: 'e.g. Central Warehouse',
-            hint: 'Official warehouse name'
-          },
-          {
-            key: 'warehouseCode',
-            label: 'Warehouse Code',
-            type: 'text',
-            required: false,
-            disabled: true,
-            placeholder: 'Auto-generated'
-          },
-          {
-            key: 'warehouseType',
-            label: 'Warehouse Type',
-            type: 'select',
-            required: true,
-            placeholder: 'Select warehouse type',
-            options: [
-              { label: 'Central Warehouse', value: 'Central Warehouse' },
-              { label: 'Regional Warehouse', value: 'Regional Warehouse' },
-              { label: 'Cold Storage', value: 'Cold Storage' },
-              { label: 'Distribution Center', value: 'Distribution Center' }
-            ]
-          },
-          {
-            key: 'description',
-            label: 'Description',
-            type: 'textarea',
-            required: false,
-            placeholder: 'Describe your warehouse...'
-          }
-        ]
-      },
-
-      // ============================================
-      // STEP 2: Location & Contact
-      // ============================================
-      {
-        id: 'warehouse-location',
-        title: 'Location & Contact',
-        subtitle: 'Where is your warehouse located?',
-        icon: 'location_on',
-        step: 2,
-        fields: [
-          {
-            key: 'addressLine1',
-            label: 'Address Line 1',
-            type: 'text',
-            required: true,
-            placeholder: '123 Industrial Area'
-          },
-          {
-            key: 'addressLine2',
-            label: 'Address Line 2',
-            type: 'text',
-            required: false,
-            placeholder: 'Phase 2'
-          },
-          {
-            key: 'city',
-            label: 'City',
-            type: 'text',
-            required: true,
-            placeholder: 'Hyderabad'
-          },
-          {
-            key: 'state',
-            label: 'State',
-            type: 'text',
-            required: true,
-            placeholder: 'Telangana'
-          },
-          {
-            key: 'country',
-            label: 'Country',
-            type: 'text',
-            required: true,
-            placeholder: 'India',
-            defaultValue: 'India'
-          },
-          {
-            key: 'pincode',
-            label: 'Pincode',
-            type: 'number',
-            required: true,
-            placeholder: '500001'
-          },
-          {
-            key: 'latitude',
-            label: 'Latitude',
-            type: 'number',
-            required: false,
-            placeholder: '17.3850',
-            hint: 'For mapping and delivery'
-          },
-          {
-            key: 'longitude',
-            label: 'Longitude',
-            type: 'number',
-            required: false,
-            placeholder: '78.4867',
-            hint: 'For mapping and delivery'
-          },
-          {
-            key: 'contactPerson',
-            label: 'Contact Person',
-            type: 'text',
-            required: true,
-            placeholder: 'Ramesh Kumar'
-          },
-          {
-            key: 'contactNumber',
-            label: 'Contact Number',
-            type: 'tel',
-            required: true,
-            placeholder: '9876543210',
-            validation: (value) => {
-              if (value && !/^[0-9]{10}$/.test(value)) {
-                return 'Please enter a valid 10-digit mobile number';
-              }
-              return null;
-            }
-          },
-          {
-            key: 'email',
-            label: 'Email Address',
-            type: 'email',
-            required: false,
-            placeholder: 'warehouse@company.com',
-            validation: (value) => {
-              if (value && !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(value)) {
-                return 'Please enter a valid email address';
-              }
-              return null;
-            }
-          }
-        ]
-      },
-
-      // ============================================
-      // STEP 3: Warehouse Capacity & Facilities
-      // ============================================
-      {
-        id: 'warehouse-capacity',
-        title: 'Capacity & Facilities',
-        subtitle: 'Tell us about your warehouse capacity',
-        icon: 'storage',
-        step: 3,
-        fields: [
-          {
-            key: 'totalAreaSqft',
-            label: 'Total Area (Sqft)',
-            type: 'number',
-            required: true,
-            placeholder: '50000'
-          },
-          {
-            key: 'storageCapacity',
-            label: 'Storage Capacity',
-            type: 'number',
-            required: true,
-            placeholder: '100000',
-            hint: 'Maximum storage capacity in units'
-          },
-          {
-            key: 'storageUnit',
-            label: 'Storage Unit',
-            type: 'select',
-            required: true,
-            placeholder: 'Select storage unit',
-            options: [
-              { label: 'Square Feet', value: 'Sqft' },
-              { label: 'Racks', value: 'Rack' },
-              { label: 'Pallets', value: 'Pallet' },
-              { label: 'Tons', value: 'Ton' },
-              { label: 'Cubic Meters', value: 'Cubic Meter' }
-            ]
-          },
-          {
-            key: 'numberOfRacks',
-            label: 'Number of Racks',
-            type: 'number',
-            required: false,
-            placeholder: '200'
-          },
-          {
-            key: 'numberOfSections',
-            label: 'Number of Sections',
-            type: 'number',
-            required: false,
-            placeholder: '10'
-          },
-          {
-            key: 'temperatureControl',
-            label: 'Temperature Control',
-            type: 'radio',
-            required: true,
-            defaultValue: false,
-            options: [
-              { label: 'Yes', value: true },
-              { label: 'No', value: false }
-            ]
-          },
-          {
-            key: 'coldStorageAvailable',
-            label: 'Cold Storage Available',
-            type: 'radio',
-            required: true,
-            defaultValue: false,
-            options: [
-              { label: 'Yes', value: true },
-              { label: 'No', value: false }
-            ]
-          },
-          {
-            key: 'securityAvailable',
-            label: 'Security System Available',
-            type: 'radio',
-            required: true,
-            defaultValue: false,
-            options: [
-              { label: 'Yes', value: true },
-              { label: 'No', value: false }
-            ]
-          },
-          {
-            key: 'operatingHours',
-            label: 'Operating Hours',
-            type: 'text',
-            required: false,
-            placeholder: '9:00 AM - 6:00 PM'
-          },
-          {
-            key: 'openingDate',
-            label: 'Opening Date',
-            type: 'date',
-            required: true
-          }
-        ]
-      },
-
-      // ============================================
-      // STEP 4: Warehouse Management & Review
-      // ============================================
-      {
-        id: 'warehouse-management',
-        title: 'Management & Review',
-        subtitle: 'Assign manager and finalize',
-        icon: 'people_outline',
-        step: 4,
-        fields: [
-          {
-            key: 'warehouseManager',
-            label: 'Warehouse Manager',
-            type: 'select',
-            required: true,
-            placeholder: 'Select manager',
-            options: [
-              // Will be populated from API
-            ]
-          },
-          {
-            key: 'isActive',
-            label: 'Status',
-            type: 'radio',
-            required: true,
-            defaultValue: true,
-            options: [
-              { label: 'Active', value: true },
-              { label: 'Inactive', value: false }
-            ]
-          },
-          {
-            key: 'agreeTerms',
-            label: 'I confirm all information is correct',
-            type: 'checkbox',
-            required: true,
-            defaultValue: false
-          }
-        ]
-      }
-    ];
+  // ============================================
+  // STATISTICS
+  // ============================================
+  
+  updateStats(): void {
+    const requests = this.onboardingRequests;
+    this.stats.pending = requests.filter(r => r.request_status === 2 || r.status === 'Submitted' || r.status === 'Pending Onboarding').length;
+    this.stats.inProgress = requests.filter(r => r.request_status === 6 || r.status === 'In Progress').length;
+    this.stats.completed = requests.filter(r => r.request_status === 7 || r.status === 'Completed').length;
+    this.stats.rejected = requests.filter(r => r.request_status === 8 || r.status === 'Rejected').length;
+    this.stats.needMoreInfo = requests.filter(r => r.request_status === 4 || r.status === 'Need More Information').length;
+    this.stats.total = requests.length;
+    this.cdr.detectChanges();
   }
 
-  /**
-   * Generate Store Code
-   */
-  generateStoreCode(): string {
-    const prefix = 'ST';
-    const timestamp = Date.now().toString().slice(-4);
-    const random = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
-    return `${prefix}${timestamp}${random}`;
+  // ============================================
+  // FILTERS
+  // ============================================
+  
+  applyFilters(): void {
+    let filtered = [...this.onboardingRequests];
+    
+    // Search filter
+    if (this.searchTerm) {
+      const term = this.searchTerm.toLowerCase();
+      filtered = filtered.filter(r => 
+        r.request_number.toLowerCase().includes(term) ||
+        (r.store_name && r.store_name.toLowerCase().includes(term)) ||
+        r.contact_person.toLowerCase().includes(term) ||
+        r.city.toLowerCase().includes(term)
+      );
+    }
+    
+    // Type filter
+    if (this.filterType !== 'all') {
+      filtered = filtered.filter(r => r.request_type === this.filterType);
+    }
+    
+    // Status filter
+    if (this.filterStatus !== 'all') {
+      filtered = filtered.filter(r => r.status === this.filterStatus || 
+        (this.filterStatus === 'Pending Onboarding' && r.request_status === 2) ||
+        (this.filterStatus === 'In Progress' && r.request_status === 6) ||
+        (this.filterStatus === 'Completed' && r.request_status === 7) ||
+        (this.filterStatus === 'Rejected' && r.request_status === 8) ||
+        (this.filterStatus === 'Need More Information' && r.request_status === 4)
+      );
+    }
+    
+    // Date range
+    if (this.dateFrom) {
+      filtered = filtered.filter(r => new Date(r.requested_date) >= new Date(this.dateFrom));
+    }
+    if (this.dateTo) {
+      filtered = filtered.filter(r => new Date(r.requested_date) <= new Date(this.dateTo));
+    }
+    
+    this.filteredRequests = filtered;
+    this.totalItems = filtered.length;
+    
+    // Reset pagination
+    const totalPages = Math.ceil(this.totalItems / this.pageSize);
+    if (this.currentPage > totalPages && totalPages > 0) {
+      this.currentPage = totalPages;
+    }
+    this.cdr.detectChanges();
   }
 
-  /**
-   * Generate Warehouse Code
-   */
-  generateWarehouseCode(): string {
-    const prefix = 'WH';
-    const timestamp = Date.now().toString().slice(-4);
-    const random = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
-    return `${prefix}${timestamp}${random}`;
+  resetFilters(): void {
+    this.searchTerm = '';
+    this.filterType = 'all';
+    this.filterStatus = 'all';
+    this.dateFrom = '';
+    this.dateTo = '';
+    this.currentPage = 1;
+    this.applyFilters();
+    this.cdr.detectChanges();
   }
 
-  /**
-   * Get fields for current step
-   */
-  getCurrentFields(): FormField[] {
-    const section = this.formSections.find(s => s.step === this.currentStep() + 1);
-    return section ? section.fields : [];
-  }
-
-  /**
-   * Get current section title
-   */
-  getCurrentSectionTitle(): string {
-    const section = this.formSections.find(s => s.step === this.currentStep() + 1);
-    return section ? section.title : '';
-  }
-
-  /**
-   * Get current section subtitle
-   */
-  getCurrentSectionSubtitle(): string {
-    const section = this.formSections.find(s => s.step === this.currentStep() + 1);
-    return section ? section.subtitle : '';
-  }
-
-  /**
-   * Get current section icon
-   */
-  getCurrentSectionIcon(): string {
-    const section = this.formSections.find(s => s.step === this.currentStep() + 1);
-    return section ? section.icon : '';
-  }
-
-  /**
-   * Move to next step
-   */
-  nextStep(): void {
-    if (this.validateStep()) {
-      if (this.currentStep() < this.totalSteps - 1) {
-        this.currentStep.update(v => v + 1);
-        // Scroll to top
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+  // ============================================
+  // ACTIONS
+  // ============================================
+  
+  openOnboardingForm(request: OnboardingRequest, viewOnly: boolean = false): void {
+    this.selectedRequest = request;
+    this.showFormView = true;
+    this.isViewOnly = viewOnly;
+    
+    // Populate form data from the selected request
+    this.formData = {
+      storeName: request.store_name || '',
+      displayName: request.store_name || '',
+      businessType: request.store_type || 'Retail Store',
+      storeCode: request.request_number || '',
+      description: request.justification || '',
+      ownerName: request.contact_person || '',
+      ownerEmail: request.email || '',
+      ownerMobile: request.contact_number || '',
+      alternateMobile: '',
+      username: request.email ? request.email.split('@')[0] : '',
+      addressLine1: request.address_line1 || '',
+      addressLine2: request.address_line2 || '',
+      area: request.city || '',
+      landmark: '',
+      city: request.city || '',
+      district: request.city || '',
+      state: request.state || '',
+      country: request.country || 'India',
+      pincode: request.pincode || '',
+      latitude: request.latitude || 0,
+      longitude: request.longitude || 0,
+      deliveryRadius: 5,
+      openingTime: request.operating_hours ? request.operating_hours.split(' - ')[0] : '09:00 AM',
+      closingTime: request.operating_hours ? request.operating_hours.split(' - ')[1] : '09:00 PM',
+      weeklyOff: 'none',
+      is24x7: false,
+      deliveryAvailable: true,
+      pickupAvailable: true,
+      minimumOrder: 0,
+      deliveryCharge: 0,
+      freeDeliveryAbove: 0,
+      gstEnabled: true,
+      paymentMethods: ['cash', 'upi'],
+      bankAccount: '',
+      expectedOpeningDate: request.expected_opening_date || '',
+      visibleToCustomers: true,
+      acceptOnlineOrders: true,
+      autoAcceptOrders: true,
+      returnPolicy: '',
+      agreeTerms: false
+    };
+    
+    // Extract operating hours
+    if (request.operating_hours && request.operating_hours.includes(' - ')) {
+      const parts = request.operating_hours.split(' - ');
+      if (parts.length === 2) {
+        this.formData.openingTime = parts[0].trim();
+        this.formData.closingTime = parts[1].trim();
       }
     }
+    
+    this.snackBar.open(`Opening onboarding for ${request.store_name}`, 'Close', { duration: 2000 });
+    this.cdr.detectChanges();
   }
 
-  /**
-   * Move to previous step
-   */
-  prevStep(): void {
-    if (this.currentStep() > 0) {
-      this.currentStep.update(v => v - 1);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+  closeFormView(): void {
+    this.showFormView = false;
+    this.selectedRequest = null;
+    this.isViewOnly = false;
+    this.formData = {};
+    this.cdr.detectChanges();
+  }
+
+  submitOnboarding(): void {
+    if (this.isViewOnly) {
+      return;
     }
-  }
-
-  /**
-   * Go to specific step
-   */
-  goToStep(step: number): void {
-    if (step >= 0 && step < this.totalSteps && step <= this.currentStep()) {
-      this.currentStep.set(step);
-    }
-  }
-
-  /**
-   * Validate current step fields
-   */
-  validateStep(): boolean {
-    const fields = this.getCurrentFields();
-    let isValid = true;
-    this.errors = {};
-
-    fields.forEach(field => {
-      if (field.required) {
-        const value = this.formData[field.key];
-        if (value === undefined || value === null || value === '') {
-          this.errors[field.key] = `${field.label} is required`;
-          isValid = false;
-        }
-        if (field.type === 'checkbox' && !value) {
-          this.errors[field.key] = `${field.label} is required`;
-          isValid = false;
-        }
-        if (field.type === 'file' && !value) {
-          this.errors[field.key] = `${field.label} is required`;
-          isValid = false;
-        }
-      }
-      if (field.validation) {
-        const error = field.validation(this.formData[field.key]);
-        if (error) {
-          this.errors[field.key] = error;
-          isValid = false;
-        }
-      }
-    });
-
-    if (!isValid) {
-      this.snackBar.open('Please fill all required fields correctly', 'Close', {
-        duration: 3000,
-        panelClass: ['error-snackbar']
-      });
-    }
-
-    return isValid;
-  }
-
-  /**
-   * Handle file upload
-   */
-  onFileChange(event: any, fieldKey: string): void {
-    const file = event.target.files[0];
-    if (file) {
-      this.formData[fieldKey] = file;
-    }
-  }
-
-  /**
-   * Submit onboarding
-   */
-  onSubmit(): void {
-    if (this.validateStep()) {
-      this.isSubmitting = true;
-      
-      // Prepare data based on role
-      const payload = this.preparePayload();
-      
-      if (this.isStoreOnboarding) {
-        // Store onboarding submission
-        this.storeService.createStore(payload).subscribe({
-          next: (res: any) => {
-            this.isSubmitting = false;
-            if (res.status) {
-              this.isApproved = true;
-              // Clear localStorage after successful submission
-              localStorage.removeItem('onboardingAction');
-              localStorage.removeItem('onboardingData');
-              this.snackBar.open('🎉 Store onboarding submitted successfully!', 'Close', {
-                duration: 5000,
-                panelClass: ['success-snackbar']
-              });
-              console.log('Store Onboarding Data:', this.formData);
-            } else {
-              this.snackBar.open(res.message || 'Failed to submit store onboarding', 'Close', {
-                duration: 3000,
-                panelClass: ['error-snackbar']
-              });
-            }
-          },
-          error: (error) => {
-            this.isSubmitting = false;
-            console.error('Error submitting store:', error);
-            this.snackBar.open('Error submitting store. Please try again.', 'Close', {
-              duration: 3000,
-              panelClass: ['error-snackbar']
-            });
-          }
-        });
-      } else if (this.isWarehouseOnboarding) {
-        // Warehouse onboarding submission
-        this.warehouseService.createWarehouse(payload).subscribe({
-          next: (res: any) => {
-            this.isSubmitting = false;
-            if (res.status) {
-              this.isApproved = true;
-              this.snackBar.open('🏭 Warehouse onboarding submitted successfully!', 'Close', {
-                duration: 5000,
-                panelClass: ['success-snackbar']
-              });
-              console.log('Warehouse Onboarding Data:', this.formData);
-            } else {
-              this.snackBar.open(res.message || 'Failed to submit warehouse onboarding', 'Close', {
-                duration: 3000,
-                panelClass: ['error-snackbar']
-              });
-            }
-          },
-          error: (error) => {
-            this.isSubmitting = false;
-            console.error('Error submitting warehouse:', error);
-            this.snackBar.open('Error submitting warehouse. Please try again.', 'Close', {
-              duration: 3000,
-              panelClass: ['error-snackbar']
-            });
-          }
-        });
-      } else {
-        // Fallback - simulate API call
-        setTimeout(() => {
-          this.isSubmitting = false;
-          this.isApproved = true;
-          this.snackBar.open('🎉 Onboarding submitted successfully!', 'Close', {
-            duration: 5000,
-            panelClass: ['success-snackbar']
-          });
-          console.log('Onboarding Data:', this.formData);
-        }, 2000);
-      }
-    }
-  }
-
-  /**
-   * Prepare payload based on role
-   */
-  private preparePayload(): any {
+    
+    this.isSubmitting = true;
+    this.cdr.detectChanges();
+    
     const currentUser = this.authService.currentUser();
+    
+    // Prepare payload
     const payload: any = {
+      store_name: this.formData.storeName,
+      display_name: this.formData.displayName,
+      store_type: this.formData.businessType,
+      description: this.formData.description,
+      contact_person: this.formData.ownerName,
+      owner_email: this.formData.ownerEmail,
+      contact_number: this.formData.ownerMobile,
+      alternate_mobile: this.formData.alternateMobile,
+      username: this.formData.username,
+      address_line1: this.formData.addressLine1,
+      address_line2: this.formData.addressLine2,
+      area: this.formData.area,
+      landmark: this.formData.landmark,
+      city: this.formData.city,
+      district: this.formData.district,
+      state: this.formData.state,
+      country: this.formData.country,
+      pincode: this.formData.pincode,
+      latitude: 0,
+      longitude: 0,
+      delivery_radius: this.formData.deliveryRadius,
+      opening_time: this.formData.openingTime,
+      closing_time: this.formData.closingTime,
+      weekly_off: this.formData.weeklyOff,
+      is_24x7: this.formData.is24x7,
+      delivery_available: this.formData.deliveryAvailable,
+      pickup_available: this.formData.pickupAvailable,
+      minimum_order: this.formData.minimumOrder,
+      delivery_charge: this.formData.deliveryCharge,
+      free_delivery_above: this.formData.freeDeliveryAbove,
+      gst_enabled: this.formData.gstEnabled,
+      payment_methods: this.formData.paymentMethods,
+      bank_account: this.formData.bankAccount,
+      expected_opening_date: this.formData.expectedOpeningDate,
+      visible_to_customers: this.formData.visibleToCustomers,
+      accept_online_orders: this.formData.acceptOnlineOrders,
+      auto_accept_orders: this.formData.autoAcceptOrders,
+      return_policy: this.formData.returnPolicy,
+      request_id: this.selectedRequest?.request_id,
+      request_number: this.selectedRequest?.request_number,
+      warehouse_id: this.selectedRequest?.warehouse_id,
       created_by: currentUser?.userid || 0,
       created_date: new Date().toISOString(),
       modified_by: currentUser?.userid || 0,
-      modified_date: new Date().toISOString()
+      modified_date: new Date().toISOString(),
+      is_active: true,
+      is_deleted: false
     };
 
-    if (this.isStoreOnboarding) {
-      // Map store fields
-      payload.store_name = this.formData['storeName'];
-      payload.store_code = this.formData['storeCode'];
-      payload.display_name = this.formData['displayName'];
-      payload.business_type = this.formData['businessType'];
-      payload.description = this.formData['description'];
-      payload.owner_name = this.formData['ownerName'];
-      payload.owner_email = this.formData['ownerEmail'];
-      payload.owner_mobile = this.formData['ownerMobile'];
-      payload.alternate_mobile = this.formData['alternateMobile'];
-      payload.username = this.formData['username'];
-      payload.address_line1 = this.formData['addressLine1'];
-      payload.address_line2 = this.formData['addressLine2'];
-      payload.area = this.formData['area'];
-      payload.landmark = this.formData['landmark'];
-      payload.city = this.formData['city'];
-      payload.district = this.formData['district'];
-      payload.state = this.formData['state'];
-      payload.country = this.formData['country'];
-      payload.pincode = this.formData['pincode'];
-      payload.latitude = this.formData['latitude'];
-      payload.longitude = this.formData['longitude'];
-      payload.delivery_radius = this.formData['deliveryRadius'];
-      payload.opening_time = this.formData['openingTime'];
-      payload.closing_time = this.formData['closingTime'];
-      payload.weekly_off = this.formData['weeklyOff'];
-      payload.is_24x7 = this.formData['is24x7'];
-      payload.delivery_available = this.formData['deliveryAvailable'];
-      payload.pickup_available = this.formData['pickupAvailable'];
-      payload.minimum_order = this.formData['minimumOrder'];
-      payload.delivery_charge = this.formData['deliveryCharge'];
-      payload.free_delivery_above = this.formData['freeDeliveryAbove'];
-      payload.gst_enabled = this.formData['gstEnabled'];
-      payload.payment_methods = this.formData['paymentMethods'];
-      payload.bank_account = this.formData['bankAccount'];
-      payload.visible_to_customers = this.formData['visibleToCustomers'];
-      payload.accept_online_orders = this.formData['acceptOnlineOrders'];
-      payload.auto_accept_orders = this.formData['autoAcceptOrders'];
-      payload.return_policy = this.formData['returnPolicy'];
-      payload.warehouse_id = this.onboardingData?.warehouse_id || this.formData['warehouseId'] || null;
-      payload.request_id = this.onboardingData?.request_id || null;
-      payload.request_number = this.onboardingData?.request_number || null;
-      payload.is_active = true;
-      payload.is_deleted = false;
-    } else if (this.isWarehouseOnboarding) {
-      // Map warehouse fields
-      payload.warehouse_name = this.formData['warehouseName'];
-      payload.warehouse_code = this.formData['warehouseCode'];
-      payload.warehouse_type = this.formData['warehouseType'];
-      payload.description = this.formData['description'];
-      payload.address_line1 = this.formData['addressLine1'];
-      payload.address_line2 = this.formData['addressLine2'];
-      payload.city = this.formData['city'];
-      payload.state = this.formData['state'];
-      payload.country = this.formData['country'];
-      payload.pincode = this.formData['pincode'];
-      payload.latitude = this.formData['latitude'];
-      payload.longitude = this.formData['longitude'];
-      payload.contact_person = this.formData['contactPerson'];
-      payload.contact_number = this.formData['contactNumber'];
-      payload.email = this.formData['email'];
-      payload.total_area_sqft = this.formData['totalAreaSqft'];
-      payload.storage_capacity = this.formData['storageCapacity'];
-      payload.storage_unit = this.formData['storageUnit'];
-      payload.number_of_racks = this.formData['numberOfRacks'];
-      payload.number_of_sections = this.formData['numberOfSections'];
-      payload.temperature_control = this.formData['temperatureControl'];
-      payload.cold_storage_available = this.formData['coldStorageAvailable'];
-      payload.security_available = this.formData['securityAvailable'];
-      payload.operating_hours = this.formData['operatingHours'];
-      payload.opening_date = this.formData['openingDate'];
-      payload.warehouse_manager_id = this.formData['warehouseManager'];
-      payload.is_active = this.formData['isActive'];
-    }
-
-    return payload;
+    // Call API to create store
+    this.storeService.createStore(payload).subscribe({
+      next: (res: any) => {
+        this.isSubmitting = false;
+        if (res.status) {
+          // Update the request status
+          if (this.selectedRequest) {
+            this.selectedRequest.status = 'Completed';
+            this.selectedRequest.request_status = 7;
+            this.selectedRequest.progress = 100;
+          }
+          this.updateStats();
+          this.applyFilters();
+          this.closeFormView();
+          this.snackBar.open('✅ Store onboarding completed successfully!', 'Close', {
+            duration: 5000,
+            panelClass: ['success-snackbar']
+          });
+        } else {
+          this.snackBar.open(res.message || 'Failed to complete onboarding', 'Close', {
+            duration: 3000,
+            panelClass: ['error-snackbar']
+          });
+        }
+        this.cdr.detectChanges();
+      },
+      error: (error) => {
+        this.isSubmitting = false;
+        console.error('Error completing onboarding:', error);
+        this.snackBar.open('Error completing onboarding. Please try again.', 'Close', {
+          duration: 3000,
+          panelClass: ['error-snackbar']
+        });
+        this.cdr.detectChanges();
+      }
+    });
   }
 
-  /**
-   * Get field error
-   */
-  getFieldError(key: string): string {
-    return this.errors[key] || '';
+  // ============================================
+  // STATUS HELPERS
+  // ============================================
+  
+  getStatusColor(status: string): string {
+    const colors: { [key: string]: string } = {
+      'Draft': '#94a3b8',
+      'Submitted': '#f59e0b',
+      'Under Review': '#3b82f6',
+      'Need More Information': '#8b5cf6',
+      'Approved': '#22c55e',
+      'In Progress': '#06b6d4',
+      'Completed': '#16a34a',
+      'Rejected': '#ef4444',
+      'Cancelled': '#64748b',
+      'Pending Onboarding': '#f59e0b'
+    };
+    return colors[status] || '#94a3b8';
   }
 
-  /**
-   * Check if field has error
-   */
-  hasError(key: string): boolean {
-    return !!this.errors[key];
+  getStatusBadgeClass(status: string): string {
+    const classes: { [key: string]: string } = {
+      'Draft': 'status-draft',
+      'Submitted': 'status-pending',
+      'Under Review': 'status-progress',
+      'Need More Information': 'status-info-needed',
+      'Approved': 'status-approved',
+      'In Progress': 'status-progress',
+      'Completed': 'status-completed',
+      'Rejected': 'status-rejected',
+      'Cancelled': 'status-cancelled',
+      'Pending Onboarding': 'status-pending'
+    };
+    return classes[status] || 'status-draft';
   }
 
-  /**
-   * Get progress percentage
-   */
-  getProgressPercentage(): number {
-    return ((this.currentStep() + 1) / this.totalSteps) * 100;
+  getStatusIcon(status: string): string {
+    const icons: { [key: string]: string } = {
+      'Draft': 'edit',
+      'Submitted': 'send',
+      'Under Review': 'hourglass_top',
+      'Need More Information': 'info',
+      'Approved': 'check_circle',
+      'In Progress': 'build',
+      'Completed': 'done_all',
+      'Rejected': 'cancel',
+      'Cancelled': 'block',
+      'Pending Onboarding': 'hourglass_empty'
+    };
+    return icons[status] || 'pending';
   }
 
-  /**
-   * Navigate to dashboard
-   */
+  getRequestTypeIcon(type: string): string {
+    return type === 'STORE' ? 'storefront' : 'warehouse';
+  }
+
+  getProgressColor(progress: number): string {
+    if (progress < 30) return '#ef4444';
+    if (progress < 70) return '#f59e0b';
+    return '#22c55e';
+  }
+
+  formatDate(date: string): string {
+    if (!date) return 'N/A';
+    return new Date(date).toLocaleDateString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric'
+    });
+  }
+
+  // ============================================
+  // PAGINATION
+  // ============================================
+  
+  getTotalPages(): number {
+    return Math.ceil(this.totalItems / this.pageSize);
+  }
+
+  // ============================================
+  // NAVIGATION
+  // ============================================
+  
   goToDashboard(): void {
     this.router.navigate(['/home']);
   }

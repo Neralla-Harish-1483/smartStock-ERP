@@ -1,4 +1,4 @@
-from sqlalchemy import (Column,Integer,String,Boolean,DateTime,Date,Float,ForeignKey)
+from sqlalchemy import (Column,Integer,String,Boolean,DateTime,Date,Float,ForeignKey,Numeric,Time,)
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.env import Base
@@ -41,6 +41,7 @@ class TRoles(Base):
         "TUsers",
         back_populates="role_master"
     )
+    
 class TPermissions(Base):
 
     __tablename__ = "t_permissions"
@@ -500,41 +501,103 @@ class TDesignations(Base):
     )
 
 class TStores(Base):
-    
+
     __tablename__ = "t_stores"
 
     store_id = Column(Integer, primary_key=True, index=True)
+
+    # Basic Information
     store_name = Column(String(150), nullable=False)
+    display_name = Column(String(150))
     store_code = Column(String(50), unique=True, nullable=False)
-    store_type = Column(String(50)) 
-    description = Column(String(150))
-    warehouse_id = Column(Integer, ForeignKey("t_warehouse.warehouse_id"), nullable=True)
+    store_type = Column(String(100))
+    business_type = Column(String(100))
+    description = Column(Text)
+
+    # Warehouse & Manager
+    warehouse_id = Column(Integer, ForeignKey("t_warehouse.warehouse_id"))
     store_manager_id = Column(Integer, ForeignKey("t_users.userid"), nullable=True)
+
+    # Owner Details
+    owner_name = Column(String(150))
+    owner_email = Column(String(150))
+    owner_mobile = Column(String(20))
+    alternate_mobile = Column(String(20))
+    username = Column(String(100))
+
+    # Contact Details
     contact_person = Column(String(100))
     contact_number = Column(String(20))
     email = Column(String(150))
+
+    # Address
     address_line1 = Column(String(255))
     address_line2 = Column(String(255))
-    city = Column(String(100), nullable=False)
-    state = Column(String(100), nullable=False)
+    area = Column(String(150))
+    landmark = Column(String(255))
+    city = Column(String(100))
+    district = Column(String(100))
+    state = Column(String(100))
     country = Column(String(100), default="India")
     pincode = Column(String(10))
-    is_active = Column(Boolean, default=True)
+
+    latitude = Column(String(50))
+    longitude = Column(String(50))
+
+    # Delivery
+    delivery_radius = Column(Numeric(10, 2))
+    delivery_available = Column(Boolean, default=False)
+    pickup_available = Column(Boolean, default=False)
+
+    minimum_order = Column(Numeric(10, 2))
+    delivery_charge = Column(Numeric(10, 2))
+    free_delivery_above = Column(Numeric(10, 2))
+
+    # Working Hours
     opening_date = Column(Date)
+    opening_time = Column(Time)
+    closing_time = Column(Time)
     operating_hours = Column(String(100))
+    weekly_off = Column(String(100))
+    is_24x7 = Column(Boolean, default=False)
+
+    # GST & Payment
+    gst_enabled = Column(Boolean, default=False)
+    payment_methods = Column(Text)
+    bank_account = Column(String(100))
+
+    # Customer Settings
+    visible_to_customers = Column(Boolean, default=True)
+    accept_online_orders = Column(Boolean, default=True)
+    auto_accept_orders = Column(Boolean, default=False)
+    return_policy = Column(Text)
+
+    # Request Mapping
+    request_id = Column(
+        Integer,
+        ForeignKey("t_store_onboarding_request.request_id"),
+        nullable=True
+    )
+
+    request_number = Column(String(50))
+
+    # Status
+    is_active = Column(Boolean, default=True)
+    is_deleted = Column(Boolean, default=False)
+
+    # Audit
     created_by = Column(Integer)
     created_date = Column(
         DateTime(timezone=True),
         server_default=func.now()
     )
+
     modified_by = Column(Integer)
     modified_date = Column(
         DateTime(timezone=True),
         server_default=func.now(),
         onupdate=func.now()
     )
-    is_deleted = Column(Boolean, default=False)
-
 class TStoreOnboardingRequest(Base):
 
     __tablename__ = "t_store_onboarding_request"

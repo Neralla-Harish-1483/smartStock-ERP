@@ -6,6 +6,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { GetLoginFromTokenService } from '../../services/auth.service';
 import { StoreService } from '../../services/stores/store_service';
 import { WarehouseService } from '../../services/warehouses/warehouses';
+import { ApprovalService } from '../../services/approvals/approvals';
 
 export interface TimelineEvent {
   date: string;
@@ -165,7 +166,8 @@ export class Approvals implements OnInit {
     private cdr: ChangeDetectorRef,
     private authService: GetLoginFromTokenService,
     private storeService: StoreService,
-    private warehouseService: WarehouseService
+    private warehouseService: WarehouseService,
+    private approvalService: ApprovalService
   ) {
     this.initConfirmRemarksForm();
   }
@@ -442,87 +444,113 @@ export class Approvals implements OnInit {
   }
 
   confirmAction(): void {
-    if (this.confirmRemarksForm.invalid) {
-      this.snackBar.open('Please enter remarks (minimum 5 characters)', 'Close', { duration: 3000 });
-      return;
-    }
-    
-    if (!this.confirmRequest) return;
-    
-    this.isActionLoading = true;
-    const remarks = this.confirmRemarksForm.get('remarks')?.value;
-    
-    // Determine new status
-    let newStatus: ApprovalRequest['status'];
-    let actionMessage: string;
-    
-    switch (this.confirmActionType) {
-      case 'approve':
-        newStatus = 'Approved';
-        actionMessage = 'approved';
-        // Store in localStorage for onboarding
-        const storeData = {
-          request_id: this.confirmRequest.request_id,
-          request_number: this.confirmRequest.request_number,
-          store_name: this.confirmRequest.store_name,
-          store_type: this.confirmRequest.store_type,
-          contact_person: this.confirmRequest.contact_person,
-          contact_number: this.confirmRequest.contact_number,
-          email: this.confirmRequest.email,
-          address_line1: this.confirmRequest.address_line1,
-          address_line2: this.confirmRequest.address_line2,
-          city: this.confirmRequest.city,
-          state: this.confirmRequest.state,
-          country: this.confirmRequest.country,
-          pincode: this.confirmRequest.pincode,
-          latitude: this.confirmRequest.latitude,
-          longitude: this.confirmRequest.longitude,
-          expected_opening_date: this.confirmRequest.expected_opening_date,
-          operating_hours: this.confirmRequest.operating_hours,
-          justification: this.confirmRequest.justification,
-          warehouse_id: this.confirmRequest.warehouse_id,
-          action: 'store'
-        };
-        localStorage.setItem('onboardingData', JSON.stringify(storeData));
-        localStorage.setItem('onboardingAction', 'store');
-        break;
-      case 'reject':
-        newStatus = 'Rejected';
-        actionMessage = 'rejected';
-        break;
-      case 'info':
-        newStatus = 'Need More Information';
-        actionMessage = 'marked for more information';
-        break;
-      default:
-        return;
-    }
-    
-    // Update status
-    this.confirmRequest.status = newStatus;
-    this.confirmRequest.remarks = remarks;
-    this.confirmRequest.timeline.push({
-      date: new Date().toISOString(),
-      status: newStatus,
-      description: `Request ${actionMessage} with remarks: ${remarks}`,
-      user: 'Admin'
-    });
-    
-    this.updateStats();
-    this.applyFilters();
-    
-    this.snackBar.open(`Request ${actionMessage} successfully!`, 'Close', { duration: 3000 });
-    
-    this.isActionLoading = false;
-    this.closeConfirmModal();
-    
-    // Navigate to onboarding only for approve action
-    if (this.confirmActionType === 'approve') {
-      setTimeout(() => {
-        this.router.navigate(['/onboarding']);
-      }, 500);
-    }
+
+  if (this.confirmRemarksForm.invalid) {
+    this.snackBar.open(
+      'Please enter remarks (minimum 5 characters)',
+      'Close',
+      { duration: 3000 }
+    );
+    return;
   }
+
+  if (!this.confirmRequest) return;
+
+  this.isActionLoading = true;
+
+  const remarks = this.confirmRemarksForm.get('remarks')?.value;
+
+  let newStatus: ApprovalRequest['status'];
+  let actionMessage = '';
+  let requestStatus = 0;
+
+  switch (this.confirmActionType) {
+
+    case 'approve':
+      newStatus = 'Approved';
+      actionMessage = 'approved';
+      requestStatus = 5;
+      break;
+
+    case 'reject':
+      newStatus = 'Rejected';
+      actionMessage = 'rejected';
+      requestStatus = 8;
+      break;
+
+    case 'info':
+      newStatus = 'Need More Information';
+      actionMessage = 'marked for more information';
+      requestStatus = 4;
+      break;
+
+    default:
+      return;
+  }
+
+  const payload = {
+    request_id: this.confirmRequest.request_id,
+    request_status: requestStatus,
+    modified_by: this.authService.currentUser()?.userid,
+    modified_date: new Date().toISOString()
+  };
+
+  this.approvalService.storeApproval(payload).subscribe({
+    next: (res: any) => {
+
+      if (res.status) {
+
+        this.confirmRequest!.status = newStatus;
+        this.confirmRequest!.remarks = remarks;
+
+        this.confirmRequest!.timeline.push({
+          date: new Date().toISOString(),
+          status: newStatus,
+          description: `Request ${actionMessage} with remarks: ${remarks}`,
+          user: 'Admin'
+        });
+
+        this.updateStats();
+        this.applyFilters();
+
+        this.snackBar.open(
+          `Request ${actionMessage} successfully!`,
+          'Close',
+          { duration: 3000 }
+        );
+
+        // Navigate only when approved
+        if (this.confirmActionType === 'approve') {
+
+          const storeData = {
+            ...this.confirmRequest,
+            action: 'store'
+          };
+
+          localStorage.setItem('onboardingData', JSON.stringify(storeData));
+          localStorage.setItem('onboardingAction', 'store');
+
+          setTimeout(() => {
+            this.router.navigate(['/onboarding']);
+          }, 500);
+        }
+
+        this.closeConfirmModal();
+      }
+
+      this.isActionLoading = false;
+    },
+
+    error: () => {
+      this.isActionLoading = false;
+      this.snackBar.open(
+        'Error Processing Request',
+        'Close',
+        { duration: 2000 }
+      );
+    }
+  });
+}
 
   getStatusColor(status: string): string {
     return this.statusColors[status] || '#94a3b8';

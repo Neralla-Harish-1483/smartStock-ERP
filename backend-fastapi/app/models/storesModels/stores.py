@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from typing import Optional
+from typing import Optional,List
 from datetime import datetime
 from datetime import date
 
@@ -45,8 +45,89 @@ class StoreRequestResponse(BaseModel):
 
     business_justification: str
 
-    status: int
+    request_status: int
 
     created_by: int
 
     created_date: datetime
+
+
+class CreateRequestResponse(BaseModel):
+
+    # Store Information
+    store_name: str
+    display_name: Optional[str] = None
+    store_type: str
+    business_type: Optional[str] = None
+    description: Optional[str] = None
+
+    # Warehouse & Manager
+    warehouse_id: int
+    store_manager_id: Optional[int] = None
+
+    # Owner Details
+    owner_name: Optional[str] = None
+    owner_email: Optional[str] = None
+    owner_mobile: Optional[str] = None
+    alternate_mobile: Optional[str] = None
+    username: Optional[str] = None
+
+    # Contact Details
+    contact_person: str
+    contact_number: str
+    email: Optional[str] = None
+
+    # Address
+    address_line1: str
+    address_line2: Optional[str] = None
+    area: Optional[str] = None
+    landmark: Optional[str] = None
+    city: str
+    district: Optional[str] = None
+    state: str
+    country: str
+    pincode: str
+
+    latitude: Optional[int] = None
+    longitude: Optional[int] = None
+
+    # Delivery Settings
+    delivery_radius: Optional[float] = None
+    delivery_available: bool = False
+    pickup_available: bool = False
+
+    minimum_order: Optional[float] = None
+    delivery_charge: Optional[float] = None
+    free_delivery_above: Optional[float] = None
+
+    # Working Hours
+    expected_opening_date: Optional[date] = None
+    opening_time: Optional[str]
+    closing_time: Optional[str]
+    operating_hours: Optional[str] = None
+    weekly_off: Optional[str] = None
+    is_24x7: bool = False
+
+    # GST & Payment
+    gst_enabled: bool = False
+    payment_methods: List[str]
+    bank_account: Optional[str] = None
+
+    # Customer Settings
+    visible_to_customers: bool = True
+    accept_online_orders: bool = True
+    auto_accept_orders: bool = False
+    return_policy: Optional[str] = None
+
+    # Request Mapping
+    request_id: int
+    request_number: str
+
+    # Audit
+    created_by: int
+    created_date: datetime
+    modified_by: Optional[int] = None
+    modified_date: Optional[datetime] = None
+
+    is_active: bool = True
+    is_deleted: bool = False

@@ -1,3 +1,4 @@
+// warehouses.component.ts
 import { Component, OnInit, ChangeDetectorRef, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
@@ -55,7 +56,11 @@ export class Warehouses implements OnInit {
   isSubmittingRequest: boolean = false;
   storeRequestDocuments: any = {};
   storeRequests: any[] = [];
+  filteredStoreRequests: any[] = [];
   selectedStoreRequest: any = null;
+  selectedRequestTab: string = 'all';
+  isEditingRequest: boolean = false;
+  editingRequestData: any = null;
 
   // Stats
   activeStaff = signal(0);
@@ -69,6 +74,7 @@ export class Warehouses implements OnInit {
   pendingRequests = signal(0);
   approvedRequests: number = 0;
   rejectedRequests: number = 0;
+  needMoreInfoRequests: number = 0;
 
   // UI State
   showModal: boolean = false;
@@ -115,6 +121,19 @@ export class Warehouses implements OnInit {
     15: 'Auditor',
     16: 'Employee',
     17: 'Security'
+  };
+
+  // Status mapping for requests
+  private statusMap: { [key: number]: string } = {
+    1: 'Draft',
+    2: 'Submitted',
+    3: 'Under Review',
+    4: 'Need More Information',
+    5: 'Approved',
+    6: 'In Progress',
+    7: 'Completed',
+    8: 'Rejected',
+    9: 'Cancelled'
   };
 
   constructor(
@@ -1024,7 +1043,10 @@ export class Warehouses implements OnInit {
     });
   }
 
-  // ✅ Load Store Requests
+  // ============================================
+  // STORE REQUESTS METHODS
+  // ============================================
+
   loadStoreRequests(): void {
     const currentUser = this.getCurrentUser();
     const warehouseId = this.warehouses[0]?.warehouse_id;
@@ -1032,8 +1054,14 @@ export class Warehouses implements OnInit {
     this.storeService.storerequest().subscribe({
       next: (res: any) => {
         if (res.status) {
-          this.storeRequests = res.data || [];
+          // Map status numbers to status strings
+          this.storeRequests = (res.data || []).map((item: any) => ({
+            ...item,
+            status: this.statusMap[item.request_status] || 'Submitted',
+            business_justification: item.justification || item.business_justification || ''
+          }));
           this.updateRequestStats();
+          this.filterRequests(this.selectedRequestTab);
           console.log("Store requests loaded:", this.storeRequests);
           this.cdr.detectChanges();
         } else {
@@ -1046,34 +1074,319 @@ export class Warehouses implements OnInit {
     });
   }
 
-  // ✅ Update Request Stats
   updateRequestStats(): void {
-    this.pendingRequests.set(this.storeRequests.filter(r => r.request_status === 2 ).length);
-    this.approvedRequests = this.storeRequests.filter(r => r.request_status === 5 ).length;
-    this.rejectedRequests = this.storeRequests.filter(r => r.request_status === 8).length;
+    this.pendingRequests.set(this.storeRequests.filter(r => 
+      r.request_status === 2 || r.status === 'Submitted' || r.status === 'Under Review'
+    ).length);
+    this.approvedRequests = this.storeRequests.filter(r => 
+      r.request_status === 5 || r.status === 'Approved'
+    ).length;
+    this.rejectedRequests = this.storeRequests.filter(r => 
+      r.request_status === 8 || r.status === 'Rejected'
+    ).length;
+    this.needMoreInfoRequests = this.storeRequests.filter(r => 
+      r.request_status === 4 || r.status === 'Need More Information'
+    ).length;
   }
 
-  // ✅ View Store Request
+  filterRequests(tab: string): void {
+    this.selectedRequestTab = tab;
+    
+    switch(tab) {
+      case 'all':
+        this.filteredStoreRequests = [...this.storeRequests];
+        break;
+      case 'pending':
+        this.filteredStoreRequests = this.storeRequests.filter(r => 
+          r.request_status === 2 || r.status === 'Submitted' || r.status === 'Under Review'
+        );
+        break;
+      case 'approved':
+        this.filteredStoreRequests = this.storeRequests.filter(r => 
+          r.request_status === 5 || r.status === 'Approved'
+        );
+        break;
+      case 'rejected':
+        this.filteredStoreRequests = this.storeRequests.filter(r => 
+          r.request_status === 8 || r.status === 'Rejected'
+        );
+        break;
+      case 'needinfo':
+        this.filteredStoreRequests = this.storeRequests.filter(r => 
+          r.request_status === 4 || r.status === 'Need More Information'
+        );
+        break;
+      default:
+        this.filteredStoreRequests = [...this.storeRequests];
+    }
+    
+    this.cdr.detectChanges();
+  }
+
   viewStoreRequest(request: any): void {
+    // Ensure timeline exists
+    if (!request.timeline) {
+      request.timeline = [
+        {
+          date: request.created_date || request.requested_date || new Date().toISOString(),
+          status: request.status || 'Submitted',
+          description: `Request created by ${request.requested_by || 'User'}`,
+          user: request.requested_by ? `User ${request.requested_by}` : 'System'
+        }
+      ];
+    }
     this.selectedStoreRequest = request;
     this.showStoreRequestView.set(true);
+    this.cdr.detectChanges();
   }
 
-  // ✅ Close Store Request View
   closeStoreRequestView(): void {
     this.showStoreRequestView.set(false);
     this.selectedStoreRequest = null;
     this.cdr.detectChanges();
   }
 
-  // ✅ Close Store Request View on Backdrop
   closeStoreRequestViewOnBackdrop(event: MouseEvent): void {
     if ((event.target as HTMLElement).classList.contains('modal')) {
       this.closeStoreRequestView();
     }
   }
 
-  // ✅ Get Status Badge Class
+  editStoreRequest(request: any): void {
+    console.log('Editing request:', request);
+    
+    // Set editing mode
+    this.isEditingRequest = true;
+    this.editingRequestData = request;
+    
+    // Open the store request modal
+    this.storeRequestTab = 'basic';
+    
+    // Patch the form with existing data
+    this.storeRequestForm.patchValue({
+      store_name: request.store_name || '',
+      store_type: request.store_type || '',
+      business_justification: request.justification || request.business_justification || '',
+      address_line1: request.address_line1 || '',
+      address_line2: request.address_line2 || '',
+      city: request.city || '',
+      state: request.state || '',
+      country: request.country || 'India',
+      pincode: request.pincode || '',
+      latitude: request.latitude || 0,
+      longitude: request.longitude || 0,
+      contact_person: request.contact_person || '',
+      contact_number: request.contact_number || '',
+      email: request.email || '',
+      store_manager_id: request.proposed_store_manager || request.store_manager_id || null,
+      expected_opening_date: request.expected_opening_date || '',
+      operating_hours: request.operating_hours || '',
+      capacity: request.capacity || 0,
+      remarks: request.admin_remarks || request.remarks || '',
+      agreeTerms: true
+    });
+    
+    // Show the modal
+    this.showStoreRequest.set(true);
+    this.cdr.detectChanges();
+  }
+
+  openRequestStore(): void {
+    this.isEditingRequest = false;
+    this.editingRequestData = null;
+    this.storeRequestTab = 'basic';
+    this.storeRequestForm.reset({
+      country: 'India',
+      capacity: 0,
+      expected_opening_date: new Date().toISOString().split('T')[0]
+    });
+    this.storeRequestDocuments = {};
+    this.showStoreRequest.set(true);
+  }
+
+  closeStoreRequest(): void {
+    this.showStoreRequest.set(false);
+    this.isSubmittingRequest = false;
+    this.isEditingRequest = false;
+    this.editingRequestData = null;
+    this.storeRequestForm.reset({
+      country: 'India',
+      capacity: 0,
+      expected_opening_date: new Date().toISOString().split('T')[0]
+    });
+    this.storeRequestDocuments = {};
+    this.cdr.detectChanges();
+  }
+
+  onStoreRequestBackdrop(event: MouseEvent): void {
+    if ((event.target as HTMLElement).classList.contains('modal')) {
+      this.closeStoreRequest();
+    }
+  }
+
+  setStoreRequestTab(tab: string): void {
+    this.storeRequestTab = tab;
+  }
+
+  onStoreRequestFileChange(event: any, fieldKey: string): void {
+    const file = event.target.files[0];
+    if (file) {
+      this.storeRequestDocuments[fieldKey] = file;
+    }
+  }
+
+  submitStoreRequest(): void {
+    console.log("store request form : ", this.storeRequestForm.value);
+    
+    if (this.storeRequestForm.invalid) {
+      Object.keys(this.storeRequestForm.controls).forEach(key => {
+        const control = this.storeRequestForm.get(key);
+        control?.markAsTouched();
+      });
+      this.snackBar.open('Please fill all required fields', 'Close', { duration: 3000 });
+      return;
+    }
+
+    this.isSubmittingRequest = true;
+    const formData = this.storeRequestForm.value;
+    const currentUser = this.getCurrentUser();
+
+    const payload: any = {
+      ...formData,
+      warehouse_id: this.warehouses[0]?.warehouse_id,
+      requested_by: currentUser?.userid,
+      requested_date: new Date().toISOString(),
+      created_by: currentUser?.userid || 0,
+      created_date: new Date().toISOString(),
+      modified_by: currentUser?.userid || 0,
+      modified_date: new Date().toISOString(),
+      documents: this.storeRequestDocuments
+    };
+
+    // If editing, include request_id and set status back to Submitted
+    if (this.isEditingRequest && this.editingRequestData) {
+      payload.request_id = this.editingRequestData.request_id;
+      payload.request_number = this.editingRequestData.request_number;
+      payload.request_status = 2; // Set back to Submitted
+      payload.admin_remarks = null; // Clear admin remarks
+      
+      // Call update API
+      // this.storeService.updateStoreRequest(payload).subscribe({
+      //   next: (res: any) => {
+      //     this.isSubmittingRequest = false;
+      //     if (res.status) {
+      //       this.snackBar.open('✅ Store request updated and resubmitted successfully!', 'Close', {
+      //         duration: 5000,
+      //         panelClass: ['success-snackbar']
+      //       });
+      //       this.isEditingRequest = false;
+      //       this.editingRequestData = null;
+      //       this.closeStoreRequest();
+      //       this.loadStoreRequests();
+      //       this.loadallstores();
+      //       this.cdr.detectChanges();
+      //     } else {
+      //       this.snackBar.open(res.message || 'Failed to update store request', 'Close', {
+      //         duration: 3000,
+      //         panelClass: ['error-snackbar']
+      //       });
+      //     }
+      //   },
+      //   error: (error) => {
+      //     this.isSubmittingRequest = false;
+      //     console.error('Error updating store request:', error);
+      //     this.snackBar.open('Error updating store request. Please try again.', 'Close', {
+      //       duration: 3000,
+      //       panelClass: ['error-snackbar']
+      //     });
+      //   }
+      // });
+    } else {
+      // Create new request
+      payload.request_number = this.generateRequestNumber();
+      payload.request_status = 2; // Submitted
+      
+      this.storeService.submitStoreRequest(payload).subscribe({
+        next: (res: any) => {
+          this.isSubmittingRequest = false;
+          if (res.status) {
+            this.snackBar.open('✅ Store request submitted successfully! Awaiting admin approval.', 'Close', {
+              duration: 5000,
+              panelClass: ['success-snackbar']
+            });
+            this.closeStoreRequest();
+            this.loadStoreRequests();
+            this.loadallstores();
+            this.cdr.detectChanges();
+          } else {
+            this.snackBar.open(res.message || 'Failed to submit store request', 'Close', {
+              duration: 3000,
+              panelClass: ['error-snackbar']
+            });
+          }
+        },
+        error: (error) => {
+          this.isSubmittingRequest = false;
+          console.error('Error submitting store request:', error);
+          this.snackBar.open('Error submitting store request. Please try again.', 'Close', {
+            duration: 3000,
+            panelClass: ['error-snackbar']
+          });
+        }
+      });
+    }
+  }
+
+  isStoreRequestFieldInvalid(fieldName: string): boolean {
+    const field = this.storeRequestForm.get(fieldName);
+    return field ? (field.invalid && (field.dirty || field.touched)) : false;
+  }
+
+  getStoreRequestFieldError(fieldName: string): string {
+    const field = this.storeRequestForm.get(fieldName);
+    if (field?.errors) {
+      if (field.errors['required']) {
+        return 'This field is required';
+      }
+      if (field.errors['requiredTrue']) {
+        return 'You must agree to continue';
+      }
+      if (field.errors['minlength']) {
+        return `Minimum ${field.errors['minlength'].requiredLength} characters required`;
+      }
+      if (field.errors['email']) {
+        return 'Please enter a valid email address';
+      }
+      if (field.errors['pattern']) {
+        if (fieldName === 'contact_number') {
+          return 'Please enter a valid 10-digit mobile number';
+        }
+        if (fieldName === 'pincode') {
+          return 'Please enter a valid 6-digit pincode';
+        }
+      }
+    }
+    return '';
+  }
+
+  generateRequestNumber(): string {
+    const prefix = 'REQ';
+    const timestamp = Date.now().toString().slice(-6);
+    const random = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
+    return `${prefix}${timestamp}${random}`;
+  }
+
+  generateStoreCode(): string {
+    const prefix = 'ST';
+    const timestamp = Date.now().toString().slice(-4);
+    const random = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
+    return `${prefix}${timestamp}${random}`;
+  }
+
+  // ============================================
+  // STATUS HELPERS
+  // ============================================
+
   getRequestStatusClass(status: string): string {
     const classes: { [key: string]: string } = {
       'Draft': 'status-draft',
@@ -1081,6 +1394,7 @@ export class Warehouses implements OnInit {
       'Under Review': 'status-review',
       'Need More Information': 'status-info-needed',
       'Approved': 'status-approved',
+      'In Progress': 'status-progress',
       'Store Creation In Progress': 'status-progress',
       'Store Created': 'status-created',
       'Completed': 'status-completed',
@@ -1090,7 +1404,6 @@ export class Warehouses implements OnInit {
     return classes[status] || 'status-pending';
   }
 
-  // ✅ Get Status Icon
   getRequestStatusIcon(status: string): string {
     const icons: { [key: string]: string } = {
       'Draft': 'edit',
@@ -1098,6 +1411,7 @@ export class Warehouses implements OnInit {
       'Under Review': 'hourglass_top',
       'Need More Information': 'info',
       'Approved': 'check_circle',
+      'In Progress': 'build',
       'Store Creation In Progress': 'build',
       'Store Created': 'check_circle',
       'Completed': 'done_all',
@@ -1107,7 +1421,6 @@ export class Warehouses implements OnInit {
     return icons[status] || 'pending';
   }
 
-  // ✅ Get Progress Percentage for Request
   getRequestProgress(status: string): number {
     const progress: { [key: string]: number } = {
       'Draft': 10,
@@ -1115,6 +1428,7 @@ export class Warehouses implements OnInit {
       'Under Review': 50,
       'Need More Information': 35,
       'Approved': 70,
+      'In Progress': 85,
       'Store Creation In Progress': 85,
       'Store Created': 90,
       'Completed': 100,
@@ -1123,6 +1437,27 @@ export class Warehouses implements OnInit {
     };
     return progress[status] || 0;
   }
+
+  getStatusColor(status: string): string {
+    const colors: { [key: string]: string } = {
+      'Draft': '#94a3b8',
+      'Submitted': '#3b82f6',
+      'Under Review': '#f59e0b',
+      'Need More Information': '#8b5cf6',
+      'Approved': '#22c55e',
+      'In Progress': '#06b6d4',
+      'Store Creation In Progress': '#06b6d4',
+      'Store Created': '#16a34a',
+      'Completed': '#16a34a',
+      'Rejected': '#ef4444',
+      'Cancelled': '#64748b'
+    };
+    return colors[status] || '#94a3b8';
+  }
+
+  // ============================================
+  // MANAGER DASHBOARD METHODS
+  // ============================================
 
   statscardmanagerrole(): void {
     const currentUser = this.getCurrentUser();
@@ -1153,23 +1488,44 @@ export class Warehouses implements OnInit {
     });
   }
 
-  // ✅ Generate Store Code
-  generateStoreCode(): string {
-    const prefix = 'ST';
-    const timestamp = Date.now().toString().slice(-4);
-    const random = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
-    return `${prefix}${timestamp}${random}`;
+  openInventory(): void {
+    this.snackBar.open('Opening Inventory Management...', 'Close', { duration: 3000 });
   }
 
-  // ✅ Generate Request Number
-  generateRequestNumber(): string {
-    const prefix = 'REQ';
-    const timestamp = Date.now().toString().slice(-6);
-    const random = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
-    return `${prefix}${timestamp}${random}`;
+  openReports(): void {
+    this.snackBar.open('Opening Reports...', 'Close', { duration: 3000 });
   }
 
-  // ✅ Open Create Store Modal
+  openDispatch(): void {
+    this.snackBar.open('Opening Dispatch Management...', 'Close', { duration: 3000 });
+  }
+
+  openReceive(): void {
+    this.snackBar.open('Opening Receive Goods...', 'Close', { duration: 3000 });
+  }
+
+  openAddStaff(): void {
+    if (this.warehouses.length > 0) {
+      this.manageStaff(this.warehouses[0]);
+    } else {
+      this.snackBar.open('No warehouse assigned to you', 'Close', { duration: 3000 });
+    }
+  }
+
+  openAddProduct(): void {
+    this.snackBar.open('Opening Add Product form...', 'Close', { duration: 2000 });
+    this.router.navigate(['/products']);
+  }
+
+  openAddCategory(): void {
+    this.snackBar.open('Opening Add Category form...', 'Close', { duration: 2000 });
+    this.router.navigate(['/categories']);
+  }
+
+  // ============================================
+  // STORE MANAGEMENT METHODS
+  // ============================================
+
   openCreateStore(): void {
     this.isStoreEditMode = false;
     this.storeActiveTab = 'basic';
@@ -1194,19 +1550,6 @@ export class Warehouses implements OnInit {
     this.showStore.set(true);
   }
 
-  // ✅ Open Store Request Modal
-  openRequestStore(): void {
-    this.storeRequestTab = 'basic';
-    this.storeRequestForm.reset({
-      country: 'India',
-      capacity: 0,
-      expected_opening_date: new Date().toISOString().split('T')[0]
-    });
-    this.storeRequestDocuments = {};
-    this.showStoreRequest.set(true);
-  }
-
-  // ✅ Edit Store
   editStore(store: any): void {
     this.isStoreEditMode = true;
     this.storeActiveTab = 'basic';
@@ -1214,12 +1557,30 @@ export class Warehouses implements OnInit {
     this.showStore.set(true);
   }
 
-  // ✅ View Store
   viewStore(store: any): void {
     this.snackBar.open(`Viewing store: ${store.store_name}`, 'Close', { duration: 3000 });
   }
 
-  // ✅ Save Store
+  deleteStore(store: any): void {
+    if (confirm(`Are you sure you want to delete store "${store.store_name}"?`)) {
+      // this.storeService.deleteStore(store.store_id).subscribe({
+      //   next: (res: any) => {
+      //     if (res.status) {
+      //       this.snackBar.open('Store deleted successfully', 'Close', { duration: 3000 });
+      //       this.loadallstores();
+      //       this.cdr.detectChanges();
+      //     } else {
+      //       this.snackBar.open(res.message || 'Failed to delete store', 'Close', { duration: 3000 });
+      //     }
+      //   },
+      //   error: (error) => {
+      //     console.error('Error deleting store:', error);
+      //     this.snackBar.open('Error deleting store. Please try again.', 'Close', { duration: 3000 });
+      //   }
+      // });
+    }
+  }
+
   saveStore(): void {
     if (this.storeForm.invalid) {
       Object.keys(this.storeForm.controls).forEach(key => {
@@ -1289,7 +1650,6 @@ export class Warehouses implements OnInit {
     }
   }
 
-  // ✅ Close Store Modal
   closeStoreModal(): void {
     this.showStore.set(false);
     this.isSaving = false;
@@ -1298,19 +1658,16 @@ export class Warehouses implements OnInit {
     this.cdr.detectChanges();
   }
 
-  // ✅ Store Modal Backdrop Click
   onStoreModalBackdrop(event: MouseEvent): void {
     if ((event.target as HTMLElement).classList.contains('modal')) {
       this.closeStoreModal();
     }
   }
 
-  // ✅ Set Store Active Tab
   setStoreActiveTab(tab: string): void {
     this.storeActiveTab = tab;
   }
 
-  // ✅ Store Form Validation Helpers
   isStoreFieldInvalid(fieldName: string): boolean {
     const field = this.storeForm.get(fieldName);
     return field ? (field.invalid && (field.dirty || field.touched)) : false;
@@ -1340,182 +1697,6 @@ export class Warehouses implements OnInit {
     return '';
   }
 
-  // ✅ Close Store Request
-  closeStoreRequest(): void {
-    this.showStoreRequest.set(false);
-    this.isSubmittingRequest = false;
-    this.storeRequestForm.reset();
-    this.cdr.detectChanges();
-  }
-
-  // ✅ Store Request Backdrop Click
-  onStoreRequestBackdrop(event: MouseEvent): void {
-    if ((event.target as HTMLElement).classList.contains('modal')) {
-      this.closeStoreRequest();
-    }
-  }
-
-  // ✅ Set Store Request Tab
-  setStoreRequestTab(tab: string): void {
-    this.storeRequestTab = tab;
-  }
-
-  // ✅ Store Request File Change
-  onStoreRequestFileChange(event: any, fieldKey: string): void {
-    const file = event.target.files[0];
-    if (file) {
-      this.storeRequestDocuments[fieldKey] = file;
-    }
-  }
-
-  // ✅ Submit Store Request
-  submitStoreRequest(): void {
-    console.log("store request form : ",this.storeRequestForm.value)
-    if (this.storeRequestForm.invalid) {
-      Object.keys(this.storeRequestForm.controls).forEach(key => {
-        const control = this.storeRequestForm.get(key);
-        control?.markAsTouched();
-      });
-      this.snackBar.open('Please fill all required fields', 'Close', { duration: 3000 });
-      return;
-    }
-
-    this.isSubmittingRequest = true;
-    const formData = this.storeRequestForm.value;
-    const currentUser = this.getCurrentUser();
-
-    const payload = {
-      ...formData,
-      warehouse_id: this.warehouses[0]?.warehouse_id,
-      request_number: this.generateRequestNumber(),
-      requested_by: currentUser?.userid,
-      requested_date: new Date().toISOString(),
-      status: 2 ,
-      created_by: currentUser?.userid || 0,
-      created_date: new Date().toISOString(),
-      modified_by: currentUser?.userid || 0,
-      modified_date: new Date().toISOString(),
-      documents: this.storeRequestDocuments
-    };
-
-    // Call API to submit store request
-    this.storeService.submitStoreRequest(payload).subscribe({
-      next: (res: any) => {
-        this.isSubmittingRequest = false;
-        if (res.status) {
-          this.snackBar.open('✅ Store request submitted successfully! Awaiting admin approval.', 'Close', {
-            duration: 5000,
-            panelClass: ['success-snackbar']
-          });
-          this.closeStoreRequest();
-          this.loadStoreRequests();
-          this.loadallstores();
-          this.cdr.detectChanges();
-        } else {
-          this.snackBar.open(res.message || 'Failed to submit store request', 'Close', {
-            duration: 3000,
-            panelClass: ['error-snackbar']
-          });
-        }
-      },
-      error: (error) => {
-        this.isSubmittingRequest = false;
-        console.error('Error submitting store request:', error);
-        this.snackBar.open('Error submitting store request. Please try again.', 'Close', {
-          duration: 3000,
-          panelClass: ['error-snackbar']
-        });
-      }
-    });
-  }
-
-  // ✅ Store Request Form Validation Helpers
-  isStoreRequestFieldInvalid(fieldName: string): boolean {
-    const field = this.storeRequestForm.get(fieldName);
-    return field ? (field.invalid && (field.dirty || field.touched)) : false;
-  }
-
-  getStoreRequestFieldError(fieldName: string): string {
-    const field = this.storeRequestForm.get(fieldName);
-    if (field?.errors) {
-      if (field.errors['required']) {
-        return 'This field is required';
-      }
-      if (field.errors['requiredTrue']) {
-        return 'You must agree to continue';
-      }
-      if (field.errors['minlength']) {
-        return `Minimum ${field.errors['minlength'].requiredLength} characters required`;
-      }
-      if (field.errors['email']) {
-        return 'Please enter a valid email address';
-      }
-      if (field.errors['pattern']) {
-        if (fieldName === 'contact_number') {
-          return 'Please enter a valid 10-digit mobile number';
-        }
-        if (fieldName === 'pincode') {
-          return 'Please enter a valid 6-digit pincode';
-        }
-      }
-    }
-    return '';
-  }
-
-  openInventory(): void {
-    this.snackBar.open('Opening Inventory Management...', 'Close', { duration: 3000 });
-  }
-
-  openReports(): void {
-    this.snackBar.open('Opening Reports...', 'Close', { duration: 3000 });
-  }
-
-  openDispatch(): void {
-    this.snackBar.open('Opening Dispatch Management...', 'Close', { duration: 3000 });
-  }
-
-  openReceive(): void {
-    this.snackBar.open('Opening Receive Goods...', 'Close', { duration: 3000 });
-  }
-
-  openAddStaff(): void {
-    if (this.warehouses.length > 0) {
-      this.manageStaff(this.warehouses[0]);
-    } else {
-      this.snackBar.open('No warehouse assigned to you', 'Close', { duration: 3000 });
-    }
-  }
-
-  openAddProduct(): void {
-    this.snackBar.open('Opening Add Product form...', 'Close', { duration: 2000 });
-    this.router.navigate(['/products']);
-  }
-
-  openAddCategory(): void {
-    this.snackBar.open('Opening Add Category form...', 'Close', { duration: 2000 });
-    this.router.navigate(['/categories']);
-  }
-
-  deleteStore(store: any): void {
-    if (confirm(`Are you sure you want to delete store "${store.store_name}"?`)) {
-      // this.storeService.deleteStore(store.store_id).subscribe({
-      //   next: (res: any) => {
-      //     if (res.status) {
-      //       this.snackBar.open('Store deleted successfully', 'Close', { duration: 3000 });
-      //       this.loadallstores();
-      //       this.cdr.detectChanges();
-      //     } else {
-      //       this.snackBar.open(res.message || 'Failed to delete store', 'Close', { duration: 3000 });
-      //     }
-      //   },
-      //   error: (error) => {
-      //     console.error('Error deleting store:', error);
-      //     this.snackBar.open('Error deleting store. Please try again.', 'Close', { duration: 3000 });
-      //   }
-      // });
-    }
-  }
-
   loadallstores(): void {
     this.storeService.getStoreDetails().subscribe({
       next: (res: any) => {
@@ -1535,23 +1716,4 @@ export class Warehouses implements OnInit {
       }
     });
   }
-  // Add this method in the Warehouses class
-
-// ✅ Get status color for timeline dots
-getStatusColor(status: string): string {
-  const colors: { [key: string]: string } = {
-    'Draft': '#94a3b8',
-    'Submitted': '#3b82f6',
-    'Under Review': '#f59e0b',
-    'Need More Information': '#8b5cf6',
-    'Approved': '#22c55e',
-    'In Progress': '#06b6d4',
-    'Store Creation In Progress': '#06b6d4',
-    'Store Created': '#16a34a',
-    'Completed': '#16a34a',
-    'Rejected': '#ef4444',
-    'Cancelled': '#64748b'
-  };
-  return colors[status] || '#94a3b8';
-}
 }

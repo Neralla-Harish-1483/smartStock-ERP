@@ -1,259 +1,585 @@
 <!-- onboarding.html -->
-<div class="onboarding-container">
+
+<!-- ============================================
+     QUEUE VIEW (Dashboard)
+============================================ -->
+<div *ngIf="!showFormView" class="onboarding-dashboard">
+  <!-- Header -->
+  <div class="dashboard-header">
+    <div class="header-left">
+      <div class="header-icon">
+        <span class="material-icons">fact_check</span>
+      </div>
+      <div>
+        <h1>Onboarding Management</h1>
+        <p class="header-subtitle">Manage approved Store onboarding requests</p>
+      </div>
+    </div>
+    <div class="header-right">
+      <button class="btn btn-outline" (click)="loadOnboardingRequests()">
+        <span class="material-icons">refresh</span> Refresh
+      </button>
+    </div>
+  </div>
+
+  <!-- Statistics Cards -->
+  <div class="stats-grid">
+    <div class="stat-card stat-card-pending">
+      <div class="stat-icon" style="background: #fef3c7; color: #d97706;">
+        <span class="material-icons">hourglass_empty</span>
+      </div>
+      <div class="stat-info">
+        <span class="stat-value">{{ stats.pending }}</span>
+        <span class="stat-label">Pending</span>
+      </div>
+    </div>
+    <div class="stat-card stat-card-progress">
+      <div class="stat-icon" style="background: #dbeafe; color: #2563eb;">
+        <span class="material-icons">play_circle</span>
+      </div>
+      <div class="stat-info">
+        <span class="stat-value">{{ stats.inProgress }}</span>
+        <span class="stat-label">In Progress</span>
+      </div>
+    </div>
+    <div class="stat-card stat-card-completed">
+      <div class="stat-icon" style="background: #dcfce7; color: #16a34a;">
+        <span class="material-icons">check_circle</span>
+      </div>
+      <div class="stat-info">
+        <span class="stat-value">{{ stats.completed }}</span>
+        <span class="stat-label">Completed</span>
+      </div>
+    </div>
+    <div class="stat-card stat-card-rejected">
+      <div class="stat-icon" style="background: #fee2e2; color: #dc2626;">
+        <span class="material-icons">cancel</span>
+      </div>
+      <div class="stat-info">
+        <span class="stat-value">{{ stats.rejected }}</span>
+        <span class="stat-label">Rejected</span>
+      </div>
+    </div>
+    <div class="stat-card stat-card-info">
+      <div class="stat-icon" style="background: #ede9fe; color: #7c3aed;">
+        <span class="material-icons">info</span>
+      </div>
+      <div class="stat-info">
+        <span class="stat-value">{{ stats.needMoreInfo }}</span>
+        <span class="stat-label">Need Info</span>
+      </div>
+    </div>
+    <div class="stat-card stat-card-total">
+      <div class="stat-icon" style="background: #e0e7ff; color: #4f46e5;">
+        <span class="material-icons">fact_check</span>
+      </div>
+      <div class="stat-info">
+        <span class="stat-value">{{ stats.total }}</span>
+        <span class="stat-label">Total</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Filters -->
+  <div class="filters-section">
+    <div class="filters-row">
+      <div class="search-box">
+        <span class="material-icons">search</span>
+        <input 
+          type="text" 
+          placeholder="Search by Request Number / Store Name / Contact Person / City"
+          [(ngModel)]="searchTerm"
+          (input)="applyFilters()"
+        >
+      </div>
+      <select [(ngModel)]="filterStatus" (change)="applyFilters()">
+        <option value="all">All Status</option>
+        <option value="Pending Onboarding">Pending</option>
+        <option value="In Progress">In Progress</option>
+        <option value="Completed">Completed</option>
+        <option value="Rejected">Rejected</option>
+        <option value="Need More Information">Need Info</option>
+      </select>
+      <input type="date" [(ngModel)]="dateFrom" (change)="applyFilters()" placeholder="From">
+      <input type="date" [(ngModel)]="dateTo" (change)="applyFilters()" placeholder="To">
+      <button class="btn btn-search" (click)="applyFilters()">
+        <span class="material-icons">search</span> Search
+      </button>
+      <button class="btn btn-outline" (click)="resetFilters()">
+        <span class="material-icons">restart_alt</span> Reset
+      </button>
+    </div>
+  </div>
+
+  <!-- Table -->
+  <div class="table-section">
+    <div class="table-header">
+      <h3>Onboarding Queue</h3>
+      <span class="queue-count">{{ filteredRequests.length }} requests</span>
+    </div>
+
+    <div class="table-wrapper">
+      <table class="onboarding-table">
+        <thead>
+          <tr>
+            <th>Req No</th>
+            <th>Store Name</th>
+            <th>Type</th>
+            <th>Contact Person</th>
+            <th>City</th>
+            <th>Status</th>
+            <th>Progress</th>
+            <th>Requested Date</th>
+            <th class="actions-header">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let request of filteredRequests">
+            <td class="request-number">{{ request.request_number }}</td>
+            <td><strong>{{ request.store_name }}</strong></td>
+            <td>
+              <span class="type-badge store">
+                <span class="material-icons">storefront</span>
+                {{ request.store_type || 'Retail Store' }}
+              </span>
+            </td>
+            <td>{{ request.contact_person }}</td>
+            <td>{{ request.city }}</td>
+            <td>
+              <span class="status-badge" [class]="getStatusBadgeClass(request.status)">
+                <span class="status-dot" [style.background]="getStatusColor(request.status)"></span>
+                {{ request.status }}
+              </span>
+            </td>
+            <td>
+              <div class="progress-cell">
+                <div class="progress-bar-mini">
+                  <div class="progress-fill" [style.width.%]="request.progress" [style.background]="getProgressColor(request.progress)"></div>
+                </div>
+                <span class="progress-text">{{ request.progress }}%</span>
+              </div>
+            </td>
+            <td>{{ formatDate(request.requested_date) }}</td>
+            <td class="actions-cell">
+              <button class="btn-icon btn-icon-edit" (click)="openOnboardingForm(request, false)" title="Edit & Continue Onboarding">
+                <span class="material-icons">edit</span>
+              </button>
+              <button class="btn-icon btn-icon-view" (click)="openOnboardingForm(request, true)" title="View Details">
+                <span class="material-icons">visibility</span>
+              </button>
+            </td>
+          </tr>
+          <tr *ngIf="filteredRequests.length === 0">
+            <td colspan="9" class="empty-cell">
+              <span class="material-icons" style="font-size: 48px;">fact_check</span>
+              <h3>No onboarding requests found</h3>
+              <p>Try adjusting your filters</p>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    <div class="pagination-wrapper">
+      <div class="pagination-info">
+        Showing {{ (currentPage - 1) * pageSize + 1 }} - {{ Math.min(currentPage * pageSize, totalItems) }} of {{ totalItems }} requests
+      </div>
+      <div class="pagination-controls">
+        <button class="page-btn" (click)="currentPage = currentPage - 1" [disabled]="currentPage === 1">
+          <span class="material-icons">chevron_left</span>
+        </button>
+        <span class="page-current">{{ currentPage }}</span>
+        <button class="page-btn" (click)="currentPage = currentPage + 1" [disabled]="currentPage >= getTotalPages()">
+          <span class="material-icons">chevron_right</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================
+     FORM VIEW (Stepper Form)
+============================================ -->
+<div *ngIf="showFormView" class="onboarding-container">
   <div class="onboarding-card">
     <!-- Header -->
     <div class="header">
       <div class="logo">
-        <mat-icon class="logo-icon">{{ isStoreOnboarding ? 'storefront' : 'warehouse' }}</mat-icon>
+        <span class="material-icons logo-icon">storefront</span>
         <span class="brand">SmartStock <span class="highlight">ERP</span></span>
       </div>
       <div class="header-info">
-        <span class="step-info">Step {{ currentStep() + 1 }} of {{ totalSteps }}</span>
-        <div class="progress-bar">
-          <div class="progress-fill" [style.width.%]="getProgressPercentage()"></div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Stepper -->
-    <div class="stepper-container">
-      <div class="step-indicators">
-        @for (section of formSections; track section.id; let i = $index) {
-          <div class="step-indicator" 
-               [class.active]="i === currentStep()"
-               [class.completed]="i < currentStep()"
-               (click)="goToStep(i)">
-            <div class="step-circle">
-              @if (i < currentStep()) {
-                <mat-icon>check</mat-icon>
-              } @else {
-                <span>{{ i + 1 }}</span>
-              }
-            </div>
-            <span class="step-label">{{ section.title }}</span>
-          </div>
-        }
+        <span class="mode-badge" [class.view-mode]="isViewOnly" [class.edit-mode]="!isViewOnly">
+          <span class="material-icons">{{ isViewOnly ? 'visibility' : 'edit' }}</span>
+          {{ isViewOnly ? 'View Mode' : 'Edit Mode' }}
+        </span>
+        <button class="btn btn-outline btn-sm" (click)="closeFormView()">
+          <span class="material-icons">arrow_back</span> Back to Queue
+        </button>
       </div>
     </div>
 
     <!-- Form Content -->
     <div class="form-content">
-      <div class="section-header">
-        <mat-icon class="section-icon">{{ getCurrentSectionIcon() }}</mat-icon>
-        <div>
-          <h2>{{ getCurrentSectionTitle() }}</h2>
-          <p>{{ getCurrentSectionSubtitle() }}</p>
-        </div>
+      <div class="form-header">
+        <h2>
+          <span class="material-icons">{{ isViewOnly ? 'visibility' : 'edit' }}</span>
+          {{ isViewOnly ? 'View Store Onboarding' : 'Store Onboarding' }}
+          <span class="request-ref">{{ selectedRequest?.request_number }}</span>
+        </h2>
+        <p>{{ isViewOnly ? 'Viewing onboarding details for ' : 'Complete the onboarding details for ' }} {{ selectedRequest?.store_name }}</p>
       </div>
 
-      <div class="form-fields">
-        @for (field of getCurrentFields(); track field.key) {
-          <div class="field-group" [class.full-width]="field.type === 'textarea' || field.type === 'file' || field.type === 'radio'">
-            <label [for]="field.key" class="field-label">
-              {{ field.label }}
-              <span class="required" *ngIf="field.required">*</span>
-            </label>
-
-            <!-- Text Input -->
-            @if (field.type === 'text' || field.type === 'email' || field.type === 'password' || field.type === 'tel') {
-              <div class="input-wrapper">
-                <mat-icon class="input-icon" *ngIf="field.icon">{{ field.icon }}</mat-icon>
-                <input
-                  [id]="field.key"
-                  [type]="field.type === 'password' ? 'password' : 'text'"
-                  [(ngModel)]="formData[field.key]"
-                  [placeholder]="field.placeholder"
-                  class="form-input"
-                  [class.error]="hasError(field.key)"
-                />
-              </div>
-            }
-
-            <!-- Number Input -->
-            @if (field.type === 'number') {
-              <div class="input-wrapper">
-                <input
-                  [id]="field.key"
-                  type="number"
-                  [(ngModel)]="formData[field.key]"
-                  [placeholder]="field.placeholder"
-                  class="form-input"
-                  [class.error]="hasError(field.key)"
-                />
-              </div>
-            }
-
-            <!-- Textarea -->
-            @if (field.type === 'textarea') {
-              <div class="input-wrapper">
-                <textarea
-                  [id]="field.key"
-                  [(ngModel)]="formData[field.key]"
-                  [placeholder]="field.placeholder"
-                  rows="3"
-                  class="form-input textarea"
-                  [class.error]="hasError(field.key)"
-                ></textarea>
-              </div>
-            }
-
-            <!-- Select -->
-            @if (field.type === 'select') {
-              <div class="input-wrapper">
-                <select
-                  [id]="field.key"
-                  [(ngModel)]="formData[field.key]"
-                  class="form-select"
-                  [class.error]="hasError(field.key)"
-                  [multiple]="field.multiple"
-                >
-                  @if (!field.multiple) {
-                    <option value="" disabled selected>{{ field.placeholder || 'Select an option' }}</option>
-                  }
-                  @for (option of field.options; track option.value) {
-                    <option [value]="option.value">{{ option.label }}</option>
-                  }
-                </select>
-              </div>
-            }
-
-            <!-- Radio -->
-            @if (field.type === 'radio') {
-              <div class="radio-group">
-                @for (option of field.options; track option.value) {
-                  <label class="radio-label">
-                    <input
-                      type="radio"
-                      [name]="field.key"
-                      [value]="option.value"
-                      [(ngModel)]="formData[field.key]"
-                    />
-                    {{ option.label }}
-                  </label>
-                }
-              </div>
-            }
-
-            <!-- Checkbox -->
-            @if (field.type === 'checkbox') {
-              <label class="checkbox-label">
-                <input
-                  type="checkbox"
-                  [(ngModel)]="formData[field.key]"
-                  [id]="field.key"
-                />
-                {{ field.label }}
-              </label>
-            }
-
-            <!-- Date -->
-            @if (field.type === 'date') {
-              <div class="input-wrapper">
-                <input
-                  [id]="field.key"
-                  type="date"
-                  [(ngModel)]="formData[field.key]"
-                  class="form-input"
-                  [class.error]="hasError(field.key)"
-                />
-              </div>
-            }
-
-            <!-- File -->
-            @if (field.type === 'file') {
-              <div class="file-upload-wrapper">
-                <input
-                  [id]="field.key"
-                  type="file"
-                  [accept]="field.accept"
-                  (change)="onFileChange($event, field.key)"
-                  class="file-input"
-                  [class.error]="hasError(field.key)"
-                />
-                <div class="file-drop-zone">
-                  <mat-icon>cloud_upload</mat-icon>
-                  <span>Drop file here or click to browse</span>
-                  <span class="file-hint" *ngIf="field.hint">{{ field.hint }}</span>
-                </div>
-                <div class="file-info" *ngIf="formData[field.key]">
-                  <mat-icon>attach_file</mat-icon>
-                  <span>{{ formData[field.key]?.name || 'File selected' }}</span>
-                </div>
-              </div>
-            }
-
-            <!-- Error Message -->
-            @if (hasError(field.key)) {
-              <div class="field-error">
-                <mat-icon>error</mat-icon>
-                {{ getFieldError(field.key) }}
-              </div>
-            }
-
-            <!-- Hint -->
-            @if (field.hint && !hasError(field.key)) {
-              <div class="field-hint">
-                <mat-icon>info</mat-icon>
-                {{ field.hint }}
-              </div>
-            }
+      <div class="form-grid">
+        <!-- Row 1: Store Name & Type -->
+        <div class="form-row">
+          <div class="form-group">
+            <label>Store Name *</label>
+            <input type="text" [(ngModel)]="formData.storeName" placeholder="Enter store name" [disabled]="isViewOnly">
           </div>
-        }
+          <div class="form-group">
+            <label>Business Type *</label>
+            <select [(ngModel)]="formData.businessType" [disabled]="isViewOnly">
+              <option value="Retail Store">Retail Store</option>
+              <option value="Wholesale Store">Wholesale Store</option>
+              <option value="Distribution Center">Distribution Center</option>
+              <option value="Pickup Point">Pickup Point</option>
+              <option value="Outlet">Outlet</option>
+              <option value="Franchise Store">Franchise Store</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Row 2: Display Name -->
+        <div class="form-row">
+          <div class="form-group">
+            <label>Business Display Name</label>
+            <input type="text" [(ngModel)]="formData.displayName" placeholder="Display name for customers" [disabled]="isViewOnly">
+          </div>
+          <div class="form-group">
+            <label>Store Code</label>
+            <input type="text" [(ngModel)]="formData.storeCode" disabled placeholder="Auto-generated">
+          </div>
+        </div>
+
+        <!-- Row 3: Description -->
+        <div class="form-row full-width">
+          <div class="form-group">
+            <label>Store Description</label>
+            <textarea rows="3" [(ngModel)]="formData.description" placeholder="Describe your store..." [disabled]="isViewOnly"></textarea>
+          </div>
+        </div>
+
+        <!-- Section Divider -->
+        <div class="section-divider">
+          <span>Contact Details</span>
+        </div>
+
+        <!-- Row 4: Owner Name & Mobile -->
+        <div class="form-row">
+          <div class="form-group">
+            <label>Owner Name *</label>
+            <input type="text" [(ngModel)]="formData.ownerName" placeholder="Full name" [disabled]="isViewOnly">
+          </div>
+          <div class="form-group">
+            <label>Mobile Number *</label>
+            <input type="text" [(ngModel)]="formData.ownerMobile" placeholder="10-digit mobile number" [disabled]="isViewOnly">
+          </div>
+        </div>
+
+        <!-- Row 5: Email & Alternate Mobile -->
+        <div class="form-row">
+          <div class="form-group">
+            <label>Email Address</label>
+            <input type="email" [(ngModel)]="formData.ownerEmail" placeholder="Email address" [disabled]="isViewOnly">
+          </div>
+          <div class="form-group">
+            <label>Alternate Mobile</label>
+            <input type="text" [(ngModel)]="formData.alternateMobile" placeholder="Alternate mobile number" [disabled]="isViewOnly">
+          </div>
+        </div>
+
+        <!-- Section Divider -->
+        <div class="section-divider">
+          <span>Address Details</span>
+        </div>
+
+        <!-- Row 6: Address Line 1 & 2 -->
+        <div class="form-row full-width">
+          <div class="form-group">
+            <label>Address Line 1 *</label>
+            <input type="text" [(ngModel)]="formData.addressLine1" placeholder="Street address" [disabled]="isViewOnly">
+          </div>
+        </div>
+        <div class="form-row full-width">
+          <div class="form-group">
+            <label>Address Line 2</label>
+            <input type="text" [(ngModel)]="formData.addressLine2" placeholder="Apartment, suite, etc." [disabled]="isViewOnly">
+          </div>
+        </div>
+
+        <!-- Row 7: City & State -->
+        <div class="form-row">
+          <div class="form-group">
+            <label>City *</label>
+            <input type="text" [(ngModel)]="formData.city" placeholder="City" [disabled]="isViewOnly">
+          </div>
+          <div class="form-group">
+            <label>State *</label>
+            <input type="text" [(ngModel)]="formData.state" placeholder="State" [disabled]="isViewOnly">
+          </div>
+        </div>
+
+        <!-- Row 8: Country & Pincode -->
+        <div class="form-row">
+          <div class="form-group">
+            <label>Country</label>
+            <input type="text" [(ngModel)]="formData.country" placeholder="Country" [disabled]="isViewOnly">
+          </div>
+          <div class="form-group">
+            <label>Pincode *</label>
+            <input type="text" [(ngModel)]="formData.pincode" placeholder="6-digit pincode" maxlength="6" [disabled]="isViewOnly">
+          </div>
+        </div>
+
+        <!-- Row 9: Latitude & Longitude -->
+        <div class="form-row">
+          <div class="form-group">
+            <label>Latitude</label>
+            <input type="number" step="0.00000001" [(ngModel)]="formData.latitude" placeholder="e.g., 17.3850" [disabled]="isViewOnly">
+          </div>
+          <div class="form-group">
+            <label>Longitude</label>
+            <input type="number" step="0.00000001" [(ngModel)]="formData.longitude" placeholder="e.g., 78.4867" [disabled]="isViewOnly">
+          </div>
+        </div>
+
+        <!-- Section Divider -->
+        <div class="section-divider">
+          <span>Operational Details</span>
+        </div>
+
+        <!-- Row 10: Opening & Closing Time -->
+        <div class="form-row">
+          <div class="form-group">
+            <label>Opening Time *</label>
+            <input type="text" [(ngModel)]="formData.openingTime" placeholder="09:00 AM" [disabled]="isViewOnly">
+          </div>
+          <div class="form-group">
+            <label>Closing Time *</label>
+            <input type="text" [(ngModel)]="formData.closingTime" placeholder="09:00 PM" [disabled]="isViewOnly">
+          </div>
+        </div>
+
+        <!-- Row 11: Expected Opening Date -->
+        <div class="form-row">
+          <div class="form-group">
+            <label>Expected Opening Date *</label>
+            <input type="date" [(ngModel)]="formData.expectedOpeningDate" [disabled]="isViewOnly">
+          </div>
+          <div class="form-group">
+            <label>Operating Hours</label>
+            <input type="text" [(ngModel)]="formData.operatingHours" placeholder="e.g., 9:00 AM - 9:00 PM" [disabled]="isViewOnly">
+          </div>
+        </div>
+
+        <!-- Row 12: Weekly Off & 24x7 -->
+        <div class="form-row">
+          <div class="form-group">
+            <label>Weekly Off</label>
+            <select [(ngModel)]="formData.weeklyOff" [disabled]="isViewOnly">
+              <option value="none">No Weekly Off</option>
+              <option value="sunday">Sunday</option>
+              <option value="monday">Monday</option>
+              <option value="tuesday">Tuesday</option>
+              <option value="wednesday">Wednesday</option>
+              <option value="thursday">Thursday</option>
+              <option value="friday">Friday</option>
+              <option value="saturday">Saturday</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>24x7 Store</label>
+            <div class="radio-group">
+              <label class="radio-label">
+                <input type="radio" [value]="true" [(ngModel)]="formData.is24x7" [disabled]="isViewOnly"> Yes
+              </label>
+              <label class="radio-label">
+                <input type="radio" [value]="false" [(ngModel)]="formData.is24x7" [disabled]="isViewOnly"> No
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section Divider -->
+        <div class="section-divider">
+          <span>Delivery & Payment</span>
+        </div>
+
+        <!-- Row 13: Delivery & Pickup -->
+        <div class="form-row">
+          <div class="form-group">
+            <label>Delivery Available</label>
+            <div class="radio-group">
+              <label class="radio-label">
+                <input type="radio" [value]="true" [(ngModel)]="formData.deliveryAvailable" [disabled]="isViewOnly"> Yes
+              </label>
+              <label class="radio-label">
+                <input type="radio" [value]="false" [(ngModel)]="formData.deliveryAvailable" [disabled]="isViewOnly"> No
+              </label>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Pickup Available</label>
+            <div class="radio-group">
+              <label class="radio-label">
+                <input type="radio" [value]="true" [(ngModel)]="formData.pickupAvailable" [disabled]="isViewOnly"> Yes
+              </label>
+              <label class="radio-label">
+                <input type="radio" [value]="false" [(ngModel)]="formData.pickupAvailable" [disabled]="isViewOnly"> No
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 14: Minimum Order & Delivery Charge -->
+        <div class="form-row">
+          <div class="form-group">
+            <label>Minimum Order (₹)</label>
+            <input type="number" [(ngModel)]="formData.minimumOrder" placeholder="100" [disabled]="isViewOnly">
+          </div>
+          <div class="form-group">
+            <label>Delivery Charge (₹)</label>
+            <input type="number" [(ngModel)]="formData.deliveryCharge" placeholder="30" [disabled]="isViewOnly">
+          </div>
+        </div>
+
+        <!-- Row 15: Free Delivery Above & GST -->
+        <div class="form-row">
+          <div class="form-group">
+            <label>Free Delivery Above (₹)</label>
+            <input type="number" [(ngModel)]="formData.freeDeliveryAbove" placeholder="500" [disabled]="isViewOnly">
+          </div>
+          <div class="form-group">
+            <label>GST Enabled</label>
+            <div class="radio-group">
+              <label class="radio-label">
+                <input type="radio" [value]="true" [(ngModel)]="formData.gstEnabled" [disabled]="isViewOnly"> Yes
+              </label>
+              <label class="radio-label">
+                <input type="radio" [value]="false" [(ngModel)]="formData.gstEnabled" [disabled]="isViewOnly"> No
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 16: Payment Methods -->
+        <div class="form-row full-width">
+          <div class="form-group">
+            <label>Payment Methods Accepted</label>
+            <div class="checkbox-group">
+              <label class="checkbox-label">
+                <input type="checkbox" [value]="'cash'" [(ngModel)]="formData.paymentMethods" [disabled]="isViewOnly"> Cash
+              </label>
+              <label class="checkbox-label">
+                <input type="checkbox" [value]="'upi'" [(ngModel)]="formData.paymentMethods" [disabled]="isViewOnly"> UPI
+              </label>
+              <label class="checkbox-label">
+                <input type="checkbox" [value]="'credit_card'" [(ngModel)]="formData.paymentMethods" [disabled]="isViewOnly"> Credit Card
+              </label>
+              <label class="checkbox-label">
+                <input type="checkbox" [value]="'debit_card'" [(ngModel)]="formData.paymentMethods" [disabled]="isViewOnly"> Debit Card
+              </label>
+              <label class="checkbox-label">
+                <input type="checkbox" [value]="'net_banking'" [(ngModel)]="formData.paymentMethods" [disabled]="isViewOnly"> Net Banking
+              </label>
+              <label class="checkbox-label">
+                <input type="checkbox" [value]="'wallet'" [(ngModel)]="formData.paymentMethods" [disabled]="isViewOnly"> Wallet
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section Divider -->
+        <div class="section-divider">
+          <span>Marketplace Settings</span>
+        </div>
+
+        <!-- Row 17: Visibility & Online Orders -->
+        <div class="form-row">
+          <div class="form-group">
+            <label>Visible to Customers</label>
+            <div class="radio-group">
+              <label class="radio-label">
+                <input type="radio" [value]="true" [(ngModel)]="formData.visibleToCustomers" [disabled]="isViewOnly"> Yes
+              </label>
+              <label class="radio-label">
+                <input type="radio" [value]="false" [(ngModel)]="formData.visibleToCustomers" [disabled]="isViewOnly"> No
+              </label>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Accept Online Orders</label>
+            <div class="radio-group">
+              <label class="radio-label">
+                <input type="radio" [value]="true" [(ngModel)]="formData.acceptOnlineOrders" [disabled]="isViewOnly"> Yes
+              </label>
+              <label class="radio-label">
+                <input type="radio" [value]="false" [(ngModel)]="formData.acceptOnlineOrders" [disabled]="isViewOnly"> No
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 18: Auto Accept Orders -->
+        <div class="form-row">
+          <div class="form-group">
+            <label>Auto Accept Orders</label>
+            <div class="radio-group">
+              <label class="radio-label">
+                <input type="radio" [value]="true" [(ngModel)]="formData.autoAcceptOrders" [disabled]="isViewOnly"> Yes
+              </label>
+              <label class="radio-label">
+                <input type="radio" [value]="false" [(ngModel)]="formData.autoAcceptOrders" [disabled]="isViewOnly"> No
+              </label>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Return Policy</label>
+            <input type="text" [(ngModel)]="formData.returnPolicy" placeholder="Describe return policy..." [disabled]="isViewOnly">
+          </div>
+        </div>
+
+        <!-- Row 19: Bank Account -->
+        <div class="form-row full-width">
+          <div class="form-group">
+            <label>Bank Account Details</label>
+            <textarea rows="3" [(ngModel)]="formData.bankAccount" placeholder="Account Holder Name, Bank Name, Account Number, IFSC Code" [disabled]="isViewOnly"></textarea>
+          </div>
+        </div>
+
+        <!-- Agreement -->
+        <div class="form-row full-width">
+          <div class="form-group">
+            <label class="checkbox-label">
+              <input type="checkbox" [(ngModel)]="formData.agreeTerms" [disabled]="isViewOnly">
+              I confirm that all information provided is accurate and complete
+            </label>
+          </div>
+        </div>
       </div>
 
       <!-- Navigation Buttons -->
       <div class="navigation-buttons">
-        <button
-          mat-stroked-button
-          (click)="prevStep()"
-          [disabled]="currentStep() === 0"
-          class="nav-btn prev-btn"
-        >
-          <mat-icon>arrow_back</mat-icon>
-          Previous
+        <button class="btn btn-secondary" (click)="closeFormView()">
+          <span class="material-icons">close</span> Back to Queue
         </button>
-
-        @if (currentStep() < totalSteps - 1) {
-          <button
-            mat-raised-button
-            color="primary"
-            (click)="nextStep()"
-            class="nav-btn next-btn"
-          >
-            Next
-            <mat-icon>arrow_forward</mat-icon>
-          </button>
-        } @else {
-          <button
-            mat-raised-button
-            color="primary"
-            (click)="onSubmit()"
-            [disabled]="isSubmitting"
-            class="nav-btn submit-btn"
-          >
-            @if (!isSubmitting) {
-              <span>{{ isStoreOnboarding ? 'Submit Store' : 'Submit Warehouse' }}</span>
-            } @else {
-              <span><mat-icon class="spinner">hourglass_top</mat-icon> Submitting...</span>
-            }
-            <mat-icon>send</mat-icon>
-          </button>
-        }
+        <button *ngIf="!isViewOnly" class="btn btn-primary" (click)="submitOnboarding()" [disabled]="isSubmitting">
+          <span class="material-icons">{{ isSubmitting ? 'hourglass_empty' : 'send' }}</span>
+          {{ isSubmitting ? 'Processing...' : 'Complete Onboarding' }}
+        </button>
       </div>
-
-      <!-- Approval Status -->
-      @if (isApproved) {
-        <div class="approval-status">
-          <mat-icon>check_circle</mat-icon>
-          <div>
-            <h3>{{ isStoreOnboarding ? 'Store Onboarding Submitted!' : 'Warehouse Onboarding Submitted!' }}</h3>
-            <p>{{ isStoreOnboarding ? 'Your store is under review. You will receive login credentials via email after approval.' : 'Your warehouse is under review. You will receive confirmation via email after approval.' }}</p>
-            <button mat-raised-button color="primary" (click)="goToDashboard()">
-              Go to Dashboard
-            </button>
-          </div>
-        </div>
-      }
     </div>
   </div>
 </div>
