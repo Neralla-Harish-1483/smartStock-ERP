@@ -430,6 +430,7 @@ export class Approvals implements OnInit {
   // Open confirmation modal for different actions
   openConfirmModal(request: ApprovalRequest, action: 'approve' | 'reject' | 'info'): void {
     this.confirmRequest = request;
+    console.log("confirm request payload: ",this.confirmRequest)
     this.confirmActionType = action;
     this.confirmRemarksForm.reset();
     this.showConfirmModal = true;
@@ -490,6 +491,10 @@ export class Approvals implements OnInit {
 
   const payload = {
     request_id: this.confirmRequest.request_id,
+    request_number: this.confirmRequest.request_number,
+    warehouse_id :  this.confirmRequest.warehouse_id,
+    action_type : this.confirmActionType,
+    remarks : remarks,
     request_status: requestStatus,
     modified_by: this.authService.currentUser()?.userid,
     modified_date: new Date().toISOString()

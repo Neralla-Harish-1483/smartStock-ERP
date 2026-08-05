@@ -3,6 +3,11 @@ from datetime import datetime
 
 class StatusResponse(BaseModel):
     request_id: int
+    request_number: str
+    warehouse_id : int
+    action_type: str
+    remarks: str
     request_status: int
     modified_by: int
     modified_date: datetime
+

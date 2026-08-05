@@ -1,25 +1,28 @@
 from sqlalchemy.orm import Session
-from sqlalchemy import text
+from sqlalchemy import text,desc
 from datetime import datetime
 from app.models.storesModels.stores import StoreRequestResponse,CreateRequestResponse
-from app.db_models import TStores,TStoreOnboardingRequest
+from app.db_models import TStores,TStoreOnboardingRequest,TStoreOnboardingHistory
 
 def get_all_stores(db: Session):
     print("Fetching all stores from the database...")
 
     stores = (
         db.query(TStores)
+        .order_by(TStores.store_id.desc())
         .all()
     )
     return {
         "status" : "true",
         "data" : stores
     }
+    
 def get_all_stores_request(db: Session):
     print("get all store request is calling")
 
     store_request = (
         db.query(TStoreOnboardingRequest)
+        .order_by(TStoreOnboardingRequest.request_id.desc())
         .all()
     )
     return {
@@ -36,7 +39,7 @@ def create_staff_request(request: StoreRequestResponse, db: Session):
         existing_request = (
             db.query(TStoreOnboardingRequest)
             .filter(
-                TStoreOnboardingRequest.store_name == request.store_name,
+                TStoreOnboardingRequest.store_name == request.store_name.strip(),
                 TStoreOnboardingRequest.warehouse_id == request.warehouse_id,
                 TStoreOnboardingRequest.is_deleted == False,
                 TStoreOnboardingRequest.request_status.in_([2, 3, 5, 6])
@@ -47,7 +50,7 @@ def create_staff_request(request: StoreRequestResponse, db: Session):
         if existing_request:
             return {
                 "status": False,
-                "message": "A request for this store already exists."
+                "message": f"Store request already exists. Request No : {existing_request.request_number}"
             }
 
         # Generate Request Number
@@ -58,63 +61,63 @@ def create_staff_request(request: StoreRequestResponse, db: Session):
         )
 
         next_id = (last_request[0] + 1) if last_request else 1
-
         request_number = f"SOR-{next_id:06d}"
 
+        # Create Store Request
         store_request = TStoreOnboardingRequest(
-
-            request_number = request_number,
-
-            warehouse_id = request.warehouse_id,
-
-            requested_by = request.requested_by,
-
-            store_name = request.store_name,
-
-            store_type = request.store_type,
-
-            contact_person = request.contact_person,
-
-            contact_number = request.contact_number,
-
-            email = request.email,
-
-            address_line1 = request.address_line1,
-
-            address_line2 = request.address_line2,
-
-            city = request.city,
-
-            state = request.state,
-
-            country = request.country,
-
-            pincode = request.pincode,
-
-            latitude = request.latitude,
-
-            longitude = request.longitude,
-
-            expected_opening_date = request.expected_opening_date,
-
-            operating_hours = request.operating_hours,
-
-            proposed_store_manager = request.proposed_store_manager,
-
-            justification = request.business_justification,
-
-            request_status = request.request_status,
-
-            created_by = request.created_by,
-
-            created_date = datetime.now(),
-
-            is_deleted = False
-
+            request_number=request_number,
+            warehouse_id=request.warehouse_id,
+            requested_by=request.requested_by,
+            store_name=request.store_name.strip(),
+            store_type=request.store_type,
+            contact_person=request.contact_person,
+            contact_number=request.contact_number,
+            email=request.email,
+            address_line1=request.address_line1,
+            address_line2=request.address_line2,
+            city=request.city,
+            state=request.state,
+            country=request.country,
+            pincode=request.pincode,
+            latitude=request.latitude,
+            longitude=request.longitude,
+            expected_opening_date=request.expected_opening_date,
+            operating_hours=request.operating_hours,
+            proposed_store_manager=request.proposed_store_manager,
+            justification=request.business_justification,
+            request_status=request.request_status,
+            created_by=request.created_by,
+            created_date=datetime.now(),
+            is_deleted=False
         )
 
         db.add(store_request)
+
+        # Generate request_id before history
+        db.flush()
+
+        # Create History Entry
+        history = TStoreOnboardingHistory(
+            request_id=store_request.request_id,
+            request_number=store_request.request_number,
+            warehouse_id=store_request.warehouse_id,
+            store_id=None,
+            action_type="Request Created",
+            previous_status=None,
+            current_status=store_request.request_status,
+            remarks="Store onboarding request submitted.",
+            action_by=request.created_by,
+            action_date=datetime.now(),
+            created_by=request.created_by,
+            created_date=datetime.now(),
+            is_deleted=False
+        )
+
+        db.add(history)
+
+        # Commit both together
         db.commit()
+
         db.refresh(store_request)
 
         return {
@@ -130,7 +133,6 @@ def create_staff_request(request: StoreRequestResponse, db: Session):
             "status": False,
             "message": str(e)
         }
-
 
 def create_store(request: CreateRequestResponse, db: Session):
     print("Create Store is calling...")
@@ -249,13 +251,50 @@ def create_store(request: CreateRequestResponse, db: Session):
         )
 
         if onboarding_request:
+
+            previous_status = onboarding_request.request_status
+
             onboarding_request.store_id = store.store_id
-            onboarding_request.request_status = 7      # Completed
+            onboarding_request.request_status = 7   # Completed
             onboarding_request.modified_by = request.modified_by
             onboarding_request.modified_date = datetime.now()
 
+            # History Entry
+            history = TStoreOnboardingHistory(
+
+                request_id=onboarding_request.request_id,
+
+                request_number=onboarding_request.request_number,
+
+                warehouse_id=onboarding_request.warehouse_id,
+
+                store_id=store.store_id,
+
+                action_type="Store Onboarded",
+
+                previous_status=previous_status,
+
+                current_status=7,
+
+                remarks="Store onboarding completed successfully.",
+
+                action_by=request.modified_by,
+
+                action_date=datetime.now(),
+
+                created_by=request.created_by,
+
+                created_date=datetime.now(),
+
+                is_deleted=False
+
+            )
+
+
+        db.add(history)
         db.commit()
         db.refresh(store)
+        db.refresh(history)
 
         return {
             "status": True,

@@ -712,3 +712,95 @@ class TStoreOnboardingRequest(Base):
         ForeignKey("t_stores.store_id"),
         nullable=True
     )
+
+class TApprovalStatus(Base):
+
+    __tablename__ = "t_approval_status"
+
+    approval_status_id = Column(Integer, primary_key=True, index=True)
+
+    approval_name = Column(String(100), nullable=False)
+
+    approval_description = Column(String(255))
+
+    display_order = Column(Integer, nullable=False)
+
+    is_active = Column(Boolean, default=True)
+
+    is_deleted = Column(Boolean, default=False)
+
+    created_by = Column(Integer)
+
+    created_date = Column(
+        DateTime(timezone=True),
+        server_default=func.now()
+    )
+
+    modified_by = Column(Integer)
+
+    modified_date = Column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now()
+    )
+    
+class TStoreOnboardingHistory(Base):
+
+    __tablename__ = "t_store_onboarding_history"
+
+    history_id = Column(Integer, primary_key=True, index=True)
+
+    request_id = Column(
+        Integer,
+        ForeignKey("t_store_onboarding_request.request_id"),
+        nullable=False
+    )
+
+    request_number = Column(String(30))
+
+    warehouse_id = Column(
+        Integer,
+        ForeignKey("t_warehouse.warehouse_id")
+    )
+
+    store_id = Column(
+        Integer,
+        ForeignKey("t_stores.store_id"),
+        nullable=True
+    )
+
+    action_type = Column(String(50), nullable=False)
+
+    previous_status = Column(
+        Integer,
+        ForeignKey("t_approval_status.approval_status_id"),
+        nullable=True
+    )
+
+    current_status = Column(
+        Integer,
+        ForeignKey("t_approval_status.approval_status_id"),
+        nullable=False
+    )
+
+    remarks = Column(Text)
+
+    action_by = Column(
+        Integer,
+        ForeignKey("t_users.userid"),
+        nullable=False
+    )
+
+    action_date = Column(
+        DateTime(timezone=True),
+        server_default=func.now()
+    )
+
+    created_by = Column(Integer)
+
+    created_date = Column(
+        DateTime(timezone=True),
+        server_default=func.now()
+    )
+
+    is_deleted = Column(Boolean, default=False)
