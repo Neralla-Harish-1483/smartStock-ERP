@@ -1050,8 +1050,8 @@ export class Warehouses implements OnInit {
   loadStoreRequests(): void {
     const currentUser = this.getCurrentUser();
     const warehouseId = this.warehouses[0]?.warehouse_id;
-    
-    this.storeService.storerequest().subscribe({
+    console.log("Warehouse ID:", currentUser.warehouse_id);
+    this.storeService.storerequest(currentUser.warehouse_id).subscribe({
       next: (res: any) => {
         if (res.status) {
           // Map status numbers to status strings
@@ -1698,7 +1698,9 @@ export class Warehouses implements OnInit {
   }
 
   loadallstores(): void {
-    this.storeService.getStoreDetails().subscribe({
+
+    const currentUser = this.getCurrentUser()
+    this.storeService.getStoreDetails(currentUser.warehouse_id).subscribe({
       next: (res: any) => {
         if (res.status) {
           this.storesList = res.data;

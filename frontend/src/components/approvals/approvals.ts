@@ -187,7 +187,7 @@ export class Approvals implements OnInit {
   loadRequests(): void {
     this.isLoading = true;
     
-    this.storeService.storerequest().subscribe({
+    this.storeService.storerequest(this.authService.currentUser()?.warehouse_id).subscribe({
       next: (res: any) => {
         if (res.status && res.data) {
           this.requests = this.mapApiResponseToRequests(res.data);

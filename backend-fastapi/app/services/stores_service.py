@@ -4,11 +4,12 @@ from datetime import datetime
 from app.models.storesModels.stores import StoreRequestResponse,CreateRequestResponse
 from app.db_models import TStores,TStoreOnboardingRequest,TStoreOnboardingHistory
 
-def get_all_stores(db: Session):
+def get_all_stores(warehouse_id: int,db: Session):
     print("Fetching all stores from the database...")
 
     stores = (
         db.query(TStores)
+        .filter(TStores.warehouse_id == warehouse_id)
         .order_by(TStores.store_id.desc())
         .all()
     )
@@ -17,11 +18,12 @@ def get_all_stores(db: Session):
         "data" : stores
     }
     
-def get_all_stores_request(db: Session):
+def get_all_stores_request(warehouse_id:int,db: Session):
     print("get all store request is calling")
 
     store_request = (
         db.query(TStoreOnboardingRequest)
+        .filter(TStoreOnboardingRequest.warehouse_id == warehouse_id)
         .order_by(TStoreOnboardingRequest.request_id.desc())
         .all()
     )

@@ -12,8 +12,8 @@ export class StoreService{
         return this.api.post("/createstore",data);
     }
 
-    getStoreDetails(){
-        return this.api.get(`/getallstores`)
+    getStoreDetails(warehouse_id: number){
+        return this.api.get(`/getallstores/${warehouse_id}`)
     }
 
     generatedStoreCode(){
@@ -25,8 +25,8 @@ export class StoreService{
     deletestore(store_id: number){
         return this.api.post("/dstore",{store_id})
     }
-    storerequest(){
-        return this.api.get("/getallstorerequests")
+    storerequest(warehouse_id: any){
+        return this.api.get(`/getallstorerequests/${warehouse_id}`)
     }
     submitStoreRequest(payload: any){
         return this.api.post("/createrequest",payload)
