@@ -28,17 +28,46 @@ SmartStock-ERP
 
 ---
 
-# Prerequisites
+## Prerequisites
 
 Ensure the following software is installed:
 
-* Node.js
-* Angular CLI
-* Python 3.x
-* PostgreSQL
-* Git
+- Node.js (v20 or later recommended)
+- npm
+- Angular CLI
+- Python 3.x
+- PostgreSQL
+- Git
 
 ---
+
+
+# Initial Project Setup
+
+After cloning the repository, install the frontend dependencies.
+
+```bash
+cd frontend-angular
+npm install
+```
+
+The project uses **Husky** and **Commitlint** to enforce commit message conventions.
+
+During `npm install`, Git hooks are installed automatically.
+
+Verify the installation:
+
+```bash
+git config core.hooksPath
+```
+
+Expected output:
+
+```text
+.husky/_
+```
+
+
 
 # Running the Frontend (Angular)
 
@@ -220,16 +249,92 @@ http://localhost:8000
 
 # Development Workflow
 
-1. Open **SmartStock-ERP** in Visual Studio Code.
-2. Open **Terminal 1**.
-3. Start the Angular application.
-4. Open **Terminal 2**.
-5. Activate the Python virtual environment.
-6. Start the FastAPI backend.
-7. Open the Angular application in your browser.
-8. Verify the backend using the Swagger documentation.
+1. Clone the repository.
 
----
+```bash
+git clone <repository-url>
+```
+
+2. Navigate to the project.
+
+```bash
+cd SmartStock-ERP
+```
+
+3. Install frontend dependencies.
+
+```bash
+cd frontend-angular
+npm install
+```
+
+4. Open the project in Visual Studio Code.
+
+5. Start the Angular application.
+
+```bash
+ng serve
+```
+
+6. Open a second terminal.
+
+7. Navigate to the backend.
+
+```bash
+cd backend-fastapi
+```
+
+8. Activate the Python virtual environment.
+
+Ubuntu:
+
+```bash
+source venv/bin/activate
+```
+
+Windows:
+
+```cmd
+venv\Scripts\activate
+```
+
+9. Start FastAPI.
+
+```bash
+uvicorn main:app --reload
+```
+
+10. Open:
+
+- Angular: http://localhost:4200
+- FastAPI: http://localhost:8000
+- Swagger: http://localhost:8000/docs
+
+# Git Commit Convention
+
+This project enforces commit message validation using **Husky** and **Commitlint**.
+
+### Allowed
+
+```bash
+git commit -m "feat: add login page"
+git commit -m "feat(auth): implement JWT authentication"
+git commit -m "bug: fix logout issue"
+git commit -m "bug(api): handle null response"
+```
+
+### Not Allowed
+
+```bash
+git commit -m "login changes"
+git commit -m "fixed bug"
+git commit -m "update code"
+git commit -m "feature login"
+```
+
+Invalid commit messages will be rejected automatically.
+
+> **Note:** Developers should always run `npm install` after cloning the repository so that Husky installs the Git hooks.
 
 # Technology Stack
 
@@ -250,3 +355,12 @@ http://localhost:8000
 * Activate the Python virtual environment before starting the backend.
 * Keep the frontend and backend running in separate terminals during development.
 * Use the Swagger UI (`/docs`) to test and verify backend APIs.
+
+## Additional Notes
+
+- Run `npm install` after cloning the repository.
+- Husky Git hooks are installed automatically during dependency installation.
+- Commit messages must follow the configured convention (`feat:` or `bug:`).
+- PostgreSQL must be running before testing database APIs.
+- Keep frontend and backend running in separate terminals.
+- Use Swagger (`/docs`) to test backend APIs.
