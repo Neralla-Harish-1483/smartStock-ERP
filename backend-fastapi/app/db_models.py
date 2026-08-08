@@ -412,11 +412,24 @@ class TCategory(Base):
     created_date = Column(DateTime, server_default=func.now())
     modified_by = Column(Integer)
     modified_date = Column(DateTime, onupdate=func.now())
+    is_deleted = Column(Boolean , default = False)
     
     # Relationships
     parent = relationship("TCategory", remote_side=[category_id], backref="subcategories")
     tags = relationship("TTag", secondary=category_tags, backref="categories")
 
+class TCategoryTypes(Base):
+    __tablename__  = "t_category_types"
+    category_type_id = Column(Integer,primary_key = True, index= True)
+    type_name = Column(String(200))
+    type_code = Column(String)
+    display_order = Column(Integer,default = 0)
+    is_active = Column(Boolean, default = False)
+    is_deleted = Column(Boolean,default= False)
+    created_by = Column(Integer)
+    created_date = Column(DateTime, server_default = func.now())
+    modified_by = Column(Integer)
+    modified_date = Column(DateTime , server_default = func.now())
 
 class TTag(Base):
     __tablename__ = "t_tags"
@@ -435,10 +448,25 @@ class TUnit(Base):
 
     unit_id = Column(Integer, primary_key=True, index=True)
     unit_name = Column(String(50), nullable=False, unique=True)
-    abbreviation = Column(String(10))
+    abbreviation = Column(String(30))
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, server_default=func.now())
     modified_at = Column(DateTime, onupdate=func.now())
+    
+class TGstrates(Base):
+    __tablename__ = "t_gst_rates"
+
+    gst_rate_id = Column(Integer,primary_key = True, index = True)
+    gst_percentage = Column(Integer,nullable = False,unique = True)
+    gst_label = Column(String(50))
+    display_order = Column(Integer,default = 0)
+    is_active = Column(Boolean,default = True)
+    is_deleted = Column(Boolean,default = False)
+    created_by = Column(Integer)
+    created_date = Column(DateTime, server_default = func.now())
+    modified_by = Column(Integer)
+    modified_date = Column(DateTime,server_default = func.now())
+
 class TDepartments(Base):
 
     __tablename__ = "t_departments"
@@ -804,3 +832,324 @@ class TStoreOnboardingHistory(Base):
     )
 
     is_deleted = Column(Boolean, default=False)
+
+
+class TProducts(Base):
+
+    __tablename__ = "t_products"
+
+    # Primary Key
+    product_id = Column(
+        Integer,
+        primary_key=True,
+        index=True
+    )
+
+    # Basic Product Information
+    product_name = Column(
+        String(200),
+        nullable=False
+    )
+
+    product_code = Column(
+        String(100),
+        nullable=False,
+        unique=True,
+        index=True
+    )
+
+    sku = Column(
+        String(100),
+        nullable=False,
+        unique=True,
+        index=True
+    )
+
+    barcode = Column(
+        String(100),
+        unique=True,
+        nullable=True
+    )
+
+    # Category
+    category_id = Column(
+        Integer,
+        nullable=True
+    )
+
+    sub_category_id = Column(
+        Integer,
+        nullable=True
+    )
+
+    # Product Details
+    brand = Column(
+        String(150),
+        nullable=True
+    )
+
+    description = Column(
+        Text,
+        nullable=True
+    )
+
+    unit = Column(
+        String(50),
+        nullable=True
+    )
+
+    # Weight
+    weight = Column(
+        Numeric(12, 3),
+        nullable=True
+    )
+
+    weight_unit = Column(
+        String(20),
+        nullable=True
+    )
+
+    # Dimensions
+    length = Column(
+        Numeric(12, 3),
+        nullable=True
+    )
+
+    width = Column(
+        Numeric(12, 3),
+        nullable=True
+    )
+
+    height = Column(
+        Numeric(12, 3),
+        nullable=True
+    )
+
+    # Product Variants
+    color = Column(
+        String(100),
+        nullable=True
+    )
+
+    size = Column(
+        String(100),
+        nullable=True
+    )
+
+    # Manufacturer
+    manufacturer = Column(
+        String(200),
+        nullable=True
+    )
+
+    country_of_origin = Column(
+        String(100),
+        nullable=True
+    )
+
+    # Stock Configuration
+    opening_stock = Column(
+        Numeric(14, 3),
+        default=0
+    )
+
+    minimum_stock = Column(
+        Numeric(14, 3),
+        default=0
+    )
+
+    maximum_stock = Column(
+        Numeric(14, 3),
+        nullable=True
+    )
+
+    reorder_level = Column(
+        Numeric(14, 3),
+        default=0
+    )
+
+    reorder_quantity = Column(
+        Numeric(14, 3),
+        nullable=True
+    )
+
+    # Pricing
+    purchase_price = Column(
+        Numeric(12, 2),
+        nullable=True
+    )
+
+    selling_price = Column(
+        Numeric(12, 2),
+        nullable=True
+    )
+
+    mrp = Column(
+        Numeric(12, 2),
+        nullable=True
+    )
+
+    discount_percentage = Column(
+        Numeric(5, 2),
+        nullable=True
+    )
+
+    discount_amount = Column(
+        Numeric(12, 2),
+        nullable=True
+    )
+
+    currency = Column(
+        String(10),
+        default="INR"
+    )
+
+    # GST / Tax
+    gst_applicable = Column(
+        Boolean,
+        default=True
+    )
+
+    gst_percentage = Column(
+        Numeric(5, 2),
+        nullable=True
+    )
+
+    hsn_code = Column(
+        String(20),
+        nullable=True
+    )
+
+    tax_inclusive = Column(
+        Boolean,
+        default=False
+    )
+
+    # Supplier
+    supplier_id = Column(
+        Integer,
+        nullable=True
+    )
+
+    supplier_product_code = Column(
+        String(100),
+        nullable=True
+    )
+
+    lead_time = Column(
+        Integer,
+        nullable=True
+    )
+
+    # Online / Sales Configuration
+    available_online = Column(
+        Boolean,
+        default=False
+    )
+
+    featured_product = Column(
+        Boolean,
+        default=False
+    )
+
+    return_allowed = Column(
+        Boolean,
+        default=True
+    )
+
+    cash_on_delivery = Column(
+        Boolean,
+        default=False
+    )
+
+    home_delivery_available = Column(
+        Boolean,
+        default=False
+    )
+
+    # Inventory Tracking
+    barcode_required = Column(
+        Boolean,
+        default=False
+    )
+
+    batch_required = Column(
+        Boolean,
+        default=False
+    )
+
+    expiry_required = Column(
+        Boolean,
+        default=False
+    )
+
+    manufacturing_date_required = Column(
+        Boolean,
+        default=False
+    )
+
+    serial_number_required = Column(
+        Boolean,
+        default=False
+    )
+
+    # Additional Information
+    remarks = Column(
+        Text,
+        nullable=True
+    )
+
+    tags = Column(
+        Text,
+        nullable=True
+    )
+
+    search_keywords = Column(
+        Text,
+        nullable=True
+    )
+
+    display_order = Column(
+        Integer,
+        nullable=True
+    )
+
+    # Product Images
+    # Store file paths/URLs, not the actual File objects.
+    product_images = Column(
+        Text,
+        nullable=True
+    )
+
+    # Status
+    status = Column(
+        String(20),
+        default="active"
+    )
+
+    # Audit Fields
+    created_by = Column(
+        Integer,
+        nullable=True
+    )
+
+    created_date = Column(
+        DateTime(timezone=True),
+        server_default=func.now()
+    )
+
+    modified_by = Column(
+        Integer,
+        nullable=True
+    )
+
+    modified_date = Column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now()
+    )
+
+    is_deleted = Column(
+        Boolean,
+        default=False
+    )

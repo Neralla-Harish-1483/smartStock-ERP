@@ -6,12 +6,12 @@ from app.services.stores_service import (get_all_stores,get_all_stores_request,c
 
 router = APIRouter()
 
-@router.get("/getallstores/{warehouse_id}")
-def getallstores(warehouse_id: int,db: Session = Depends(get_db)):
-    return get_all_stores(warehouse_id,db)
-@router.get("/getallstorerequests/{warehouse_id}")
-def getallstorerequests(warehouse_id:int ,db: Session = Depends(get_db)):
-    return get_all_stores_request(warehouse_id,db)
+@router.get("/getallstores/{userid}")
+def getallstores(userid: int,db: Session = Depends(get_db)):
+    return get_all_stores(userid,db)
+@router.get("/getallstorerequests/{userid}")
+def getallstorerequests(userid:int ,db: Session = Depends(get_db)):
+    return get_all_stores_request(userid,db)
 @router.post("/createrequest")
 def createstaffrequest(request: StoreRequestResponse,db: Session = Depends(get_db)):
     return create_staff_request(request,db)

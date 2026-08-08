@@ -1,180 +1,179 @@
 <!-- categories.html -->
 <div class="category-container">
   <div class="category-card">
-   <!-- categories.html - Only the list view section with pagination -->
-
-<!-- ==========================================
-     VIEW: LIST
-     ========================================== -->
-<ng-container *ngIf="viewMode === 'list'">
-  <!-- Page Header -->
-  <div class="page-header list-header">
-    <div class="header-left">
-      <div>
-        <h1>Category Management</h1>
-        <p class="breadcrumb">Manage all product categories</p>
+    
+    <!-- ==========================================
+         VIEW: LIST
+         ========================================== -->
+    <ng-container *ngIf="viewMode === 'list'">
+      <!-- Page Header -->
+      <div class="page-header list-header">
+        <div class="header-left">
+          <div>
+            <h1>Category Management</h1>
+            <p class="breadcrumb">Manage all product categories</p>
+          </div>
+        </div>
+        <div class="header-right">
+          <button mat-raised-button (click)="addCategory()" class="action-btn">
+            <mat-icon>add</mat-icon>
+            Add Category
+          </button>
+        </div>
       </div>
-    </div>
-    <div class="header-right">
-      <button mat-raised-button (click)="addCategory()" class="action-btn">
-        <mat-icon>add</mat-icon>
-        Add Category
-      </button>
-    </div>
-  </div>
 
-  <mat-divider></mat-divider>
+      <mat-divider></mat-divider>
 
-  <!-- Filters -->
-  <div class="filters-section">
-    <div class="filters-row">
-      <div class="search-box">
-        <mat-icon>search</mat-icon>
-        <input
-          type="text"
-          [(ngModel)]="searchQuery"
-          (ngModelChange)="filterCategories()"
-          placeholder="Search categories..."
-          class="search-input"
-        />
+      <!-- Filters -->
+      <div class="filters-section">
+        <div class="filters-row">
+          <div class="search-box">
+            <mat-icon>search</mat-icon>
+            <input
+              type="text"
+              [(ngModel)]="searchQuery"
+              (ngModelChange)="filterCategories()"
+              placeholder="Search categories..."
+              class="search-input"
+            />
+          </div>
+          <div class="filter-group">
+            <select
+              [(ngModel)]="selectedStatus"
+              (ngModelChange)="filterCategories()"
+              class="filter-select"
+            >
+              <option value="all">All Status</option>
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+            </select>
+            <button class="clear-btn" (click)="clearFilters()" *ngIf="searchQuery || selectedStatus !== 'all'">
+              <mat-icon>close</mat-icon>
+              Clear
+            </button>
+          </div>
+        </div>
+        <div class="stats-info">
+          <span>Showing {{ displayedData.length }} of {{ totalItems }} categories</span>
+        </div>
       </div>
-      <div class="filter-group">
-        <select
-          [(ngModel)]="selectedStatus"
-          (ngModelChange)="filterCategories()"
-          class="filter-select"
-        >
-          <option value="all">All Status</option>
-          <option value="active">Active</option>
-          <option value="inactive">Inactive</option>
-        </select>
-        <button class="clear-btn" (click)="clearFilters()" *ngIf="searchQuery || selectedStatus !== 'all'">
-          <mat-icon>close</mat-icon>
-          Clear
-        </button>
-      </div>
-    </div>
-    <div class="stats-info">
-      <span>Showing {{ displayedData.length }} of {{ totalItems }} categories</span>
-    </div>
-  </div>
 
-  <!-- Table -->
-  <div class="table-container">
-    <div class="table-wrapper">
-      <table mat-table [dataSource]="displayedData" matSort class="category-table">
-        <!-- S.No Column -->
-        <ng-container matColumnDef="sno">
-          <th mat-header-cell *matHeaderCellDef mat-sort-header>#</th>
-          <td mat-cell *matCellDef="let category; let i = index">
-            {{ (paginator ? paginator.pageIndex * paginator.pageSize : 0) + i + 1 }}
-          </td>
-        </ng-container>
+      <!-- Table -->
+      <div class="table-container">
+        <div class="table-wrapper">
+          <table mat-table [dataSource]="displayedData" matSort class="category-table">
+            <!-- S.No Column -->
+            <ng-container matColumnDef="sno">
+              <th mat-header-cell *matHeaderCellDef mat-sort-header>#</th>
+              <td mat-cell *matCellDef="let category; let i = index">
+                {{ (paginator ? paginator.pageIndex * paginator.pageSize : 0) + i + 1 }}
+              </td>
+            </ng-container>
 
-        <!-- Category Name Column -->
-        <ng-container matColumnDef="categoryName">
-          <th mat-header-cell *matHeaderCellDef mat-sort-header>Category Name</th>
-          <td mat-cell *matCellDef="let category" class="category-name-cell">
-            <div class="category-name-wrapper">
-              <span class="category-name">{{ category.categoryName }}</span>
-              <span class="category-tags" *ngIf="category.tags && category.tags.length > 0">
-                <span class="tag-chip" *ngFor="let tag of category.tags.slice(0, 2)">
-                  {{ tag }}
+            <!-- Category Name Column -->
+            <ng-container matColumnDef="category_name">
+              <th mat-header-cell *matHeaderCellDef mat-sort-header>Category Name</th>
+              <td mat-cell *matCellDef="let category" class="category-name-cell">
+                <div class="category-name-wrapper">
+                  <span class="category-name">{{ category.category_name }}</span>
+                  <span class="category-tags" *ngIf="category.tags && category.tags.length > 0">
+                    <span class="tag-chip" *ngFor="let tag of category.tags.slice(0, 2)">
+                      {{ tag }}
+                    </span>
+                    <span *ngIf="category.tags.length > 2" class="tag-more">+{{ category.tags.length - 2 }}</span>
+                  </span>
+                </div>
+              </td>
+            </ng-container>
+
+            <!-- Category Code Column -->
+            <ng-container matColumnDef="category_code">
+              <th mat-header-cell *matHeaderCellDef mat-sort-header>Code</th>
+              <td mat-cell *matCellDef="let category">
+                <span class="code-badge">{{ category.category_code }}</span>
+              </td>
+            </ng-container>
+
+            <!-- Parent Category Column -->
+            <ng-container matColumnDef="parentCategoryName">
+              <th mat-header-cell *matHeaderCellDef mat-sort-header>Parent</th>
+              <td mat-cell *matCellDef="let category">{{ category.parentCategoryName || 'None' }}</td>
+            </ng-container>
+
+            <!-- Category Type Column -->
+            <ng-container matColumnDef="category_type">
+              <th mat-header-cell *matHeaderCellDef mat-sort-header>Type</th>
+              <td mat-cell *matCellDef="let category">{{ getCategoryTypeDisplay(category.category_type) }}</td>
+            </ng-container>
+
+            <!-- Status Column -->
+            <ng-container matColumnDef="status">
+              <th mat-header-cell *matHeaderCellDef mat-sort-header>Status</th>
+              <td mat-cell *matCellDef="let category">
+                <span class="status-badge" [class]="getStatusClass(category.is_active)">
+                  {{ category.is_active ? 'Active' : 'Inactive' }}
                 </span>
-                <span *ngIf="category.tags.length > 2" class="tag-more">+{{ category.tags.length - 2 }}</span>
-              </span>
-            </div>
-          </td>
-        </ng-container>
+              </td>
+            </ng-container>
 
-        <!-- Category Code Column -->
-        <ng-container matColumnDef="categoryCode">
-          <th mat-header-cell *matHeaderCellDef mat-sort-header>Code</th>
-          <td mat-cell *matCellDef="let category">
-            <span class="code-badge">{{ category.categoryCode }}</span>
-          </td>
-        </ng-container>
+            <!-- Product Count Column -->
+            <ng-container matColumnDef="productCount">
+              <th mat-header-cell *matHeaderCellDef mat-sort-header>Products</th>
+              <td mat-cell *matCellDef="let category">
+                <span class="product-count" [class.has-products]="(category.productCount || 0) > 0">
+                  {{ getProductCountDisplay(category.productCount) }}
+                </span>
+              </td>
+            </ng-container>
 
-        <!-- Parent Category Column -->
-        <ng-container matColumnDef="parentCategoryName">
-          <th mat-header-cell *matHeaderCellDef mat-sort-header>Parent</th>
-          <td mat-cell *matCellDef="let category">{{ category.parentCategoryName || 'None' }}</td>
-        </ng-container>
+            <!-- Actions Column -->
+            <ng-container matColumnDef="actions">
+              <th mat-header-cell *matHeaderCellDef class="actions-header">Actions</th>
+              <td mat-cell *matCellDef="let category" class="actions-cell">
+                <button mat-icon-button class="action-icon edit" (click)="editCategory(category)" matTooltip="Edit Category">
+                  <mat-icon>edit</mat-icon>
+                </button>
+                <button mat-icon-button class="action-icon delete" (click)="deleteCategory(category)" matTooltip="Delete Category">
+                  <mat-icon>delete</mat-icon>
+                </button>
+              </td>
+            </ng-container>
 
-        <!-- Category Type Column -->
-        <ng-container matColumnDef="categoryType">
-          <th mat-header-cell *matHeaderCellDef mat-sort-header>Type</th>
-          <td mat-cell *matCellDef="let category">{{ getCategoryTypeDisplay(category.categoryType) }}</td>
-        </ng-container>
+            <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+            <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
+          </table>
 
-        <!-- Status Column -->
-        <ng-container matColumnDef="status">
-          <th mat-header-cell *matHeaderCellDef mat-sort-header>Status</th>
-          <td mat-cell *matCellDef="let category">
-            <span class="status-badge" [class]="getStatusClass(category.status)">
-              {{ category.status === 'active' ? 'Active' : 'Inactive' }}
-            </span>
-          </td>
-        </ng-container>
+          <!-- Loading State -->
+          <div *ngIf="isLoading" class="loading-overlay">
+            <mat-spinner diameter="40"></mat-spinner>
+            <span>Loading categories...</span>
+          </div>
 
-        <!-- Product Count Column -->
-        <ng-container matColumnDef="productCount">
-          <th mat-header-cell *matHeaderCellDef mat-sort-header>Products</th>
-          <td mat-cell *matCellDef="let category">
-            <span class="product-count" [class.has-products]="(category.productCount || 0) > 0">
-              {{ getProductCountDisplay(category.productCount) }}
-            </span>
-          </td>
-        </ng-container>
-
-        <!-- Actions Column -->
-        <ng-container matColumnDef="actions">
-          <th mat-header-cell *matHeaderCellDef class="actions-header">Actions</th>
-          <td mat-cell *matCellDef="let category" class="actions-cell">
-            <button mat-icon-button class="action-icon edit" (click)="editCategory(category)" matTooltip="Edit Category">
-              <mat-icon>edit</mat-icon>
+          <!-- Empty State -->
+          <div *ngIf="!isLoading && displayedData.length === 0" class="empty-state">
+            <mat-icon>category</mat-icon>
+            <p>No categories found</p>
+            <span>Try adjusting your search or filters</span>
+            <button mat-raised-button color="primary" (click)="addCategory()" class="empty-action-btn">
+              <mat-icon>add</mat-icon>
+              Add Category
             </button>
-            <button mat-icon-button class="action-icon delete" (click)="deleteCategory(category)" matTooltip="Delete Category">
-              <mat-icon>delete</mat-icon>
-            </button>
-          </td>
-        </ng-container>
+          </div>
+        </div>
 
-        <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-        <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
-      </table>
-
-      <!-- Loading State -->
-      <div *ngIf="isLoading" class="loading-overlay">
-        <mat-spinner diameter="40"></mat-spinner>
-        <span>Loading categories...</span>
+        <!-- Paginator -->
+        <mat-paginator
+          [length]="totalItems"
+          [pageSize]="pageSize"
+          [pageSizeOptions]="pageSizeOptions"
+          showFirstLastButtons
+          (page)="updateDisplayedData()"
+          aria-label="Select page of categories"
+          class="custom-paginator"
+        >
+        </mat-paginator>
       </div>
-
-      <!-- Empty State -->
-      <div *ngIf="!isLoading && displayedData.length === 0" class="empty-state">
-        <mat-icon>category</mat-icon>
-        <p>No categories found</p>
-        <span>Try adjusting your search or filters</span>
-        <button mat-raised-button color="primary" (click)="addCategory()" class="empty-action-btn">
-          <mat-icon>add</mat-icon>
-          Add Category
-        </button>
-      </div>
-    </div>
-
-    <!-- ✅ Paginator -->
-    <mat-paginator
-      [length]="totalItems"
-      [pageSize]="pageSize"
-      [pageSizeOptions]="pageSizeOptions"
-      showFirstLastButtons
-      (page)="updateDisplayedData()"
-      aria-label="Select page of categories"
-      class="custom-paginator"
-    >
-    </mat-paginator>
-  </div>
-</ng-container>
+    </ng-container>
 
     <!-- ==========================================
          VIEW: ADD / EDIT
@@ -230,7 +229,7 @@
               <!-- Row 1: Category Name, Category Code, Parent Category -->
               <mat-form-field appearance="outline" class="grid-col">
                 <mat-label>Category Name</mat-label>
-                <input matInput [(ngModel)]="category.categoryName" placeholder="Enter category name" required />
+                <input matInput [(ngModel)]="category.category_name" placeholder="Enter category name" required />
                 <mat-icon matPrefix>category</mat-icon>
                 <mat-hint>Must be unique</mat-hint>
                 <mat-error>Category Name is required</mat-error>
@@ -238,14 +237,15 @@
 
               <mat-form-field appearance="outline" class="grid-col">
                 <mat-label>Category Code</mat-label>
-                <input matInput [(ngModel)]="category.categoryCode" placeholder="Auto-generated" disabled />
+                <input matInput [(ngModel)]="category.category_code" placeholder="Auto-generated" disabled />
                 <mat-icon matPrefix>code</mat-icon>
                 <mat-hint>Auto-generated code</mat-hint>
               </mat-form-field>
 
               <mat-form-field appearance="outline" class="grid-col">
                 <mat-label>Parent Category</mat-label>
-                <mat-select [(ngModel)]="category.parentCategoryId">
+                <mat-select [(ngModel)]="category.parent_category_id">
+                  <mat-option [value]="null">None (Top Level)</mat-option>
                   <mat-option *ngFor="let parent of parentCategories" [value]="parent.value">
                     {{ parent.label }}
                   </mat-option>
@@ -253,22 +253,38 @@
                 <mat-icon matPrefix>folder</mat-icon>
               </mat-form-field>
 
-              <!-- Row 2: Category Type, Display Order, Status -->
+              <!-- Row 2: Category Type (FROM API), Display Order, Status -->
               <mat-form-field appearance="outline" class="grid-col">
                 <mat-label>Category Type</mat-label>
-                <mat-select [(ngModel)]="category.categoryType" required>
+                <mat-select [(ngModel)]="category.category_type" required>
                   <mat-option value="" disabled>Select category type</mat-option>
-                  <mat-option *ngFor="let type of categoryTypes" [value]="type.value">
+                  <!-- Loading state -->
+                  <ng-container *ngIf="categoryTypesLoading">
+                    <mat-option disabled>
+                      <mat-spinner diameter="20" style="display: inline-block; margin-right: 8px;"></mat-spinner>
+                      Loading types...
+                    </mat-option>
+                  </ng-container>
+                  <!-- Dynamic options from API -->
+                  <mat-option *ngFor="let type of categoryTypes" [value]="type.value" [disabled]="categoryTypesLoading">
                     {{ type.label }}
                   </mat-option>
+                  <!-- Fallback message if API fails -->
+                  <ng-container *ngIf="!categoryTypesLoading && categoryTypes.length === 0">
+                    <mat-option disabled>No types available</mat-option>
+                  </ng-container>
                 </mat-select>
                 <mat-icon matPrefix>label</mat-icon>
                 <mat-error>Category Type is required</mat-error>
+                <mat-hint *ngIf="categoryTypesLoading" class="loading-hint">
+                  <mat-spinner diameter="16" style="display: inline-block; margin-right: 4px;"></mat-spinner>
+                  Loading types from server...
+                </mat-hint>
               </mat-form-field>
 
               <mat-form-field appearance="outline" class="grid-col">
                 <mat-label>Display Order</mat-label>
-                <input matInput type="number" [(ngModel)]="category.displayOrder" placeholder="Enter display order" min="0" />
+                <input matInput type="number" [(ngModel)]="category.display_order" placeholder="Enter display order" min="0" />
                 <mat-icon matPrefix>sort</mat-icon>
                 <mat-hint>Lower number appears first</mat-hint>
               </mat-form-field>
@@ -328,27 +344,43 @@
           </mat-card-header>
           <mat-card-content *ngIf="sectionsExpanded.inventorySettings">
             <div class="form-grid">
-              <!-- Row 1: Default Unit, Low Stock Alert, Reorder Level -->
+              <!-- Row 1: Default Unit (FROM API), Low Stock Alert, Reorder Level -->
               <mat-form-field appearance="outline" class="grid-col">
                 <mat-label>Default Unit</mat-label>
-                <mat-select [(ngModel)]="category.defaultUnit">
-                  <mat-option *ngFor="let unit of units" [value]="unit.value">
+                <mat-select [(ngModel)]="category.default_unit">
+                  <!-- Loading state -->
+                  <ng-container *ngIf="unitsLoading">
+                    <mat-option disabled>
+                      <mat-spinner diameter="20" style="display: inline-block; margin-right: 8px;"></mat-spinner>
+                      Loading units...
+                    </mat-option>
+                  </ng-container>
+                  <!-- Dynamic options from API -->
+                  <mat-option *ngFor="let unit of units" [value]="unit.value" [disabled]="unitsLoading">
                     {{ unit.label }}
                   </mat-option>
+                  <!-- Fallback message -->
+                  <ng-container *ngIf="!unitsLoading && units.length === 0">
+                    <mat-option disabled>No units available</mat-option>
+                  </ng-container>
                 </mat-select>
                 <mat-icon matPrefix>scale</mat-icon>
+                <mat-hint *ngIf="unitsLoading" class="loading-hint">
+                  <mat-spinner diameter="16" style="display: inline-block; margin-right: 4px;"></mat-spinner>
+                  Loading units...
+                </mat-hint>
               </mat-form-field>
 
               <mat-form-field appearance="outline" class="grid-col">
                 <mat-label>Low Stock Alert</mat-label>
-                <input matInput type="number" [(ngModel)]="category.lowStockAlert" placeholder="Enter quantity" min="0" />
+                <input matInput type="number" [(ngModel)]="category.low_stock_alert" placeholder="Enter quantity" min="0" />
                 <mat-icon matPrefix>warning</mat-icon>
                 <mat-hint>Alert below this level</mat-hint>
               </mat-form-field>
 
               <mat-form-field appearance="outline" class="grid-col">
                 <mat-label>Reorder Level</mat-label>
-                <input matInput type="number" [(ngModel)]="category.reorderLevel" placeholder="Enter quantity" min="0" />
+                <input matInput type="number" [(ngModel)]="category.reorder_level" placeholder="Enter quantity" min="0" />
                 <mat-icon matPrefix>refresh</mat-icon>
                 <mat-hint>Auto reorder at this level</mat-hint>
               </mat-form-field>
@@ -356,19 +388,19 @@
               <!-- Checkboxes - Full Width -->
               <div class="full-width">
                 <div class="checkbox-grid">
-                  <mat-checkbox [(ngModel)]="category.barcodeRequired" color="primary">
+                  <mat-checkbox [(ngModel)]="category.is_barcode_required" color="primary">
                     Barcode Required
                   </mat-checkbox>
-                  <mat-checkbox [(ngModel)]="category.batchRequired" color="primary">
+                  <mat-checkbox [(ngModel)]="category.is_batch_required" color="primary">
                     Batch Number Required
                   </mat-checkbox>
-                  <mat-checkbox [(ngModel)]="category.expiryRequired" color="primary">
+                  <mat-checkbox [(ngModel)]="category.is_expiry_required" color="primary">
                     Expiry Date Required
                   </mat-checkbox>
-                  <mat-checkbox [(ngModel)]="category.manufacturingDateRequired" color="primary">
+                  <mat-checkbox [(ngModel)]="category.is_manufacturing_required" color="primary">
                     Manufacturing Date Required
                   </mat-checkbox>
-                  <mat-checkbox [(ngModel)]="category.stockTracking" color="primary">
+                  <mat-checkbox [(ngModel)]="category.is_stock_tracking_enabled" color="primary">
                     Stock Tracking
                   </mat-checkbox>
                 </div>
@@ -390,10 +422,10 @@
           </mat-card-header>
           <mat-card-content *ngIf="sectionsExpanded.taxInfo">
             <div class="form-grid">
-              <!-- Row 1: GST Applicable, GST Percentage, HSN Code -->
+              <!-- Row 1: GST Applicable, GST Percentage (FROM API), HSN Code -->
               <mat-form-field appearance="outline" class="grid-col">
                 <mat-label>GST Applicable</mat-label>
-                <mat-select [(ngModel)]="category.gstApplicable">
+                <mat-select [(ngModel)]="category.is_gst_applicable">
                   <mat-option [value]="true">Yes</mat-option>
                   <mat-option [value]="false">No</mat-option>
                 </mat-select>
@@ -402,17 +434,33 @@
 
               <mat-form-field appearance="outline" class="grid-col">
                 <mat-label>GST Percentage</mat-label>
-                <mat-select [(ngModel)]="category.gstPercentage">
-                  <mat-option *ngFor="let gst of gstPercentages" [value]="gst.value">
+                <mat-select [(ngModel)]="category.gst_percentage">
+                  <!-- Loading state -->
+                  <ng-container *ngIf="gstRatesLoading">
+                    <mat-option disabled>
+                      <mat-spinner diameter="20" style="display: inline-block; margin-right: 8px;"></mat-spinner>
+                      Loading GST rates...
+                    </mat-option>
+                  </ng-container>
+                  <!-- Dynamic options from API -->
+                  <mat-option *ngFor="let gst of gstPercentages" [value]="gst.value" [disabled]="gstRatesLoading">
                     {{ gst.label }}
                   </mat-option>
+                  <!-- Fallback message -->
+                  <ng-container *ngIf="!gstRatesLoading && gstPercentages.length === 0">
+                    <mat-option disabled>No GST rates available</mat-option>
+                  </ng-container>
                 </mat-select>
                 <mat-icon matPrefix>percent</mat-icon>
+                <mat-hint *ngIf="gstRatesLoading" class="loading-hint">
+                  <mat-spinner diameter="16" style="display: inline-block; margin-right: 4px;"></mat-spinner>
+                  Loading GST rates...
+                </mat-hint>
               </mat-form-field>
 
               <mat-form-field appearance="outline" class="grid-col">
                 <mat-label>HSN Code</mat-label>
-                <input matInput [(ngModel)]="category.hsnCode" placeholder="Enter HSN code" />
+                <input matInput [(ngModel)]="category.hsn_code" placeholder="Enter HSN code" />
                 <mat-icon matPrefix>numbers</mat-icon>
                 <mat-hint>HSN classification code</mat-hint>
               </mat-form-field>
@@ -435,16 +483,16 @@
             <div class="form-grid">
               <div class="full-width">
                 <div class="checkbox-grid">
-                  <mat-checkbox [(ngModel)]="category.marketplaceVisible" color="primary">
+                  <mat-checkbox [(ngModel)]="category.is_marketplace_visible" color="primary">
                     Visible in Marketplace
                   </mat-checkbox>
-                  <mat-checkbox [(ngModel)]="category.featuredCategory" color="primary">
+                  <mat-checkbox [(ngModel)]="category.is_featured" color="primary">
                     Featured Category
                   </mat-checkbox>
-                  <mat-checkbox [(ngModel)]="category.allowDiscount" color="primary">
+                  <mat-checkbox [(ngModel)]="category.is_discount_allowed" color="primary">
                     Allow Discount
                   </mat-checkbox>
-                  <mat-checkbox [(ngModel)]="category.returnAllowed" color="primary">
+                  <mat-checkbox [(ngModel)]="category.is_return_allowed" color="primary">
                     Return Allowed
                   </mat-checkbox>
                 </div>
@@ -469,7 +517,7 @@
               <!-- Row 1: Sort Priority (col 1), Remarks (col 2-3) -->
               <mat-form-field appearance="outline" class="grid-col">
                 <mat-label>Sort Priority</mat-label>
-                <input matInput type="number" [(ngModel)]="category.sortPriority" placeholder="Enter priority" min="0" />
+                <input matInput type="number" [(ngModel)]="category.sort_priority" placeholder="Enter priority" min="0" />
                 <mat-icon matPrefix>priority</mat-icon>
                 <mat-hint>Higher priority first</mat-hint>
               </mat-form-field>
@@ -480,7 +528,7 @@
                 <mat-icon matPrefix>comment</mat-icon>
               </mat-form-field>
 
-              <!-- Tags - Full Width -->
+              <!-- Tags (FROM API with Autocomplete) - Full Width -->
               <div class="full-width">
                 <label class="field-label">Tags</label>
                 <div class="tags-container">
@@ -493,15 +541,33 @@
                     </span>
                   </div>
                   <div class="tag-input">
-                    <input type="text" #tagInput placeholder="Add tag..." class="form-input tag-input-field" (keydown.enter)="addTag(tagInput.value); tagInput.value = ''" />
-                    <button class="tag-add-btn" (click)="addTag(tagInput.value); tagInput.value = ''">
+                    <input 
+                      type="text" 
+                      #tagInput 
+                      placeholder="Add tag..." 
+                      class="form-input tag-input-field" 
+                      (keydown.enter)="addTag(tagInput.value); tagInput.value = ''"
+                      (input)="getFilteredTagSuggestions(tagInput.value)"
+                      [disabled]="tagsLoading"
+                    />
+                    <button class="tag-add-btn" (click)="addTag(tagInput.value); tagInput.value = ''" [disabled]="tagsLoading">
                       <mat-icon>add</mat-icon>
                     </button>
                   </div>
+                  <!-- Tag Suggestions from API -->
                   <div class="tag-suggestions">
-                    <span class="suggestion-label">Suggestions:</span>
-                    <span class="suggestion-tag" *ngFor="let suggestion of tagSuggestions" (click)="addTag(suggestion)">
+                    <span class="suggestion-label">
+                      <ng-container *ngIf="tagsLoading">
+                        <mat-spinner diameter="16" style="display: inline-block; margin-right: 4px;"></mat-spinner>
+                        Loading tags...
+                      </ng-container>
+                      <ng-container *ngIf="!tagsLoading">Suggestions:</ng-container>
+                    </span>
+                    <span class="suggestion-tag" *ngFor="let suggestion of tagSuggestions" (click)="addTag(suggestion)" [class.loading]="tagsLoading">
                       {{ suggestion }}
+                    </span>
+                    <span *ngIf="!tagsLoading && tagSuggestions.length === 0" class="no-suggestions">
+                      No tags available
                     </span>
                   </div>
                 </div>
@@ -521,13 +587,25 @@
             <div class="preview-content">
               <div class="preview-item">
                 <span class="preview-label">Category Name</span>
-                <span class="preview-value">{{ category.categoryName || 'Not set' }}</span>
+                <span class="preview-value">{{ category.category_name || 'Not set' }}</span>
               </div>
               <div class="preview-item">
                 <span class="preview-label">Parent Category</span>
                 <span class="preview-value">
-                  {{ category.parentCategoryId ? getParentLabel(category.parentCategoryId) : 'None (Top Level)' }}
+                  {{ category.parent_category_id ? getParentLabel(category.parent_category_id) : 'None (Top Level)' }}
                 </span>
+              </div>
+              <div class="preview-item">
+                <span class="preview-label">Category Type</span>
+                <span class="preview-value">{{ getCategoryTypeDisplay(category.category_type) || 'Not set' }}</span>
+              </div>
+              <div class="preview-item">
+                <span class="preview-label">Default Unit</span>
+                <span class="preview-value">{{ getUnitDisplay(category.default_unit) || 'Not set' }}</span>
+              </div>
+              <div class="preview-item">
+                <span class="preview-label">GST Rate</span>
+                <span class="preview-value">{{ getGstDisplay(category.gst_percentage) || 'Not set' }}</span>
               </div>
               <div class="preview-item">
                 <span class="preview-label">Status</span>
@@ -537,12 +615,13 @@
               </div>
               <div class="preview-item">
                 <span class="preview-label">Marketplace</span>
-                <span class="preview-value">{{ category.marketplaceVisible ? 'Visible' : 'Hidden' }}</span>
+                <span class="preview-value">{{ category.is_marketplace_visible ? 'Visible' : 'Hidden' }}</span>
               </div>
             </div>
           </mat-card-content>
         </mat-card>
       </div>
     </ng-container>
+    
   </div>
 </div>

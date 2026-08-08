@@ -10,6 +10,7 @@ from app.routes.users import router as users_router
 from app.routes.stores import router as stores_router
 from app.routes.approval_routes import router as approval_router
 from app.routes.onboard_routes import router as onboard_router
+from app.routes.products_routes import router as products_router
 
 app = FastAPI()
 
@@ -30,3 +31,4 @@ app.include_router(users_router)
 app.include_router(stores_router)
 app.include_router(approval_router)
 app.include_router(onboard_router)
+app.include_router(products_router)

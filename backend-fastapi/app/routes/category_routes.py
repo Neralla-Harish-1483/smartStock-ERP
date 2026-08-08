@@ -16,7 +16,9 @@ from app.services.category_service import (
     get_tag_suggestions_service,
     get_category_types_service,
     get_units_service,
-    get_category_ids_and_codes_service  # <-- ADDED THIS
+    get_category_ids_and_codes_service,
+    get_gst_rates,
+    get_all_tags
 )
 
 router = APIRouter()
@@ -37,7 +39,7 @@ def get_category(category_id: int, db: Session = Depends(get_db)):
     return get_category_service(category_id, db)
 
 
-@router.post("/categories")
+@router.post("/createcategory")
 def create_category(
     request: CategoryCreateRequest,
     db: Session = Depends(get_db)
@@ -78,15 +80,24 @@ def get_tag_suggestions(
 # DROPDOWN OPTIONS ENDPOINTS
 ###########################################################
 @router.get("/category-types")
-def get_category_types():
+def get_category_types(db: Session = Depends(get_db)):
     print("get_category_types is calling from the routes")
-    return get_category_types_service()
+    return get_category_types_service(db)
 
 
 @router.get("/units")
-def get_units():
+def get_units(db: Session = Depends(get_db)):
     print("get_units is calling from the routes")
-    return get_units_service()
+    return get_units_service(db)
+
+@router.get("/gst-rates")
+def getgstrates(db: Session = Depends(get_db)):
+    print("Get gst rates is calling")
+    return get_gst_rates(db)
+
+@router.get("/tags")
+def gettags(db: Session = Depends(get_db)):
+    return get_all_tags(db)
 
 
 # ============================================================

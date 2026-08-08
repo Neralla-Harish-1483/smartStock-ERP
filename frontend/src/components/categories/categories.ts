@@ -21,6 +21,30 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatProgressSpinnerModule, MatProgressSpinner } from '@angular/material/progress-spinner';
 import { CategoryService } from '../../services/category/category';
 import { Category } from '../../interfaces/category/category';
+import { GetLoginFromTokenService } from '../../services/auth.service';
+
+// ============================================
+// INTERFACES FOR API RESPONSES
+// ============================================
+interface CategoryType {
+  category_type_id: number;
+  type_name: string;
+}
+
+interface Unit {
+  unit_id: number;
+  unit_name: string;
+}
+
+interface GstRate {
+  gst_rate_id: number;
+  gst_label: string;
+}
+
+interface Tag {
+  tag_id: number;
+  tag_name: string;
+}
 
 @Component({
   selector: 'app-categories',
@@ -42,7 +66,7 @@ import { Category } from '../../interfaces/category/category';
     MatDialogModule,
     MatTooltipModule,
     MatProgressSpinner
-],
+  ],
   templateUrl: './categories.html',
   styleUrl: './categories.css',
 })
@@ -50,13 +74,14 @@ export class Categories implements OnInit, AfterViewInit {
   // View modes
   viewMode: 'list' | 'add' | 'edit' = 'list';
   
-  // Form data
+  // Form data - uses database field names
   category: Category = this.getDefaultCategory();
   
   // UI State
   isEditing = false;
   isLoading = false;
   isSaving = false;
+  isLoadingDropdowns = false;
   searchQuery = '';
   selectedStatus = 'all';
   
@@ -78,10 +103,10 @@ export class Categories implements OnInit, AfterViewInit {
   // Table columns
   displayedColumns: string[] = [
     'sno',
-    'categoryName',
-    'categoryCode',
+    'category_name',
+    'category_code',
     'parentCategoryName',
-    'categoryType',
+    'category_type',
     'status',
     'productCount',
     'actions'
@@ -95,68 +120,55 @@ export class Categories implements OnInit, AfterViewInit {
     additionalInfo: true
   };
 
-  // Dropdown Options
-  categoryTypes = [
-    { label: 'Grocery', value: 'grocery' },
-    { label: 'Electronics', value: 'electronics' },
-    { label: 'Fashion', value: 'fashion' },
-    { label: 'Stationery', value: 'stationery' },
-    { label: 'Pharmacy', value: 'pharmacy' },
-    { label: 'Furniture', value: 'furniture' },
-    { label: 'Home & Kitchen', value: 'home_kitchen' },
-    { label: 'Sports', value: 'sports' },
-    { label: 'Automobile', value: 'automobile' },
-    { label: 'Others', value: 'others' }
-  ];
+  // ============================================
+  // DYNAMIC DROPDOWN DATA (FROM API)
+  // ============================================
+  
+  // Category Types (from API)
+  categoryTypes: { label: string; value: string }[] = [];
+  categoryTypesLoading = false;
+  
+  // Units (from API)
+  units: { label: string; value: string }[] = [];
+  unitsLoading = false;
+  
+  // GST Rates (from API)
+  gstPercentages: { label: string; value: number }[] = [];
+  gstRatesLoading = false;
+  
+  // Tags (from API)
+  tagSuggestions: string[] = [];
+  tagsLoading = false;
+  allTags: Tag[] = [];
 
+  // Parent Categories (from loaded categories)
   parentCategories: { label: string; value: number | null }[] = [];
 
-  units = [
-    { label: 'Pieces', value: 'pieces' },
-    { label: 'Kilogram (kg)', value: 'kg' },
-    { label: 'Gram (g)', value: 'g' },
-    { label: 'Liter (L)', value: 'l' },
-    { label: 'Milliliter (ml)', value: 'ml' },
-    { label: 'Meter (m)', value: 'm' },
-    { label: 'Centimeter (cm)', value: 'cm' },
-    { label: 'Inch', value: 'inch' },
-    { label: 'Box', value: 'box' },
-    { label: 'Packet', value: 'packet' },
-    { label: 'Carton', value: 'carton' }
-  ];
-
-  gstPercentages = [
-    { label: '0% (Exempt)', value: 0 },
-    { label: '5%', value: 5 },
-    { label: '12%', value: 12 },
-    { label: '18%', value: 18 },
-    { label: '28%', value: 28 }
-  ];
-
+  // Status Options (static)
   statusOptions = [
     { label: 'Active', value: 'active' },
     { label: 'Inactive', value: 'inactive' }
-  ];
-
-  tagSuggestions = [
-    'organic', 'fresh', 'premium', 'bulk', 'local', 
-    'imported', 'seasonal', 'best-seller', 'new-arrival',
-    'eco-friendly', 'handmade', 'authentic'
   ];
 
   constructor(
     private router: Router,
     private snackBar: MatSnackBar,
     private apiService: CategoryService,
-    private cdr: ChangeDetectorRef
+    private cdr: ChangeDetectorRef,
+    private authService: GetLoginFromTokenService,
   ) {}
 
   ngOnInit(): void {
+    // Load all data in parallel
+    this.loadAllDropdownData();
     this.loadCategories();
+  }
+  public getCurrentUser(): any {
+    return this.authService.currentUser();
   }
 
   ngAfterViewInit(): void {
-    // ✅ Setup paginator and sort
+    // Setup paginator and sort
     if (this.paginator) {
       this.paginator.page.subscribe(() => {
         this.updateDisplayedData();
@@ -169,6 +181,199 @@ export class Categories implements OnInit, AfterViewInit {
       });
     }
   }
+
+  // ============================================
+  // LOAD ALL DROPDOWN DATA FROM APIS
+  // ============================================
+  
+  /**
+   * Load all dropdown data in parallel
+   */
+  private loadAllDropdownData(): void {
+    this.isLoadingDropdowns = true;
+    
+    // Load all dropdown data in parallel
+    Promise.all([
+      this.loadCategoryTypes(),
+      this.loadUnits(),
+      this.loadGstRates(),
+      this.loadTags()
+    ]).finally(() => {
+      this.isLoadingDropdowns = false;
+      this.cdr.detectChanges();
+    });
+  }
+
+  /**
+   * Load Category Types from API
+   */
+  private loadCategoryTypes(): Promise<void> {
+    return new Promise((resolve) => {
+      this.categoryTypesLoading = true;
+      this.apiService.getCategoryTypes().subscribe({
+        next: (res: any) => {
+          this.categoryTypesLoading = false;
+          if (res.status && res.data) {
+            this.categoryTypes = res.data.map((item: CategoryType) => ({
+              label: item.type_name,
+              value: item.type_name.toLowerCase().replace(/\s+/g, '_')
+            }));
+            console.log('✅ Category Types loaded:', this.categoryTypes.length);
+          }
+          resolve();
+        },
+        error: (error) => {
+          this.categoryTypesLoading = false;
+          console.error('Error loading category types:', error);
+          // Fallback to static data
+          this.categoryTypes = this.getDefaultCategoryTypes();
+          resolve();
+        }
+      });
+    });
+  }
+
+  /**
+   * Load Units from API
+   */
+  private loadUnits(): Promise<void> {
+    return new Promise((resolve) => {
+      this.unitsLoading = true;
+      this.apiService.getUnits().subscribe({
+        next: (res: any) => {
+          this.unitsLoading = false;
+          if (res.status && res.data) {
+            this.units = res.data.map((item: Unit) => ({
+              label: item.unit_name,
+              value: item.unit_name.toLowerCase()
+            }));
+            console.log('✅ Units loaded:', this.units.length);
+          }
+          resolve();
+        },
+        error: (error) => {
+          this.unitsLoading = false;
+          console.error('Error loading units:', error);
+          // Fallback to static data
+          this.units = this.getDefaultUnits();
+          resolve();
+        }
+      });
+    });
+  }
+
+  /**
+   * Load GST Rates from API
+   */
+  private loadGstRates(): Promise<void> {
+    return new Promise((resolve) => {
+      this.gstRatesLoading = true;
+      this.apiService.getGstRates().subscribe({
+        next: (res: any) => {
+          this.gstRatesLoading = false;
+          if (res.status && res.data) {
+            this.gstPercentages = res.data.map((item: GstRate) => ({
+              label: item.gst_label,
+              value: parseInt(item.gst_label.replace(/[^0-9]/g, '')) || 0
+            }));
+            console.log('✅ GST Rates loaded:', this.gstPercentages.length);
+          }
+          resolve();
+        },
+        error: (error) => {
+          this.gstRatesLoading = false;
+          console.error('Error loading GST rates:', error);
+          // Fallback to static data
+          this.gstPercentages = this.getDefaultGstRates();
+          resolve();
+        }
+      });
+    });
+  }
+
+  /**
+   * Load Tags from API
+   */
+  private loadTags(): Promise<void> {
+    return new Promise((resolve) => {
+      this.tagsLoading = true;
+      this.apiService.getTags().subscribe({
+        next: (res: any) => {
+          this.tagsLoading = false;
+          if (res.status && res.data) {
+            this.allTags = res.data;
+            this.tagSuggestions = res.data.map((item: Tag) => item.tag_name);
+            console.log('✅ Tags loaded:', this.tagSuggestions.length);
+          }
+          resolve();
+        },
+        error: (error) => {
+          this.tagsLoading = false;
+          console.error('Error loading tags:', error);
+          // Fallback to static data
+          this.tagSuggestions = this.getDefaultTags();
+          resolve();
+        }
+      });
+    });
+  }
+
+  // ============================================
+  // FALLBACK STATIC DATA (if APIs fail)
+  // ============================================
+  
+  private getDefaultCategoryTypes(): { label: string; value: string }[] {
+    return [
+      { label: 'Grocery', value: 'grocery' },
+      { label: 'Electronics', value: 'electronics' },
+      { label: 'Fashion', value: 'fashion' },
+      { label: 'Stationery', value: 'stationery' },
+      { label: 'Pharmacy', value: 'pharmacy' },
+      { label: 'Furniture', value: 'furniture' },
+      { label: 'Home & Kitchen', value: 'home_kitchen' },
+      { label: 'Sports', value: 'sports' },
+      { label: 'Automobile', value: 'automobile' },
+      { label: 'Others', value: 'others' }
+    ];
+  }
+
+  private getDefaultUnits(): { label: string; value: string }[] {
+    return [
+      { label: 'Pieces', value: 'pieces' },
+      { label: 'Kilogram (kg)', value: 'kg' },
+      { label: 'Gram (g)', value: 'g' },
+      { label: 'Liter (L)', value: 'l' },
+      { label: 'Milliliter (ml)', value: 'ml' },
+      { label: 'Meter (m)', value: 'm' },
+      { label: 'Centimeter (cm)', value: 'cm' },
+      { label: 'Inch', value: 'inch' },
+      { label: 'Box', value: 'box' },
+      { label: 'Packet', value: 'packet' },
+      { label: 'Carton', value: 'carton' }
+    ];
+  }
+
+  private getDefaultGstRates(): { label: string; value: number }[] {
+    return [
+      { label: '0% (Exempt)', value: 0 },
+      { label: '5%', value: 5 },
+      { label: '12%', value: 12 },
+      { label: '18%', value: 18 },
+      { label: '28%', value: 28 }
+    ];
+  }
+
+  private getDefaultTags(): string[] {
+    return [
+      'organic', 'fresh', 'premium', 'bulk', 'local',
+      'imported', 'seasonal', 'best-seller', 'new-arrival',
+      'eco-friendly', 'handmade', 'authentic'
+    ];
+  }
+
+  // ============================================
+  // CATEGORY CRUD OPERATIONS
+  // ============================================
 
   /**
    * Load categories from API
@@ -183,53 +388,46 @@ export class Categories implements OnInit, AfterViewInit {
         this.isLoading = false;
         
         if (res.status && res.data) {
-          // Map API response to your category structure
+          // Map API response to Category interface (database field names)
           this.categories = res.data.map((item: any) => ({
-            id: item.category_id,
+            // Database fields (exact match)
             category_id: item.category_id,
-            categoryName: item.category_name,
-            categoryCode: item.category_code,
+            category_name: item.category_name,
+            category_code: item.category_code,
+            category_type: item.category_type,
+            parent_category_id: item.parent_category_id,
             description: item.description,
-            parentCategoryId: item.parent_category_id,
-            parentCategoryName: item.parent_category_name || '',
-            categoryType: item.category_type,
-            defaultUnit: item.default_unit,
-            status: item.is_active ? 'active' : 'inactive',
+            image_url: item.image_url,
+            display_order: item.display_order,
             is_active: item.is_active,
-            is_gst_applicable: item.is_gst_applicable,
-            gst_percentage: item.gst_percentage,
+            default_unit: item.default_unit,
+            low_stock_alert: item.low_stock_alert,
+            reorder_level: item.reorder_level,
             is_barcode_required: item.is_barcode_required,
             is_batch_required: item.is_batch_required,
             is_expiry_required: item.is_expiry_required,
+            is_manufacturing_required: item.is_manufacturing_required,
+            is_stock_tracking_enabled: item.is_stock_tracking_enabled,
+            is_gst_applicable: item.is_gst_applicable,
+            gst_percentage: item.gst_percentage,
+            hsn_code: item.hsn_code,
+            is_marketplace_visible: item.is_marketplace_visible,
+            is_featured: item.is_featured,
             is_discount_allowed: item.is_discount_allowed,
             is_return_allowed: item.is_return_allowed,
-            is_marketplace_visible: item.is_marketplace_visible,
-            is_stock_tracking_enabled: item.is_stock_tracking_enabled,
-            is_featured: item.is_featured,
-            is_manufacturing_required: item.is_manufacturing_required,
-            display_order: item.display_order,
             sort_priority: item.sort_priority,
-            low_stock_alert: item.low_stock_alert,
-            reorder_level: item.reorder_level,
-            image_url: item.image_url,
-            hsn_code: item.hsn_code,
             remarks: item.remarks,
             created_by: item.created_by,
             created_date: item.created_date,
             modified_by: item.modified_by,
             modified_date: item.modified_date,
+            
+            // UI helper fields
+            parentCategoryName: item.parent_category_name || '',
             categoryImage: item.image_url,
-            barcodeRequired: item.is_barcode_required,
-            batchRequired: item.is_batch_required,
-            expiryRequired: item.is_expiry_required,
-            manufacturingDateRequired: item.is_manufacturing_required,
-            stockTracking: item.is_stock_tracking_enabled,
-            gstApplicable: item.is_gst_applicable,
-            marketplaceVisible: item.is_marketplace_visible,
-            featuredCategory: item.is_featured,
-            allowDiscount: item.is_discount_allowed,
-            returnAllowed: item.is_return_allowed,
-            productCount: 0
+            tags: item.tags || [],
+            productCount: item.product_count || 0,
+            status: item.is_active ? 'active' : 'inactive'
           }));
 
           console.log('Categories mapped:', this.categories);
@@ -241,10 +439,10 @@ export class Categories implements OnInit, AfterViewInit {
           // Update parent categories
           this.updateParentCategories();
           
-          // ✅ Update displayed data with pagination
+          // Update displayed data with pagination
           this.updateDisplayedData();
           
-          // ✅ Force change detection
+          // Force change detection
           this.cdr.detectChanges();
           
           console.log('Categories loaded:', this.categories.length);
@@ -262,47 +460,46 @@ export class Categories implements OnInit, AfterViewInit {
   }
 
   /**
-   * ✅ Update displayed data with pagination
+   * Update displayed data with pagination
    */
-  // ✅ Change from private to public
-public updateDisplayedData(): void {
-  if (!this.filteredCategories || this.filteredCategories.length === 0) {
-    this.displayedData = [];
-    this.totalItems = 0;
-    return;
-  }
-
-  // Sort data if sort is available
-  let sortedData = [...this.filteredCategories];
-  if (this.sort) {
-    const sortActive = this.sort.active;
-    const sortDirection = this.sort.direction;
-    
-    if (sortActive && sortDirection) {
-      sortedData = sortedData.sort((a: any, b: any) => {
-        const aValue = a[sortActive];
-        const bValue = b[sortActive];
-        const comparison = aValue < bValue ? -1 : (aValue > bValue ? 1 : 0);
-        return sortDirection === 'asc' ? comparison : -comparison;
-      });
+  public updateDisplayedData(): void {
+    if (!this.filteredCategories || this.filteredCategories.length === 0) {
+      this.displayedData = [];
+      this.totalItems = 0;
+      return;
     }
-  }
 
-  // Apply pagination
-  const startIndex = this.paginator ? this.paginator.pageIndex * this.paginator.pageSize : 0;
-  const pageSize = this.paginator ? this.paginator.pageSize : this.pageSize;
-  const endIndex = Math.min(startIndex + pageSize, sortedData.length);
-  
-  this.displayedData = sortedData.slice(startIndex, endIndex);
-  this.totalItems = sortedData.length;
-  
-  // Update paginator length
-  if (this.paginator) {
-    this.paginator.length = this.totalItems;
+    // Sort data if sort is available
+    let sortedData = [...this.filteredCategories];
+    if (this.sort) {
+      const sortActive = this.sort.active;
+      const sortDirection = this.sort.direction;
+      
+      if (sortActive && sortDirection) {
+        sortedData = sortedData.sort((a: any, b: any) => {
+          const aValue = a[sortActive];
+          const bValue = b[sortActive];
+          const comparison = aValue < bValue ? -1 : (aValue > bValue ? 1 : 0);
+          return sortDirection === 'asc' ? comparison : -comparison;
+        });
+      }
+    }
+
+    // Apply pagination
+    const startIndex = this.paginator ? this.paginator.pageIndex * this.paginator.pageSize : 0;
+    const pageSize = this.paginator ? this.paginator.pageSize : this.pageSize;
+    const endIndex = Math.min(startIndex + pageSize, sortedData.length);
+    
+    this.displayedData = sortedData.slice(startIndex, endIndex);
+    this.totalItems = sortedData.length;
+    
+    // Update paginator length
+    if (this.paginator) {
+      this.paginator.length = this.totalItems;
+    }
+    
+    this.cdr.detectChanges();
   }
-  
-  this.cdr.detectChanges();
-}
 
   /**
    * Update parent categories dropdown
@@ -311,44 +508,38 @@ public updateDisplayedData(): void {
     this.parentCategories = [
       { label: 'None (Top Level)', value: null },
       ...this.categories
-        .filter(c => c.status === 'active' && c.category_id !== this.category?.category_id)
+        .filter(c => c.is_active && c.category_id !== this.category?.category_id)
         .map(c => ({ 
-          label: c.categoryName, 
+          label: c.category_name, 
           value: c.category_id || null 
         }))
     ];
     this.cdr.detectChanges();
   }
 
-  /**
-   * Get parent category label by ID
-   */
-  getParentLabel(parentId: number | null): string {
-    if (parentId === null) {
-      return 'None (Top Level)';
-    }
-    const parent = this.categories.find(c => c.category_id === parentId);
-    return parent ? parent.categoryName : 'Unknown';
-  }
+  // ============================================
+  // FILTERING
+  // ============================================
 
   /**
    * Filter categories based on search and status
    */
   filterCategories(): void {
     this.filteredCategories = this.categories.filter(category => {
-      const matchesSearch = category.categoryName.toLowerCase().includes(this.searchQuery.toLowerCase()) ||
-                           category.categoryCode.toLowerCase().includes(this.searchQuery.toLowerCase()) ||
-                           category.categoryType.toLowerCase().includes(this.searchQuery.toLowerCase());
-      const matchesStatus = this.selectedStatus === 'all' || category.status === this.selectedStatus;
+      const matchesSearch = category.category_name.toLowerCase().includes(this.searchQuery.toLowerCase()) ||
+                           category.category_code.toLowerCase().includes(this.searchQuery.toLowerCase()) ||
+                           category.category_type.toLowerCase().includes(this.searchQuery.toLowerCase());
+      const matchesStatus = this.selectedStatus === 'all' || 
+                           (this.selectedStatus === 'active' ? category.is_active : !category.is_active);
       return matchesSearch && matchesStatus;
     });
     
-    // ✅ Reset paginator to first page
+    // Reset paginator to first page
     if (this.paginator) {
       this.paginator.firstPage();
     }
     
-    // ✅ Update displayed data
+    // Update displayed data
     this.updateDisplayedData();
   }
 
@@ -361,53 +552,54 @@ public updateDisplayedData(): void {
     this.filterCategories();
   }
 
-  /**
-   * ✅ Handle page size change
-   */
-  onPageSizeChange(pageSize: number): void {
-    this.pageSize = pageSize;
-    if (this.paginator) {
-      this.paginator.pageSize = pageSize;
-      this.paginator.firstPage();
-    }
-    this.updateDisplayedData();
-  }
+  // ============================================
+  // CATEGORY FORM OPERATIONS
+  // ============================================
 
   /**
-   * Get default category object
+   * Get default category object with database field names
    */
   private getDefaultCategory(): Category {
     return {
-      category_id: 0,
-      categoryName: '',
-      categoryCode: '',
-      parentCategoryId: null,
-      parentCategoryName: '',
-      categoryType: '',
-      description: '',
-      categoryImage: null,
-      displayOrder: null,
-      status: 'active',
-      defaultUnit: 'pieces',
-      barcodeRequired: false,
-      batchRequired: false,
-      expiryRequired: false,
-      manufacturingDateRequired: false,
-      stockTracking: true,
-      lowStockAlert: null,
-      reorderLevel: null,
-      gstApplicable: true,
-      gstPercentage: 18,
-      hsnCode: '',
-      marketplaceVisible: true,
-      featuredCategory: false,
-      allowDiscount: true,
-      returnAllowed: true,
-      remarks: '',
-      tags: [],
-      sortPriority: null,
-      productCount: 0
-    };
+  // Database fields
+  category_id: 0,
+  category_name: '',
+  category_code: '',
+  category_type: '',
+  parent_category_id: null,
+  description: '',
+  image_url: null,
+  display_order: null,
+  is_active: true,
+  default_unit: 'pieces',
+  low_stock_alert: null,
+  reorder_level: null,
+  is_barcode_required: false,
+  is_batch_required: false,
+  is_expiry_required: false,
+  is_manufacturing_required: false,
+  is_stock_tracking_enabled: true,
+  is_gst_applicable: true,
+  gst_percentage: 18,
+  hsn_code: '',
+  is_marketplace_visible: true,
+  is_featured: false,
+  is_discount_allowed: true,
+  is_return_allowed: true,
+  sort_priority: null,
+  remarks: '',
+
+  // UI helper fields
+  parentCategoryName: '',
+  categoryImage: null,
+  tags: [],
+  productCount: 0,
+  status: 'active',
+  allowDiscount: undefined,
+  featuredCategory: undefined,
+  stockTracking: undefined,
+ 
+};
   }
 
   /**
@@ -417,7 +609,7 @@ public updateDisplayedData(): void {
     const prefix = 'CAT';
     const timestamp = Date.now().toString().slice(-6);
     const random = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
-    this.category.categoryCode = `${prefix}-${timestamp}-${random}`;
+    this.category.category_code = `${prefix}-${timestamp}-${random}`;
   }
 
   /**
@@ -435,7 +627,11 @@ public updateDisplayedData(): void {
    * Edit category
    */
   editCategory(category: Category): void {
-    this.category = { ...category };
+    this.category = { 
+      ...category,
+      status: category.is_active ? 'active' : 'inactive',
+      categoryImage: category.image_url
+    };
     this.viewMode = 'edit';
     this.isEditing = true;
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -447,21 +643,21 @@ public updateDisplayedData(): void {
   deleteCategory(category: Category): void {
     if (category.productCount && category.productCount > 0) {
       this.snackBar.open(
-        `Cannot delete category "${category.categoryName}" as it has ${category.productCount} products assigned.`,
+        `Cannot delete category "${category.category_name}" as it has ${category.productCount} products assigned.`,
         'Close',
         { duration: 5000, panelClass: ['error-snackbar'] }
       );
       return;
     }
 
-    if (confirm(`Are you sure you want to delete category "${category.categoryName}"?`)) {
-      this.apiService.deleteCategory(category.category_id).subscribe({
+    if (confirm(`Are you sure you want to delete category "${category.category_name}"?`)) {
+      this.apiService.deleteCategory(category.category_id!).subscribe({
         next: (res: any) => {
           if (res.status) {
             this.categories = this.categories.filter(c => c.category_id !== category.category_id);
             this.filterCategories();
             this.updateParentCategories();
-            this.snackBar.open(`✅ Category "${category.categoryName}" deleted successfully!`, 'Close', {
+            this.snackBar.open(`✅ Category "${category.category_name}" deleted successfully!`, 'Close', {
               duration: 3000,
               panelClass: ['success-snackbar']
             });
@@ -478,6 +674,10 @@ public updateDisplayedData(): void {
     }
   }
 
+  // ============================================
+  // SECTION TOGGLES
+  // ============================================
+
   /**
    * Toggle section expansion
    */
@@ -485,6 +685,10 @@ public updateDisplayedData(): void {
     this.sectionsExpanded[section as keyof typeof this.sectionsExpanded] = 
       !this.sectionsExpanded[section as keyof typeof this.sectionsExpanded];
   }
+
+  // ============================================
+  // FILE UPLOAD
+  // ============================================
 
   /**
    * Handle file upload
@@ -502,15 +706,20 @@ public updateDisplayedData(): void {
    */
   removeImage(): void {
     this.category.categoryImage = null;
+    this.category.image_url = null;
   }
+
+  // ============================================
+  // TAGS MANAGEMENT
+  // ============================================
 
   /**
    * Add tag
    */
   addTag(tag: string): void {
-    const trimmedTag = tag.trim();
-    if (trimmedTag && !this.category.tags.includes(trimmedTag)) {
-      this.category.tags.push(trimmedTag);
+    const trimmedTag = tag.trim().toLowerCase();
+    if (trimmedTag && !this.category.tags!.includes(trimmedTag)) {
+      this.category.tags!.push(trimmedTag);
     }
   }
 
@@ -518,35 +727,101 @@ public updateDisplayedData(): void {
    * Remove tag
    */
   removeTag(tag: string): void {
-    this.category.tags = this.category.tags.filter(t => t !== tag);
+    this.category.tags = this.category.tags!.filter(t => t !== tag);
   }
+
+  /**
+   * Get filtered tag suggestions (exclude already added tags)
+   */
+  getFilteredTagSuggestions(searchTerm: string): string[] {
+    if (!searchTerm) return [];
+    const lowerSearch = searchTerm.toLowerCase();
+    return this.tagSuggestions
+      .filter(tag => 
+        tag.toLowerCase().includes(lowerSearch) && 
+        !this.category.tags!.includes(tag)
+      )
+      .slice(0, 10);
+  }
+
+  // ============================================
+  // FORM VALIDATION
+  // ============================================
 
   /**
    * Validate form
    */
   validateForm(): boolean {
-    if (!this.category.categoryName.trim()) {
+    if (!this.category.category_name.trim()) {
       this.snackBar.open('Category Name is required', 'Close', { duration: 3000 });
       return false;
     }
 
-    if (!this.category.categoryType) {
+    if (!this.category.category_type) {
       this.snackBar.open('Category Type is required', 'Close', { duration: 3000 });
       return false;
     }
 
-    if (this.category.lowStockAlert !== null && this.category.lowStockAlert < 0) {
+    if (this.category.low_stock_alert !== null && this.category.low_stock_alert < 0) {
       this.snackBar.open('Low Stock Alert cannot be negative', 'Close', { duration: 3000 });
       return false;
     }
 
-    if (this.category.reorderLevel !== null && this.category.reorderLevel < 0) {
+    if (this.category.reorder_level !== null && this.category.reorder_level < 0) {
       this.snackBar.open('Reorder Level cannot be negative', 'Close', { duration: 3000 });
       return false;
     }
 
     return true;
   }
+
+  /**
+   * Prepare data for API (convert UI fields to database fields)
+   */
+  private prepareDataForApi(): any {
+    const data: any = {
+      category_name: this.category.category_name,
+      category_code: this.category.category_code,
+      category_type: this.category.category_type,
+      parent_category_id: this.category.parent_category_id,
+      description: this.category.description,
+      display_order: this.category.display_order,
+      is_active: this.category.status === 'active',
+      default_unit: this.category.default_unit,
+      low_stock_alert: this.category.low_stock_alert,
+      reorder_level: this.category.reorder_level,
+      is_barcode_required: this.category.is_barcode_required,
+      is_batch_required: this.category.is_batch_required,
+      is_expiry_required: this.category.is_expiry_required,
+      is_manufacturing_required: this.category.is_manufacturing_required,
+      is_stock_tracking_enabled: this.category.is_stock_tracking_enabled,
+      is_gst_applicable: this.category.is_gst_applicable,
+      gst_percentage: this.category.gst_percentage,
+      hsn_code: this.category.hsn_code,
+      is_marketplace_visible: this.category.is_marketplace_visible,
+      is_featured: this.category.is_featured,
+      is_discount_allowed: this.category.is_discount_allowed,
+      is_return_allowed: this.category.is_return_allowed,
+      sort_priority: this.category.sort_priority,
+      remarks: this.category.remarks
+    };
+
+    // Only include image if it's a File (new upload)
+    if (this.category.categoryImage instanceof File) {
+      data.image_url = this.category.categoryImage;
+    }
+
+    // Include tags if they exist
+    if (this.category.tags && this.category.tags.length > 0) {
+      data.tags = this.category.tags;
+    }
+
+    return data;
+  }
+
+  // ============================================
+  // SAVE OPERATIONS
+  // ============================================
 
   /**
    * Save category
@@ -558,7 +833,7 @@ public updateDisplayedData(): void {
 
     this.isSaving = true;
     
-    const formData = { ...this.category };
+    const formData = this.prepareDataForApi();
     
     if (this.viewMode === 'edit' && this.category.category_id) {
       this.apiService.updateCategory(this.category.category_id, formData).subscribe({
@@ -567,7 +842,12 @@ public updateDisplayedData(): void {
           if (res.status) {
             const index = this.categories.findIndex(c => c.category_id === this.category.category_id);
             if (index !== -1) {
-              this.categories[index] = { ...this.category };
+              this.categories[index] = { 
+                ...this.categories[index],
+                ...formData,
+                is_active: formData.is_active,
+                status: formData.is_active ? 'active' : 'inactive'
+              };
             }
             this.filterCategories();
             this.updateParentCategories();
@@ -589,11 +869,21 @@ public updateDisplayedData(): void {
         }
       });
     } else {
+      const payload = {
+        ...formData,
+        "created_by" : this.getCurrentUser().userid
+      }
       this.apiService.createCategory(formData).subscribe({
         next: (res: any) => {
           this.isSaving = false;
           if (res.status) {
-            const newCategory = res.data || { ...this.category, id: this.categories.length + 1 };
+            const newCategory = { 
+              ...formData,
+              category_id: res.data?.category_id || this.categories.length + 1,
+              is_active: formData.is_active,
+              status: formData.is_active ? 'active' : 'inactive',
+              productCount: 0
+            };
             this.categories.push(newCategory);
             this.filterCategories();
             this.updateParentCategories();
@@ -603,6 +893,7 @@ public updateDisplayedData(): void {
               duration: 3000,
               panelClass: ['success-snackbar']
             });
+            this.loadCategories()
             this.cdr.detectChanges();
           } else {
             this.snackBar.open(res.message || 'Failed to create category', 'Close', { duration: 3000 });
@@ -627,13 +918,19 @@ public updateDisplayedData(): void {
 
     this.isSaving = true;
     
-    const formData = { ...this.category };
+    const formData = this.prepareDataForApi();
     
     this.apiService.createCategory(formData).subscribe({
       next: (res: any) => {
         this.isSaving = false;
         if (res.status) {
-          const newCategory = res.data || { ...this.category, id: this.categories.length + 1 };
+          const newCategory = { 
+            ...formData,
+            category_id: res.data?.category_id || this.categories.length + 1,
+            is_active: formData.is_active,
+            status: formData.is_active ? 'active' : 'inactive',
+            productCount: 0
+          };
           this.categories.push(newCategory);
           this.filterCategories();
           this.updateParentCategories();
@@ -658,6 +955,10 @@ public updateDisplayedData(): void {
       }
     });
   }
+
+  // ============================================
+  // UTILITY METHODS
+  // ============================================
 
   /**
    * Reset form
@@ -693,14 +994,17 @@ public updateDisplayedData(): void {
     if (this.category.categoryImage instanceof File) {
       return URL.createObjectURL(this.category.categoryImage);
     }
+    if (typeof this.category.categoryImage === 'string') {
+      return this.category.categoryImage;
+    }
     return null;
   }
 
   /**
    * Get status badge class
    */
-  getStatusClass(status: string): string {
-    return status === 'active' ? 'status-active' : 'status-inactive';
+  getStatusClass(isActive: boolean | undefined): string {
+    return isActive ? 'status-active' : 'status-inactive';
   }
 
   /**
@@ -716,6 +1020,33 @@ public updateDisplayedData(): void {
    */
   getProductCountDisplay(count: number | undefined): string {
     return count !== undefined && count > 0 ? count.toString() : '0';
+  }
+
+  /**
+   * Get GST rate display
+   */
+  getGstDisplay(value: number): string {
+    const found = this.gstPercentages.find(g => g.value === value);
+    return found ? found.label : `${value}%`;
+  }
+
+  /**
+   * Get unit display
+   */
+  getUnitDisplay(value: string): string {
+    const found = this.units.find(u => u.value === value);
+    return found ? found.label : value;
+  }
+
+  /**
+   * Get parent category label by ID
+   */
+  getParentLabel(parentId: number | null): string {
+    if (parentId === null) {
+      return 'None (Top Level)';
+    }
+    const parent = this.categories.find(c => c.category_id === parentId);
+    return parent ? parent.category_name : 'Unknown';
   }
 
   /**

@@ -26,7 +26,7 @@ export class CategoryService {
      * Create a new category
      */
     createCategory(categoryData: any): Observable<any> {
-        return this.api.post("/categories", categoryData);
+        return this.api.post("/createcategory", categoryData);
     }
 
     /**
@@ -122,5 +122,18 @@ export class CategoryService {
      */
     exportCategories(format: string = 'csv'): Observable<any> {
         return this.api.get(`/categories/export?format=${format}`);
+    }
+
+    getCategoryTypes(){
+        return this.api.get("/category-types")
+    }
+    getUnits(){
+        return this.api.get("/units")
+    }
+    getGstRates(){
+        return this.api.get("/gst-rates")
+    }
+    getTags(){
+        return this.api.get("/tags")
     }
 }

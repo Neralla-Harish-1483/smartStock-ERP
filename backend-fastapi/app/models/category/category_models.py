@@ -28,7 +28,7 @@ class CategoryCreateRequest(BaseModel):
     sort_priority: Optional[int] = 0
     remarks: Optional[str] = None
     parent_category_id: Optional[int] = None
-    tags: Optional[List[str]] = []  # List of tag names
+    tags: Optional[List[str]] = []  # List of tag names]
 
 class CategoryUpdateRequest(BaseModel):
     category_name: Optional[str] = None

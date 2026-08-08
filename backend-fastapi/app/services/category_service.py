@@ -1,7 +1,7 @@
 from sqlalchemy.orm import Session
 import uuid
 
-from app.db_models import TCategory, TTag
+from app.db_models import TCategory, TTag , TCategoryTypes , TUnit,TGstrates
 from app.models.category.category_models import (
     CategoryCreateRequest,
     CategoryUpdateRequest
@@ -16,8 +16,8 @@ def get_categories_service(db: Session):
     try:
         categories = (
             db.query(TCategory)
-            .filter(TCategory.is_active == True)
-            .order_by(TCategory.display_order)
+            .filter(TCategory.is_deleted == False)
+            .order_by(TCategory.category_id.desc())
             .all()
         )
         return {
@@ -218,7 +218,7 @@ def delete_category_service(category_id: int, db: Session):
             }
 
         # Soft delete: just set inactive
-        category.is_active = False
+        category.is_deleted = True
         db.commit()
 
         return {
@@ -258,18 +258,25 @@ def get_tag_suggestions_service(q: str = None, db: Session = None):
 ###########################################################
 # GET CATEGORY TYPES
 ###########################################################
-def get_category_types_service():
+def get_category_types_service(db: Session):
     print("/category-types called")
     try:
-        types = [
-            "Raw Material", "Finished Goods", "Semi-Finished",
-            "Service", "Consumable", "Asset", "Perishable",
-            "Non-Perishable", "Digital", "Physical"
-        ]
+        types = (
+            db.query(TCategoryTypes)
+            .filter(TCategoryTypes.is_deleted == False)
+            .order_by(TCategoryTypes.category_type_id.asc())
+            .all()
+        )
+
         return {
-            "status": True,
-            "message": "Category types fetched successfully",
-            "data": types
+            "status" : True,
+            "data" : [
+                {
+                    "category_type_id" : type.category_type_id,
+                    "type_name" : type.type_name
+                }
+                for type in types
+            ]
         }
     except Exception as e:
         return {
@@ -281,27 +288,25 @@ def get_category_types_service():
 ###########################################################
 # GET UNITS
 ###########################################################
-def get_units_service():
+def get_units_service(db: Session):
     print("/units called")
     try:
-        units = [
-            {"value": "Pieces", "label": "Pieces"},
-            {"value": "Kilogram", "label": "Kilogram"},
-            {"value": "Gram", "label": "Gram"},
-            {"value": "Liter", "label": "Liter"},
-            {"value": "Milliliter", "label": "Milliliter"},
-            {"value": "Box", "label": "Box"},
-            {"value": "Pack", "label": "Pack"},
-            {"value": "Dozen", "label": "Dozen"},
-            {"value": "Meter", "label": "Meter"},
-            {"value": "Centimeter", "label": "Centimeter"},
-            {"value": "Inch", "label": "Inch"},
-            {"value": "Feet", "label": "Feet"}
-        ]
+        units = (
+            db.query(TUnit)
+            .filter(TUnit.is_active == True)
+            .order_by(TUnit.unit_id.asc())
+            .all()
+        )
         return {
             "status": True,
             "message": "Units fetched successfully",
-            "data": units
+            "data": [
+                {
+                    "unit_id" : unit.unit_id,
+                    "unit_name" : unit.unit_name
+                }
+                for unit in units
+            ]
         }
     except Exception as e:
         return {
@@ -309,6 +314,58 @@ def get_units_service():
             "message": str(e)
         }
 
+def get_gst_rates(db: Session):
+    print("/gst rates is calling")
+
+    try:
+        gst = (
+            db.query(TGstrates)
+            .filter(TGstrates.is_deleted == False)
+            .order_by(TGstrates.gst_rate_id)
+            .all()
+        )
+        return {
+            "status" : True,
+            "data" : [
+                {
+                    "gst_rate_id" : g.gst_rate_id,
+                    "gst_label" : g.gst_label
+                }
+
+                for g in gst
+            ]
+        }
+    except Exception as e:
+        return {
+            "status" : False,
+            "message" : str(e),
+            "data" : []
+        }
+
+def get_all_tags(db: Session):
+    try:
+        tags = (
+            db.query(TTag)
+            .filter(TTag.is_active == True)
+            .order_by(TTag.tag_id)
+            .all()
+        )
+
+        return {
+            "status" : True,
+            "data" : [
+                {
+                    "tag_id" : t.tag_id,
+                    "tag_name" : t.tag_name
+                }
+                for t in tags
+            ] 
+        }
+    except Exception as e:
+        return {
+            "status" : False,
+            "message" : str(e)
+        }
 
 # ============================================================
 # GET CATEGORY IDs AND CODES (lightweight service)

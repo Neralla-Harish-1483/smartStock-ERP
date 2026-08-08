@@ -2,31 +2,79 @@ from sqlalchemy.orm import Session
 from sqlalchemy import text,desc
 from datetime import datetime
 from app.models.storesModels.stores import StoreRequestResponse,CreateRequestResponse
-from app.db_models import TStores,TStoreOnboardingRequest,TStoreOnboardingHistory
-
-def get_all_stores(warehouse_id: int,db: Session):
+from app.db_models import TStores,TStoreOnboardingRequest,TStoreOnboardingHistory,TUsers
+def get_all_stores(userid: int, db: Session):
     print("Fetching all stores from the database...")
 
-    stores = (
-        db.query(TStores)
-        .filter(TStores.warehouse_id == warehouse_id)
-        .order_by(TStores.store_id.desc())
-        .all()
+    user = (
+        db.query(TUsers)
+        .filter(TUsers.userid == userid)
+        .first()
     )
+
+    if not user:
+        return {
+            "status": False,
+            "message": "User not found",
+            "data": []
+        }
+
+    # Admin / Super Admin / Master
+    if user.role_id in (1, 2, 3):
+        stores = (
+            db.query(TStores)
+            .filter(TStores.is_deleted == False)
+            .order_by(TStores.store_id.desc())
+            .all()
+        )
+
+    # Warehouse Users
+    else:
+        stores = (
+            db.query(TStores)
+            .filter(
+                TStores.warehouse_id == user.warehouse_id,
+                TStores.is_deleted == False
+            )
+            .order_by(TStores.store_id.desc())
+            .all()
+        )
+
     return {
-        "status" : "true",
-        "data" : stores
+        "status": True,
+        "data": stores
     }
     
-def get_all_stores_request(warehouse_id:int,db: Session):
+def get_all_stores_request(userid:int,db: Session):
     print("get all store request is calling")
 
-    store_request = (
-        db.query(TStoreOnboardingRequest)
-        .filter(TStoreOnboardingRequest.warehouse_id == warehouse_id)
-        .order_by(TStoreOnboardingRequest.request_id.desc())
-        .all()
+    user = (
+        db.query(TUsers)
+        .filter(TUsers.userid == userid)
+        .first()
     )
+
+    if not user:
+        return {
+            "status" : False,
+            "message" : "User not found",
+            "date" : []
+        }
+    
+    if user.role_id in (1,2,3):
+        store_request = (
+            db.query(TStores)
+            .filter(TStores.is_deleted == False)
+            .order_by(TStores.store_id.desc())
+            .all()
+        )
+    else:
+        store_request = (
+            db.query(TStoreOnboardingRequest)
+            .filter(TStoreOnboardingRequest.warehouse_id == user.warehouse_id)
+            .order_by(TStoreOnboardingRequest.request_id.desc())
+            .all()
+        )
     return {
         "status" : True,
         "data" : store_request
