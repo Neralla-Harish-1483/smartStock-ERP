@@ -75,7 +75,7 @@ class CreateProductResponse(BaseModel):
 
     tags: List[str] 
 
-    product_images: List[Any] 
+    product_images: Optional[List[Any]] = None
 
     created_by: Optional[int] = None
     created_date: Optional[datetime] = None

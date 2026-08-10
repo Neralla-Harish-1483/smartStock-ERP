@@ -1,5 +1,5 @@
 // products.component.ts
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef, ViewChild, AfterViewInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -14,9 +14,13 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatTableModule } from '@angular/material/table';
+import { MatPaginatorModule, MatPaginator } from '@angular/material/paginator';
+import { MatSortModule, MatSort } from '@angular/material/sort';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-// product.interface.ts
+import { ProductService } from '../../services/products/products';
+import { GetLoginFromTokenService } from '../../services/auth.service';
+
 export interface Product {
   // Database fields (exact match)
   product_id?: number;
@@ -84,6 +88,7 @@ export interface Product {
   supplier_name?: string;
   stock?: number;
 }
+
 // ============================================
 // INTERFACES FOR API RESPONSES
 // ============================================
@@ -93,8 +98,7 @@ interface Category {
 }
 
 interface SubCategory {
-  sub_category_id: number;
-  sub_category_name: string;
+  category_name: string;
   category_id: number;
 }
 
@@ -129,13 +133,15 @@ interface GstRate {
     MatDividerModule,
     MatChipsModule,
     MatTableModule,
+    MatPaginatorModule,
+    MatSortModule,
     MatTooltipModule,
     MatProgressSpinnerModule
   ],
   templateUrl: './products.html',
   styleUrls: ['./products.css']
 })
-export class Products implements OnInit {
+export class Products implements OnInit, AfterViewInit {
   // View modes
   viewMode: 'list' | 'add' | 'edit' = 'list';
   
@@ -152,6 +158,17 @@ export class Products implements OnInit {
   // Products list
   products: Product[] = [];
   filteredProducts: Product[] = [];
+  
+  // ✅ Pagination
+  @ViewChild(MatPaginator) paginator!: MatPaginator;
+  @ViewChild(MatSort) sort!: MatSort;
+  
+  // Pagination settings
+  pageSize: number = 10;
+  pageSizeOptions: number[] = [5, 10, 25, 50, 100];
+  currentPage: number = 0;
+  totalItems: number = 0;
+  displayedData: Product[] = [];
   
   // Table columns
   displayedColumns: string[] = [
@@ -191,6 +208,9 @@ export class Products implements OnInit {
   
   gstPercentages: GstRate[] = [];
   gstRatesLoading = false;
+
+  // Track if dropdown data is loaded
+  isDropdownDataLoaded = false;
 
   // Static Options
   weightUnits = [
@@ -243,21 +263,39 @@ export class Products implements OnInit {
 
   constructor(
     private router: Router,
-    private snackBar: MatSnackBar
+    private snackBar: MatSnackBar,
+    private authService: GetLoginFromTokenService,
+    private productService: ProductService,
+    private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit(): void {
+    // Load dropdown data first, then products
     this.loadAllDropdownData();
     this.loadProducts();
   }
 
+  ngAfterViewInit(): void {
+    // ✅ Setup paginator and sort
+    if (this.paginator) {
+      this.paginator.page.subscribe(() => {
+        this.updateDisplayedData();
+      });
+    }
+    
+    if (this.sort) {
+      this.sort.sortChange.subscribe(() => {
+        this.updateDisplayedData();
+      });
+    }
+  }
+
   // ============================================
-  // LOAD DROPDOWN DATA
+  // LOAD DROPDOWN DATA FROM API
   // ============================================
   
   private loadAllDropdownData(): void {
     this.loadCategories();
-    this.loadSubCategories();
     this.loadSuppliers();
     this.loadUnits();
     this.loadGstRates();
@@ -265,32 +303,53 @@ export class Products implements OnInit {
 
   private loadCategories(): void {
     this.categoriesLoading = true;
-    // Simulate API call
-    setTimeout(() => {
-      this.categories = [
-        { category_id: 1, category_name: 'Fresh Vegetables' },
-        { category_id: 2, category_name: 'Electronics' },
-        { category_id: 3, category_name: 'Fashion' },
-        { category_id: 4, category_name: 'Pharmacy' }
-      ];
-      this.categoriesLoading = false;
-    }, 300);
+    this.productService.getCategories().subscribe({
+      next: (res: any) => {
+        this.categoriesLoading = false;
+        if (res.status && res.data) {
+          this.categories = res.data;
+          console.log('✅ Categories loaded:', this.categories.length);
+          this.cdr.detectChanges();
+        } else {
+          this.snackBar.open(res.message || 'Failed to load categories', 'Close', { duration: 3000 });
+        }
+      },
+      error: (error) => {
+        this.categoriesLoading = false;
+        console.error('Error loading categories:', error);
+        this.snackBar.open('Error loading categories. Please try again.', 'Close', { duration: 3000 });
+        this.cdr.detectChanges();
+      }
+    });
   }
 
-  private loadSubCategories(): void {
+  // ✅ Load sub-categories only when category is selected
+  private loadSubCategories(categoryId: number = 0): void {
     this.subCategoriesLoading = true;
-    setTimeout(() => {
-      this.subCategories = [
-        { sub_category_id: 1, sub_category_name: 'Organic Vegetables', category_id: 1 },
-        { sub_category_id: 2, sub_category_name: 'Leafy Vegetables', category_id: 1 },
-        { sub_category_id: 3, sub_category_name: 'Root Vegetables', category_id: 1 }
-      ];
-      this.subCategoriesLoading = false;
-    }, 300);
+    this.productService.getSubCategories(categoryId).subscribe({
+      next: (res: any) => {
+        this.subCategoriesLoading = false;
+        if (res.status && res.data) {
+          this.subCategories = res.data;
+          console.log('✅ Sub-categories loaded:', this.subCategories.length);
+          this.cdr.detectChanges();
+        } else {
+          this.snackBar.open(res.message || 'Failed to load sub-categories', 'Close', { duration: 3000 });
+        }
+      },
+      error: (error) => {
+        this.subCategoriesLoading = false;
+        console.error('Error loading sub-categories:', error);
+        this.snackBar.open('Error loading sub-categories. Please try again.', 'Close', { duration: 3000 });
+        this.cdr.detectChanges();
+      }
+    });
   }
 
   private loadSuppliers(): void {
     this.suppliersLoading = true;
+    // If you have a supplier API endpoint
+    // For now, using mock data
     setTimeout(() => {
       this.suppliers = [
         { supplier_id: 1, supplier_name: 'Fresh Farms Pvt Ltd' },
@@ -298,11 +357,14 @@ export class Products implements OnInit {
         { supplier_id: 3, supplier_name: 'Fashion House' }
       ];
       this.suppliersLoading = false;
+      this.cdr.detectChanges();
     }, 300);
   }
 
   private loadUnits(): void {
     this.unitsLoading = true;
+    // If you have a unit API endpoint
+    // For now, using mock data
     setTimeout(() => {
       this.units = [
         { unit_id: 1, unit_name: 'Piece' },
@@ -318,11 +380,14 @@ export class Products implements OnInit {
         { unit_id: 11, unit_name: 'Carton' }
       ];
       this.unitsLoading = false;
+      this.cdr.detectChanges();
     }, 300);
   }
 
   private loadGstRates(): void {
     this.gstRatesLoading = true;
+    // If you have a GST rates API endpoint
+    // For now, using mock data
     setTimeout(() => {
       this.gstPercentages = [
         { gst_rate_id: 1, gst_label: '0% (Exempt)' },
@@ -332,262 +397,89 @@ export class Products implements OnInit {
         { gst_rate_id: 5, gst_label: '28%' }
       ];
       this.gstRatesLoading = false;
+      this.cdr.detectChanges();
     }, 300);
   }
 
   // ============================================
-  // LOAD PRODUCTS
+  // LOAD PRODUCTS FROM API
   // ============================================
 
   private loadProducts(): void {
     this.isLoading = true;
     
-    setTimeout(() => {
-      this.products = this.getMockProducts();
-      this.filteredProducts = [...this.products];
-      this.isLoading = false;
-    }, 500);
+    this.productService.getProducts().subscribe({
+      next: (res: any) => {
+        this.isLoading = false;
+        if (res.status && res.data) {
+          // ✅ Ensure product_images and tags are always arrays
+          this.products = res.data.map((p: any) => ({
+            ...p,
+            product_images: p.product_images || [],
+            tags: p.tags || []
+          }));
+          this.filteredProducts = [...this.products];
+          this.totalItems = this.filteredProducts.length;
+          console.log('✅ Products loaded:', this.products.length);
+          this.updateDisplayedData();
+          this.cdr.detectChanges();
+        } else {
+          this.snackBar.open(res.message || 'Failed to load products', 'Close', { duration: 3000 });
+        }
+      },
+      error: (error) => {
+        this.isLoading = false;
+        console.error('Error loading products:', error);
+        this.snackBar.open('Error loading products. Please try again.', 'Close', { duration: 3000 });
+        this.cdr.detectChanges();
+      }
+    });
   }
 
-  private getMockProducts(): Product[] {
-    return [
-      {
-        product_id: 1,
-        product_name: 'Organic Apples',
-        product_code: 'PRD-001-123',
-        sku: 'SKU-001-456',
-        barcode: '8901234567890',
-        category_id: 1,
-        category_name: 'Fresh Vegetables',
-        sub_category_id: 1,
-        sub_category_name: 'Organic Vegetables',
-        brand: 'Fresh Farms',
-        description: 'Fresh organic apples from Himachal Pradesh',
-        unit: 'kg',
-        weight: 1,
-        weight_unit: 'kg',
-        length: null,
-        width: null,
-        height: null,
-        color: 'Red',
-        size: 'medium',
-        manufacturer: 'Fresh Farms Pvt Ltd',
-        country_of_origin: 'india',
-        opening_stock: 100,
-        minimum_stock: 20,
-        maximum_stock: 500,
-        reorder_level: 50,
-        reorder_quantity: 100,
-        purchase_price: 80,
-        selling_price: 120,
-        mrp: 150,
-        discount_percentage: 10,
-        discount_amount: 15,
-        currency: 'INR',
-        gst_applicable: true,
-        gst_percentage: 5,
-        hsn_code: '080810',
-        tax_inclusive: false,
-        supplier_id: 1,
-        supplier_name: 'Fresh Farms Pvt Ltd',
-        supplier_product_code: 'FF-APPLE-001',
-        lead_time: 3,
-        available_online: true,
-        featured_product: true,
-        return_allowed: true,
-        cash_on_delivery: true,
-        home_delivery_available: true,
-        search_keywords: 'apple, organic, fresh fruit',
-        display_order: 1,
-        status: 'active',
-        barcode_required: true,
-        batch_required: false,
-        expiry_required: true,
-        manufacturing_date_required: false,
-        serial_number_required: false,
-        remarks: 'Premium quality apples',
-        tags: ['organic', 'fresh', 'premium'],
-        product_images: [],
-        stock: 95
-      },
-      {
-        product_id: 2,
-        product_name: 'Wireless Headphones Pro',
-        product_code: 'PRD-002-456',
-        sku: 'SKU-002-789',
-        barcode: '8901234567891',
-        category_id: 2,
-        category_name: 'Electronics',
-        sub_category_id: null,
-        sub_category_name: '',
-        brand: 'SoundTech',
-        description: 'Premium wireless headphones with noise cancellation',
-        unit: 'piece',
-        weight: 0.25,
-        weight_unit: 'kg',
-        length: 20,
-        width: 15,
-        height: 5,
-        color: 'Black',
-        size: 'one_size',
-        manufacturer: 'SoundTech Electronics',
-        country_of_origin: 'china',
-        opening_stock: 50,
-        minimum_stock: 10,
-        maximum_stock: 200,
-        reorder_level: 25,
-        reorder_quantity: 50,
-        purchase_price: 1500,
-        selling_price: 2500,
-        mrp: 3000,
-        discount_percentage: 15,
-        discount_amount: 450,
-        currency: 'INR',
-        gst_applicable: true,
-        gst_percentage: 18,
-        hsn_code: '851830',
-        tax_inclusive: false,
-        supplier_id: 2,
-        supplier_name: 'Tech Distributors',
-        supplier_product_code: 'TD-WHP-001',
-        lead_time: 7,
-        available_online: true,
-        featured_product: true,
-        return_allowed: true,
-        cash_on_delivery: true,
-        home_delivery_available: true,
-        search_keywords: 'headphones, wireless, bluetooth',
-        display_order: 2,
-        status: 'active',
-        barcode_required: true,
-        batch_required: true,
-        expiry_required: false,
-        manufacturing_date_required: true,
-        serial_number_required: true,
-        remarks: 'Best selling headphones',
-        tags: ['premium', 'wireless', 'gadgets'],
-        product_images: [],
-        stock: 45
-      },
-      {
-        product_id: 3,
-        product_name: 'Organic Tomatoes',
-        product_code: 'PRD-003-789',
-        sku: 'SKU-003-012',
-        barcode: '8901234567892',
-        category_id: 1,
-        category_name: 'Fresh Vegetables',
-        sub_category_id: 1,
-        sub_category_name: 'Organic Vegetables',
-        brand: 'Fresh Farms',
-        description: 'Fresh organic tomatoes from local farms',
-        unit: 'kg',
-        weight: 1,
-        weight_unit: 'kg',
-        length: null,
-        width: null,
-        height: null,
-        color: 'Red',
-        size: 'medium',
-        manufacturer: 'Fresh Farms Pvt Ltd',
-        country_of_origin: 'india',
-        opening_stock: 200,
-        minimum_stock: 30,
-        maximum_stock: 800,
-        reorder_level: 60,
-        reorder_quantity: 150,
-        purchase_price: 40,
-        selling_price: 60,
-        mrp: 80,
-        discount_percentage: 5,
-        discount_amount: 4,
-        currency: 'INR',
-        gst_applicable: true,
-        gst_percentage: 5,
-        hsn_code: '070200',
-        tax_inclusive: false,
-        supplier_id: 1,
-        supplier_name: 'Fresh Farms Pvt Ltd',
-        supplier_product_code: 'FF-TOMATO-001',
-        lead_time: 2,
-        available_online: true,
-        featured_product: false,
-        return_allowed: true,
-        cash_on_delivery: true,
-        home_delivery_available: true,
-        search_keywords: 'tomato, organic, fresh vegetable',
-        display_order: 3,
-        status: 'active',
-        barcode_required: true,
-        batch_required: false,
-        expiry_required: true,
-        manufacturing_date_required: false,
-        serial_number_required: false,
-        remarks: 'Seasonal organic tomatoes',
-        tags: ['organic', 'fresh', 'seasonal'],
-        product_images: [],
-        stock: 185
-      },
-      {
-        product_id: 4,
-        product_name: 'Medicinal Syrup - Cough',
-        product_code: 'PRD-004-321',
-        sku: 'SKU-004-345',
-        barcode: '8901234567893',
-        category_id: 4,
-        category_name: 'Pharmacy',
-        sub_category_id: null,
-        sub_category_name: '',
-        brand: 'HealthCare',
-        description: 'Effective cough syrup for adults',
-        unit: 'bottle',
-        weight: 0.1,
-        weight_unit: 'kg',
-        length: null,
-        width: null,
-        height: null,
-        color: 'Brown',
-        size: 'one_size',
-        manufacturer: 'HealthCare Pharma',
-        country_of_origin: 'india',
-        opening_stock: 30,
-        minimum_stock: 10,
-        maximum_stock: 100,
-        reorder_level: 15,
-        reorder_quantity: 30,
-        purchase_price: 80,
-        selling_price: 120,
-        mrp: 150,
-        discount_percentage: 0,
-        discount_amount: 0,
-        currency: 'INR',
-        gst_applicable: true,
-        gst_percentage: 5,
-        hsn_code: '300490',
-        tax_inclusive: false,
-        supplier_id: 3,
-        supplier_name: 'Fashion House',
-        supplier_product_code: 'HC-SYRUP-001',
-        lead_time: 5,
-        available_online: false,
-        featured_product: false,
-        return_allowed: false,
-        cash_on_delivery: false,
-        home_delivery_available: true,
-        search_keywords: 'cough syrup, medicine, healthcare',
-        display_order: 4,
-        status: 'inactive',
-        barcode_required: true,
-        batch_required: true,
-        expiry_required: true,
-        manufacturing_date_required: true,
-        serial_number_required: false,
-        remarks: 'Prescription required',
-        tags: ['pharmacy', 'healthcare', 'prescription'],
-        product_images: [],
-        stock: 28
+  // ============================================
+  // PAGINATION
+  // ============================================
+
+  /**
+   * ✅ Update displayed data with pagination
+   */
+  public updateDisplayedData(): void {
+    if (!this.filteredProducts || this.filteredProducts.length === 0) {
+      this.displayedData = [];
+      this.totalItems = 0;
+      return;
+    }
+
+    // Sort data if sort is available
+    let sortedData = [...this.filteredProducts];
+    if (this.sort) {
+      const sortActive = this.sort.active;
+      const sortDirection = this.sort.direction;
+      
+      if (sortActive && sortDirection) {
+        sortedData = sortedData.sort((a: any, b: any) => {
+          const aValue = a[sortActive];
+          const bValue = b[sortActive];
+          const comparison = aValue < bValue ? -1 : (aValue > bValue ? 1 : 0);
+          return sortDirection === 'asc' ? comparison : -comparison;
+        });
       }
-    ];
+    }
+
+    // Apply pagination
+    const startIndex = this.paginator ? this.paginator.pageIndex * this.paginator.pageSize : 0;
+    const pageSize = this.paginator ? this.paginator.pageSize : this.pageSize;
+    const endIndex = Math.min(startIndex + pageSize, sortedData.length);
+    
+    this.displayedData = sortedData.slice(startIndex, endIndex);
+    this.totalItems = sortedData.length;
+    
+    // Update paginator length
+    if (this.paginator) {
+      this.paginator.length = this.totalItems;
+    }
+    
+    this.cdr.detectChanges();
   }
 
   // ============================================
@@ -651,11 +543,31 @@ export class Products implements OnInit {
     };
   }
 
+  // ✅ Fixed: Get unique code from API response
   private generateProductCode(): void {
-    const prefix = 'PRD';
-    const timestamp = Date.now().toString().slice(-6);
-    const random = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
-    this.product.product_code = `${prefix}-${timestamp}-${random}`;
+    this.productService.getUniqueProductCode().subscribe({
+      next: (res: any) => {
+        if (res.status && res.uniquecode) {
+          this.product.product_code = res.uniquecode;
+          console.log('✅ Unique code generated:', this.product.product_code);
+        } else {
+          // Fallback generation
+          const prefix = 'PRD';
+          const timestamp = Date.now().toString().slice(-6);
+          const random = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
+          this.product.product_code = `${prefix}-${timestamp}-${random}`;
+        }
+        this.cdr.detectChanges();
+      },
+      error: () => {
+        // Fallback generation on error
+        const prefix = 'PRD';
+        const timestamp = Date.now().toString().slice(-6);
+        const random = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
+        this.product.product_code = `${prefix}-${timestamp}-${random}`;
+        this.cdr.detectChanges();
+      }
+    });
   }
 
   private generateSKU(): void {
@@ -666,31 +578,84 @@ export class Products implements OnInit {
   }
 
   addProduct(): void {
+    console.log('🔄 addProduct called - Loading dropdown data...');
+    
+    // Check if dropdown data is already loaded
+    if (!this.isDropdownDataLoaded) {
+      // Show loading state
+      this.isLoading = true;
+      this.cdr.detectChanges();
+      
+      // Load dropdown data first
+      this.loadAllDropdownData();
+      
+      // Wait for data to load, then show form
+      const checkDataLoaded = setInterval(() => {
+        if (!this.categoriesLoading && !this.subCategoriesLoading && 
+            !this.suppliersLoading && !this.unitsLoading && !this.gstRatesLoading) {
+          clearInterval(checkDataLoaded);
+          this.isDropdownDataLoaded = true;
+          this.isLoading = false;
+          this.initializeAddProduct();
+          this.cdr.detectChanges();
+        }
+      }, 200);
+    } else {
+      this.initializeAddProduct();
+    }
+  }
+
+  private initializeAddProduct(): void {
     this.product = this.getDefaultProduct();
     this.generateProductCode();
     this.generateSKU();
     this.viewMode = 'add';
     this.isEditing = false;
+    this.cdr.detectChanges();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  // ✅ Fixed: Ensure product_images and tags are arrays when editing
   editProduct(product: Product): void {
-    this.product = { ...product };
+    console.log('🔄 editProduct called for:', product.product_name);
+    this.product = { 
+      ...product,
+      product_images: product.product_images || [],
+      tags: product.tags || []
+    };
     this.viewMode = 'edit';
     this.isEditing = true;
+    this.cdr.detectChanges();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   deleteProduct(product: Product): void {
     if (confirm(`Are you sure you want to delete product "${product.product_name}"?`)) {
-      setTimeout(() => {
-        this.products = this.products.filter(p => p.product_id !== product.product_id);
-        this.filterProducts();
-        this.snackBar.open(`✅ Product "${product.product_name}" deleted successfully!`, 'Close', {
-          duration: 3000,
-          panelClass: ['success-snackbar']
-        });
-      }, 500);
+      const payload = {
+        "product_id" : product.product_id,
+        "modified_by" : this.authService.currentUser()?.userid,
+        "modified_date" : new Date().toISOString()
+      }
+      this.productService.deleteProduct(payload).subscribe({
+        next: (res: any) => {
+          if (res.status) {
+            this.products = this.products.filter(p => p.product_id !== product.product_id);
+            this.filterProducts();
+            this.snackBar.open(`✅ ${res.message || 'Product deleted successfully!'}`, 'Close', {
+              duration: 3000,
+              panelClass: ['success-snackbar']
+            });
+            this.cdr.detectChanges();
+          } else {
+            this.snackBar.open(res.message || 'Failed to delete product', 'Close', { duration: 3000 });
+          }
+        },
+        error: (error) => {
+          console.error('Error deleting product:', error);
+          this.snackBar.open('Error deleting product. Please try again.', 'Close', { duration: 3000 });
+          this.cdr.detectChanges();
+        }
+      });
     }
   }
 
@@ -706,6 +671,15 @@ export class Products implements OnInit {
       const matchesStatus = this.selectedStatus === 'all' || product.status === this.selectedStatus;
       return matchesSearch && matchesStatus;
     });
+    this.totalItems = this.filteredProducts.length;
+    
+    // ✅ Reset paginator to first page
+    if (this.paginator) {
+      this.paginator.firstPage();
+    }
+    
+    this.updateDisplayedData();
+    this.cdr.detectChanges();
   }
 
   clearFilters(): void {
@@ -734,11 +708,13 @@ export class Products implements OnInit {
         this.product.product_images.push(files[i]);
       }
       this.snackBar.open(`${files.length} image(s) uploaded successfully`, 'Close', { duration: 2000 });
+      this.cdr.detectChanges();
     }
   }
 
   removeImage(index: number): void {
     this.product.product_images.splice(index, 1);
+    this.cdr.detectChanges();
   }
 
   // ============================================
@@ -749,11 +725,13 @@ export class Products implements OnInit {
     const trimmedTag = tag.trim();
     if (trimmedTag && !this.product.tags.includes(trimmedTag)) {
       this.product.tags.push(trimmedTag);
+      this.cdr.detectChanges();
     }
   }
 
   removeTag(tag: string): void {
     this.product.tags = this.product.tags.filter(t => t !== tag);
+    this.cdr.detectChanges();
   }
 
   // ============================================
@@ -859,7 +837,7 @@ export class Products implements OnInit {
   }
 
   // ============================================
-  // SAVE OPERATIONS
+  // SAVE OPERATIONS (WITH API)
   // ============================================
 
   onSave(): void {
@@ -868,42 +846,73 @@ export class Products implements OnInit {
     }
 
     this.isSaving = true;
+    this.cdr.detectChanges();
     
     const formData = this.prepareDataForApi();
     
-    setTimeout(() => {
-      this.isSaving = false;
+    if (this.viewMode === 'edit' && this.product.product_id) {
+      const payload = {
+        product_id: this.product.product_id,
+        ...formData
+      };
       
-      if (this.viewMode === 'edit' && this.product.product_id) {
-        const index = this.products.findIndex(p => p.product_id === this.product.product_id);
-        if (index !== -1) {
-          this.products[index] = { ...this.product, ...formData };
+      this.productService.updateProduct(payload).subscribe({
+        next: (res: any) => {
+          this.isSaving = false;
+          if (res.status) {
+            const updatedProduct = res.data;
+            const index = this.products.findIndex(p => p.product_id === updatedProduct.product_id);
+            if (index !== -1) {
+              this.products[index] = updatedProduct;
+            }
+            this.filterProducts();
+            this.viewMode = 'list';
+            this.isEditing = false;
+            this.snackBar.open(`✅ ${res.message || 'Product updated successfully!'}`, 'Close', {
+              duration: 3000,
+              panelClass: ['success-snackbar']
+            });
+            this.updateDisplayedData();
+            this.cdr.detectChanges();
+          } else {
+            this.snackBar.open(res.message || 'Failed to update product', 'Close', { duration: 3000 });
+          }
+        },
+        error: (error) => {
+          this.isSaving = false;
+          console.error('Error updating product:', error);
+          this.snackBar.open('Error updating product. Please try again.', 'Close', { duration: 3000 });
+          this.cdr.detectChanges();
         }
-        this.snackBar.open('✅ Product updated successfully!', 'Close', {
-          duration: 3000,
-          panelClass: ['success-snackbar']
-        });
-      } else {
-        const newId = Math.max(...this.products.map(p => p.product_id || 0)) + 1;
-        const newProduct = { 
-          ...formData, 
-          product_id: newId,
-          category_name: this.getCategoryName(this.product.category_id),
-          sub_category_name: this.getSubCategoryName(this.product.sub_category_id),
-          supplier_name: this.getSupplierName(this.product.supplier_id),
-          stock: this.product.opening_stock || 0
-        };
-        this.products.push(newProduct);
-        this.snackBar.open('✅ Product added successfully!', 'Close', {
-          duration: 3000,
-          panelClass: ['success-snackbar']
-        });
-      }
-      
-      this.filterProducts();
-      this.viewMode = 'list';
-      this.isEditing = false;
-    }, 1500);
+      });
+    } else {
+      this.productService.createProduct(formData).subscribe({
+        next: (res: any) => {
+          this.isSaving = false;
+          if (res.status) {
+            const newProduct = res.data;
+            this.products.push(newProduct);
+            this.filterProducts();
+            this.viewMode = 'list';
+            this.isEditing = false;
+            this.snackBar.open(`✅ ${res.message || 'Product added successfully!'}`, 'Close', {
+              duration: 3000,
+              panelClass: ['success-snackbar']
+            });
+            this.updateDisplayedData();
+            this.cdr.detectChanges();
+          } else {
+            this.snackBar.open(res.message || 'Failed to create product', 'Close', { duration: 3000 });
+          }
+        },
+        error: (error) => {
+          this.isSaving = false;
+          console.error('Error creating product:', error);
+          this.snackBar.open('Error creating product. Please try again.', 'Close', { duration: 3000 });
+          this.cdr.detectChanges();
+        }
+      });
+    }
   }
 
   onSaveAndAddNew(): void {
@@ -912,35 +921,40 @@ export class Products implements OnInit {
     }
 
     this.isSaving = true;
+    this.cdr.detectChanges();
     
     const formData = this.prepareDataForApi();
     
-    setTimeout(() => {
-      this.isSaving = false;
-      
-      const newId = Math.max(...this.products.map(p => p.product_id || 0)) + 1;
-      const newProduct = { 
-        ...formData, 
-        product_id: newId,
-        category_name: this.getCategoryName(this.product.category_id),
-        sub_category_name: this.getSubCategoryName(this.product.sub_category_id),
-        supplier_name: this.getSupplierName(this.product.supplier_id),
-        stock: this.product.opening_stock || 0
-      };
-      this.products.push(newProduct);
-      
-      this.filterProducts();
-      
-      this.snackBar.open('✅ Product added! Ready for next entry.', 'Close', {
-        duration: 3000,
-        panelClass: ['success-snackbar']
-      });
-      
-      this.product = this.getDefaultProduct();
-      this.generateProductCode();
-      this.generateSKU();
-      this.viewMode = 'add';
-    }, 1500);
+    this.productService.createProduct(formData).subscribe({
+      next: (res: any) => {
+        this.isSaving = false;
+        if (res.status) {
+          const newProduct = res.data;
+          this.products.push(newProduct);
+          this.filterProducts();
+          
+          this.snackBar.open(`✅ ${res.message || 'Product added! Ready for next entry.'}`, 'Close', {
+            duration: 3000,
+            panelClass: ['success-snackbar']
+          });
+          
+          this.product = this.getDefaultProduct();
+          this.generateProductCode();
+          this.generateSKU();
+          this.viewMode = 'add';
+          this.updateDisplayedData();
+          this.cdr.detectChanges();
+        } else {
+          this.snackBar.open(res.message || 'Failed to create product', 'Close', { duration: 3000 });
+        }
+      },
+      error: (error) => {
+        this.isSaving = false;
+        console.error('Error creating product:', error);
+        this.snackBar.open('Error creating product. Please try again.', 'Close', { duration: 3000 });
+        this.cdr.detectChanges();
+      }
+    });
   }
 
   // ============================================
@@ -953,6 +967,7 @@ export class Products implements OnInit {
       this.generateProductCode();
       this.generateSKU();
       this.snackBar.open('Form has been reset', 'Close', { duration: 2000 });
+      this.cdr.detectChanges();
     }
   }
 
@@ -962,6 +977,7 @@ export class Products implements OnInit {
         this.viewMode = 'list';
         this.isEditing = false;
         this.product = this.getDefaultProduct();
+        this.cdr.detectChanges();
       }
     } else {
       this.router.navigate(['/dashboard/products']);
@@ -979,19 +995,22 @@ export class Products implements OnInit {
     return status === 'active' ? 'status-active' : 'status-inactive';
   }
 
-  getCategoryName(id: number | null): string {
+  // ✅ Fixed: Handle null/undefined properly
+  getCategoryName(id: number | null | undefined): string {
     if (!id) return 'None';
     const category = this.categories.find(c => c.category_id === id);
     return category ? category.category_name : 'Unknown';
   }
 
-  getSubCategoryName(id: number | null): string {
+  // ✅ Fixed: Handle null/undefined properly
+  getSubCategoryName(id: number | null | undefined): string {
     if (!id) return 'None';
-    const subCategory = this.subCategories.find(s => s.sub_category_id === id);
-    return subCategory ? subCategory.sub_category_name : 'Unknown';
+    const subCategory = this.subCategories.find(s => s.category_id === id);
+    return subCategory ? subCategory.category_name : 'Unknown';
   }
 
-  getSupplierName(id: number | null): string {
+  // ✅ Fixed: Handle null/undefined properly
+  getSupplierName(id: number | null | undefined): string {
     if (!id) return 'None';
     const supplier = this.suppliers.find(s => s.supplier_id === id);
     return supplier ? supplier.supplier_name : 'Unknown';
@@ -1005,10 +1024,50 @@ export class Products implements OnInit {
   calculateDiscount(): void {
     if (this.product.discount_percentage !== null && this.product.mrp !== null) {
       this.product.discount_amount = (this.product.mrp * this.product.discount_percentage) / 100;
+      this.cdr.detectChanges();
     }
   }
 
   getProductCountDisplay(count: number | undefined): string {
     return count !== undefined && count > 0 ? count.toString() : '0';
+  }
+
+  // ============================================
+  // LOAD SUB-CATEGORIES BY CATEGORY
+  // ============================================
+
+  // ✅ Fixed: Load sub-categories only when category is selected
+  onCategoryChange(): void {
+    if (this.product.category_id) {
+      this.subCategoriesLoading = true;
+      // Reset sub-category selection
+      this.product.sub_category_id = null;
+      this.cdr.detectChanges();
+      
+      this.productService.getSubCategories(this.product.category_id).subscribe({
+        next: (res: any) => {
+          this.subCategoriesLoading = false;
+          if (res.status && res.data) {
+            this.subCategories = res.data;
+            console.log('✅ Sub-categories loaded for category:', this.product.category_id);
+            this.cdr.detectChanges();
+          } else {
+            this.subCategories = [];
+            this.snackBar.open(res.message || 'No sub-categories found', 'Close', { duration: 2000 });
+          }
+        },
+        error: (error) => {
+          this.subCategoriesLoading = false;
+          this.subCategories = [];
+          console.error('Error loading sub-categories:', error);
+          this.snackBar.open('Error loading sub-categories. Please try again.', 'Close', { duration: 3000 });
+          this.cdr.detectChanges();
+        }
+      });
+    } else {
+      this.subCategories = [];
+      this.product.sub_category_id = null;
+      this.cdr.detectChanges();
+    }
   }
 }

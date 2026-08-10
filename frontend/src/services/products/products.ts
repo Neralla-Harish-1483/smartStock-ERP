@@ -18,7 +18,7 @@ export class ProductService{
         return this.api.get("/getcategories")
     }
     getSubCategories(product_id: number){
-        return this.api.get(`/getsubcat${product_id}`)
+        return this.api.get(`/getsubcat/${product_id}`)
     }
     createProduct(payload: any){
         return this.api.post("/createproduct",payload)
@@ -26,7 +26,7 @@ export class ProductService{
     updateProduct(payload: any){
         return this.api.put("/updateproduct",payload)
     }
-    deleteProduct(payload: number){
-        return this.api.put(`/deleteproduct`,{payload})
+    deleteProduct(payload: any){
+        return this.api.put(`/deleteproduct`,payload)
     }
 }

@@ -3,6 +3,7 @@ from sqlalchemy import text,desc
 from datetime import datetime
 from app.models.storesModels.stores import StoreRequestResponse,CreateRequestResponse
 from app.db_models import TStores,TStoreOnboardingRequest,TStoreOnboardingHistory,TUsers
+
 def get_all_stores(userid: int, db: Session):
     print("Fetching all stores from the database...")
 
