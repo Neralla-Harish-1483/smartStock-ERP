@@ -5,6 +5,7 @@ from app.env import Base
 from app.env import Base
 from sqlalchemy.sql import func
 from datetime import datetime
+from sqlalchemy.dialects.postgresql import JSONB
 
 class TRoles(Base):
 
@@ -1774,4 +1775,383 @@ class TSupplierProducts(Base):
             "product_id",
             name="uq_supplier_product"
         ),
+    )
+
+class TWarehouseProducts(Base):
+    __tablename__ = "t_warehouse_products"
+
+    # -----------------------------------------------------
+    # Primary Key
+    # -----------------------------------------------------
+    warehouse_product_id = Column(
+        Integer,
+        primary_key=True,
+        index=True
+    )
+
+    # -----------------------------------------------------
+    # References
+    # -----------------------------------------------------
+    warehouse_id = Column(
+        Integer,
+        nullable=False
+    )
+
+    product_id = Column(
+        Integer,
+        nullable=False
+    )
+
+    # -----------------------------------------------------
+    # Stock Details
+    # -----------------------------------------------------
+    stock_quantity = Column(
+        Numeric(12, 3),
+        default=0
+    )
+
+    reserved_quantity = Column(
+        Numeric(12, 3),
+        default=0
+    )
+
+    available_quantity = Column(
+        Numeric(12, 3),
+        default=0
+    )
+
+    # -----------------------------------------------------
+    # Inventory Settings
+    # -----------------------------------------------------
+    minimum_stock = Column(
+        Numeric(12, 3),
+        default=0
+    )
+
+    maximum_stock = Column(
+        Numeric(12, 3),
+        nullable=True
+    )
+
+    reorder_level = Column(
+        Numeric(12, 3),
+        default=0
+    )
+
+    reorder_quantity = Column(
+        Numeric(12, 3),
+        nullable=True
+    )
+
+    # -----------------------------------------------------
+    # Location
+    # -----------------------------------------------------
+    location = Column(
+        String(100),
+        nullable=True
+    )
+
+    # -----------------------------------------------------
+    # Status
+    # -----------------------------------------------------
+    is_active = Column(
+        Boolean,
+        default=True
+    )
+
+    is_deleted = Column(
+        Boolean,
+        default=False
+    )
+
+    # -----------------------------------------------------
+    # Audit Fields
+    # -----------------------------------------------------
+    created_by = Column(
+        Integer,
+        nullable=True
+    )
+
+    created_date = Column(
+        DateTime,
+        default=datetime.now
+    )
+
+    modified_by = Column(
+        Integer,
+        nullable=True
+    )
+
+    modified_date = Column(
+        DateTime,
+        nullable=True
+    )
+
+    # -----------------------------------------------------
+    # Unique Constraint
+    # -----------------------------------------------------
+    __table_args__ = (
+        UniqueConstraint(
+            "warehouse_id",
+            "product_id",
+            name="uq_warehouse_product"
+        ),
+    )
+
+class TStoreProducts(Base):
+    __tablename__ = "t_store_products"
+
+    # -----------------------------------------------------
+    # Primary Key
+    # -----------------------------------------------------
+    store_product_id = Column(
+        Integer,
+        primary_key=True,
+        index=True
+    )
+
+    # -----------------------------------------------------
+    # References
+    # -----------------------------------------------------
+    store_id = Column(
+        Integer,
+        nullable=False
+    )
+
+    product_id = Column(
+        Integer,
+        nullable=False
+    )
+
+    # -----------------------------------------------------
+    # Stock Details
+    # -----------------------------------------------------
+    stock_quantity = Column(
+        Numeric(12, 3),
+        default=0
+    )
+
+    reserved_quantity = Column(
+        Numeric(12, 3),
+        default=0
+    )
+
+    available_quantity = Column(
+        Numeric(12, 3),
+        default=0
+    )
+
+    # -----------------------------------------------------
+    # Inventory Settings
+    # -----------------------------------------------------
+    minimum_stock = Column(
+        Numeric(12, 3),
+        default=0
+    )
+
+    maximum_stock = Column(
+        Numeric(12, 3),
+        nullable=True
+    )
+
+    reorder_level = Column(
+        Numeric(12, 3),
+        default=0
+    )
+
+    reorder_quantity = Column(
+        Numeric(12, 3),
+        nullable=True
+    )
+
+    # -----------------------------------------------------
+    # Location
+    # -----------------------------------------------------
+    location = Column(
+        String(100),
+        nullable=True
+    )
+
+    # -----------------------------------------------------
+    # Status
+    # -----------------------------------------------------
+    is_active = Column(
+        Boolean,
+        default=True
+    )
+
+    is_deleted = Column(
+        Boolean,
+        default=False
+    )
+
+    # -----------------------------------------------------
+    # Audit Fields
+    # -----------------------------------------------------
+    created_by = Column(
+        Integer,
+        nullable=True
+    )
+
+    created_date = Column(
+        DateTime,
+        default=datetime.now
+    )
+
+    modified_by = Column(
+        Integer,
+        nullable=True
+    )
+
+    modified_date = Column(
+        DateTime,
+        nullable=True
+    )
+
+    # -----------------------------------------------------
+    # Unique Constraint
+    # -----------------------------------------------------
+    __table_args__ = (
+        UniqueConstraint(
+            "store_id",
+            "product_id",
+            name="uq_store_product"
+        ),
+    )
+
+class TProductRequests(Base):
+    __tablename__ = "t_product_requests"
+
+    # ---------------------------------------------------------
+    # Primary Key
+    # ---------------------------------------------------------
+    product_request_id = Column(
+        Integer,
+        primary_key=True,
+        index=True
+    )
+
+    # ---------------------------------------------------------
+    # Request Details
+    # ---------------------------------------------------------
+    request_number = Column(
+        String(50),
+        nullable=False,
+        unique=True,
+        index=True
+    )
+
+    request_type = Column(
+        String(30),
+        nullable=False
+    )
+    # SUPPLIER
+    # STORE
+    # WAREHOUSE
+
+    # ---------------------------------------------------------
+    # Location / Requester
+    # ---------------------------------------------------------
+    warehouse_id = Column(
+        Integer,
+        nullable=False
+    )
+
+    store_id = Column(
+        Integer,
+        nullable=True
+    )
+
+    supplier_id = Column(
+        Integer,
+        nullable=True
+    )
+
+    requested_by = Column(
+        Integer,
+        nullable=False
+    )
+
+    # ---------------------------------------------------------
+    # Requested Products
+    # ---------------------------------------------------------
+    products = Column(
+        JSONB,
+        nullable=False
+    )
+
+    # Example:
+    #
+    # [
+    #     {
+    #         "product_id": 1,
+    #         "product_name": "Organic Carrot",
+    #         "product_code": "PRD-001",
+    #         "sku": "CAR-001",
+    #         "requested_quantity": 100,
+    #         "unit": "kg",
+    #         "remarks": "Fresh stock required"
+    #     }
+    # ]
+
+    # ---------------------------------------------------------
+    # Request Information
+    # ---------------------------------------------------------
+    request_reason = Column(
+        Text,
+        nullable=True
+    )
+
+    # ---------------------------------------------------------
+    # Approval / Status
+    # ---------------------------------------------------------
+    request_status = Column(
+        Integer,
+        nullable=True
+    )
+
+    admin_remarks = Column(
+        Text,
+        nullable=True
+    )
+
+    approved_by = Column(
+        Integer,
+        nullable=True
+    )
+
+    approved_date = Column(
+        DateTime,
+        nullable=True
+    )
+
+    # ---------------------------------------------------------
+    # Audit Fields
+    # ---------------------------------------------------------
+    created_by = Column(
+        Integer,
+        nullable=True
+    )
+
+    created_date = Column(
+        DateTime,
+        default=datetime.now
+    )
+
+    modified_by = Column(
+        Integer,
+        nullable=True
+    )
+
+    modified_date = Column(
+        DateTime,
+        nullable=True
+    )
+
+    # ---------------------------------------------------------
+    # Soft Delete
+    # ---------------------------------------------------------
+    is_deleted = Column(
+        Boolean,
+        default=False
     )
