@@ -1,9 +1,10 @@
-from sqlalchemy import (Column,Integer,String,Boolean,DateTime,Date,Float,ForeignKey,Numeric,Time,)
+from sqlalchemy import (Column,Integer,String,Boolean,DateTime,Date,Float,ForeignKey,Numeric,Time,UniqueConstraint)
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.env import Base
 from app.env import Base
 from sqlalchemy.sql import func
+from datetime import datetime
 
 class TRoles(Base):
 
@@ -1152,4 +1153,625 @@ class TProducts(Base):
     is_deleted = Column(
         Boolean,
         default=False
+    )
+
+class TSupplierRequest(Base):
+
+    __tablename__ = "t_supplier_request"
+
+    # ---------------------------------------------------------
+    # Primary Key
+    # ---------------------------------------------------------
+    supplier_request_id = Column(
+        Integer,
+        primary_key=True,
+        index=True
+    )
+
+    # ---------------------------------------------------------
+    # Request Details
+    # ---------------------------------------------------------
+    request_number = Column(
+        String(50),
+        unique=True,
+        nullable=False,
+        index=True
+    )
+
+    warehouse_id = Column(
+        Integer,
+        nullable=False
+    )
+
+    requested_by = Column(
+        Integer,
+        nullable=False
+    )
+
+    # ---------------------------------------------------------
+    # Supplier Details
+    # ---------------------------------------------------------
+    supplier_name = Column(
+        String(200),
+        nullable=False
+    )
+
+    supplier_type = Column(
+        String(100),
+        nullable=True
+    )
+
+    business_name = Column(
+        String(200),
+        nullable=True
+    )
+
+    description = Column(
+        Text,
+        nullable=True
+    )
+
+    # ---------------------------------------------------------
+    # Contact Details
+    # ---------------------------------------------------------
+    contact_person = Column(
+        String(150),
+        nullable=True
+    )
+
+    contact_number = Column(
+        String(20),
+        nullable=True
+    )
+
+    email = Column(
+        String(150),
+        nullable=True
+    )
+
+    website = Column(
+        String(250),
+        nullable=True
+    )
+
+    # ---------------------------------------------------------
+    # Address Details
+    # ---------------------------------------------------------
+    address_line1 = Column(
+        String(250),
+        nullable=True
+    )
+
+    address_line2 = Column(
+        String(250),
+        nullable=True
+    )
+
+    area = Column(
+        String(150),
+        nullable=True
+    )
+
+    landmark = Column(
+        String(150),
+        nullable=True
+    )
+
+    city = Column(
+        String(100),
+        nullable=True
+    )
+
+    district = Column(
+        String(100),
+        nullable=True
+    )
+
+    state = Column(
+        String(100),
+        nullable=True
+    )
+
+    country = Column(
+        String(100),
+        nullable=True
+    )
+
+    pincode = Column(
+        String(20),
+        nullable=True
+    )
+
+    # ---------------------------------------------------------
+    # Business / Tax Details
+    # ---------------------------------------------------------
+    gst_number = Column(
+        String(50),
+        nullable=True
+    )
+
+    pan_number = Column(
+        String(20),
+        nullable=True
+    )
+
+    tax_registration_type = Column(
+        String(100),
+        nullable=True
+    )
+
+    # ---------------------------------------------------------
+    # Request Justification
+    # ---------------------------------------------------------
+    justification = Column(
+        Text,
+        nullable=True
+    )
+
+    # ---------------------------------------------------------
+    # Approval
+    # ---------------------------------------------------------
+    request_status = Column(
+        Integer,
+        nullable=True
+    )
+
+    admin_remarks = Column(
+        Text,
+        nullable=True
+    )
+
+    approved_by = Column(
+        Integer,
+        nullable=True
+    )
+
+    approved_date = Column(
+        DateTime,
+        nullable=True
+    )
+
+    # ---------------------------------------------------------
+    # Created Supplier
+    # ---------------------------------------------------------
+    supplier_id = Column(
+        Integer,
+        nullable=True
+    )
+
+    # ---------------------------------------------------------
+    # Audit Fields
+    # ---------------------------------------------------------
+    created_by = Column(
+        Integer,
+        nullable=True
+    )
+
+    created_date = Column(
+        DateTime,
+        default=datetime.now
+    )
+
+    modified_by = Column(
+        Integer,
+        nullable=True
+    )
+
+    modified_date = Column(
+        DateTime,
+        nullable=True
+    )
+
+    is_deleted = Column(
+        Boolean,
+        default=False
+    )
+
+class TSuppliers(Base):
+
+    __tablename__ = "t_suppliers"
+
+    # ---------------------------------------------------------
+    # Primary Key
+    # ---------------------------------------------------------
+    supplier_id = Column(
+        Integer,
+        primary_key=True,
+        index=True
+    )
+
+    # ---------------------------------------------------------
+    # Supplier Basic Details
+    # ---------------------------------------------------------
+    supplier_code = Column(
+        String(50),
+        unique=True,
+        nullable=False,
+        index=True
+    )
+
+    supplier_name = Column(
+        String(200),
+        nullable=False
+    )
+
+    supplier_type = Column(
+        String(100),
+        nullable=True
+    )
+
+    business_name = Column(
+        String(200),
+        nullable=True
+    )
+
+    description = Column(
+        Text,
+        nullable=True
+    )
+
+    # ---------------------------------------------------------
+    # Contact Details
+    # ---------------------------------------------------------
+    contact_person = Column(
+        String(150),
+        nullable=True
+    )
+
+    contact_number = Column(
+        String(20),
+        nullable=True
+    )
+
+    alternate_contact_number = Column(
+        String(20),
+        nullable=True
+    )
+
+    email = Column(
+        String(150),
+        nullable=True
+    )
+
+    website = Column(
+        String(250),
+        nullable=True
+    )
+
+    # ---------------------------------------------------------
+    # Address Details
+    # ---------------------------------------------------------
+    address_line1 = Column(
+        String(250),
+        nullable=True
+    )
+
+    address_line2 = Column(
+        String(250),
+        nullable=True
+    )
+
+    area = Column(
+        String(150),
+        nullable=True
+    )
+
+    landmark = Column(
+        String(150),
+        nullable=True
+    )
+
+    city = Column(
+        String(100),
+        nullable=True
+    )
+
+    district = Column(
+        String(100),
+        nullable=True
+    )
+
+    state = Column(
+        String(100),
+        nullable=True
+    )
+
+    country = Column(
+        String(100),
+        nullable=True
+    )
+
+    pincode = Column(
+        String(20),
+        nullable=True
+    )
+
+    # ---------------------------------------------------------
+    # Tax Details
+    # ---------------------------------------------------------
+    gst_number = Column(
+        String(50),
+        nullable=True
+    )
+
+    pan_number = Column(
+        String(20),
+        nullable=True
+    )
+
+    tax_registration_type = Column(
+        String(100),
+        nullable=True
+    )
+
+    # ---------------------------------------------------------
+    # Banking Details
+    # ---------------------------------------------------------
+    bank_name = Column(
+        String(150),
+        nullable=True
+    )
+
+    account_number = Column(
+        String(100),
+        nullable=True
+    )
+
+    ifsc_code = Column(
+        String(20),
+        nullable=True
+    )
+
+    account_holder_name = Column(
+        String(150),
+        nullable=True
+    )
+
+    branch_name = Column(
+        String(150),
+        nullable=True
+    )
+
+    # ---------------------------------------------------------
+    # Payment / Purchase Configuration
+    # ---------------------------------------------------------
+    payment_terms = Column(
+        String(100),
+        nullable=True
+    )
+
+    credit_limit = Column(
+        Integer,
+        nullable=True
+    )
+
+    credit_days = Column(
+        Integer,
+        nullable=True
+    )
+
+    currency = Column(
+        String(10),
+        nullable=True,
+        default="INR"
+    )
+
+    lead_time = Column(
+        Integer,
+        nullable=True
+    )
+
+    minimum_order_value = Column(
+        Integer,
+        nullable=True
+    )
+
+    minimum_order_quantity = Column(
+        Integer,
+        nullable=True
+    )
+
+    # ---------------------------------------------------------
+    # Status
+    # ---------------------------------------------------------
+    is_active = Column(
+        Boolean,
+        default=True
+    )
+
+    is_deleted = Column(
+        Boolean,
+        default=False
+    )
+
+    # ---------------------------------------------------------
+    # Audit
+    # ---------------------------------------------------------
+    created_by = Column(
+        Integer,
+        nullable=True
+    )
+class TSupplierRequestHistory(Base):
+
+    __tablename__ = "t_supplier_request_history"
+
+    # ---------------------------------------------------------
+    # Primary Key
+    # ---------------------------------------------------------
+    history_id = Column(
+        Integer,
+        primary_key=True,
+        index=True
+    )
+
+    # ---------------------------------------------------------
+    # Supplier Request Reference
+    # ---------------------------------------------------------
+    supplier_request_id = Column(
+        Integer,
+        nullable=False,
+        index=True
+    )
+
+    # ---------------------------------------------------------
+    # Request Status
+    # ---------------------------------------------------------
+    request_status = Column(
+        Integer,
+        nullable=True,
+        index=True
+    )
+
+    # ---------------------------------------------------------
+    # Action Details
+    # ---------------------------------------------------------
+    action = Column(
+        String(100),
+        nullable=False
+    )
+
+    remarks = Column(
+        Text,
+        nullable=True
+    )
+
+    # ---------------------------------------------------------
+    # Action User
+    # ---------------------------------------------------------
+    action_by = Column(
+        Integer,
+        nullable=True,
+        index=True
+    )
+
+    action_date = Column(
+        DateTime,
+        default=datetime.now
+    )
+
+    # ---------------------------------------------------------
+    # Audit Fields
+    # ---------------------------------------------------------
+    created_by = Column(
+        Integer,
+        nullable=True
+    )
+
+    created_date = Column(
+        DateTime,
+        default=datetime.now
+    )
+
+    # ---------------------------------------------------------
+    # Soft Delete
+    # ---------------------------------------------------------
+    is_deleted = Column(
+        Boolean,
+        default=False
+    )
+
+class TSupplierProducts(Base):
+
+    __tablename__ = "t_supplier_products"
+
+    supplier_product_id = Column(
+        Integer,
+        primary_key=True,
+        index=True
+    )
+
+    supplier_id = Column(
+        Integer,
+        ForeignKey("t_suppliers.supplier_id"),
+        nullable=False
+    )
+
+    product_id = Column(
+        Integer,
+        ForeignKey("t_products.product_id"),
+        nullable=False
+    )
+
+    supplier_product_code = Column(
+        String(100),
+        nullable=True
+    )
+
+    supplier_product_name = Column(
+        String(200),
+        nullable=True
+    )
+
+    purchase_price = Column(
+        Numeric(12, 2),
+        nullable=True
+    )
+
+    minimum_order_quantity = Column(
+        Numeric(12, 2),
+        nullable=True
+    )
+
+    maximum_order_quantity = Column(
+        Numeric(12, 2),
+        nullable=True
+    )
+
+    lead_time_days = Column(
+        Integer,
+        nullable=True
+    )
+
+    unit = Column(
+        String(50),
+        nullable=True
+    )
+
+    is_preferred_supplier = Column(
+        Boolean,
+        default=False
+    )
+
+    is_active = Column(
+        Boolean,
+        default=True
+    )
+
+    is_deleted = Column(
+        Boolean,
+        default=False
+    )
+
+    remarks = Column(
+        String(500),
+        nullable=True
+    )
+
+    created_by = Column(
+        Integer,
+        nullable=True
+    )
+
+    created_date = Column(
+        DateTime(timezone=True),
+        server_default=func.now()
+    )
+
+    modified_by = Column(
+        Integer,
+        nullable=True
+    )
+
+    modified_date = Column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now()
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "supplier_id",
+            "product_id",
+            name="uq_supplier_product"
+        ),
     )

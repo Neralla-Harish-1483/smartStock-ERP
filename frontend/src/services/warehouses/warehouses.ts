@@ -52,5 +52,79 @@ export class WarehouseService{
     deleteStaff(payload: any){
         return this.api.put("/deletestaff",payload)
     }
+
+    getSuppliers(){
+        return this.api.get(`/getsuppliers`);
+    }
+
+    getSupplierDetails(supplierId: number) {
+        return this.api.get(`/supplier/${supplierId}`);
+    }
+
+   
+    createSupplier(payload: any) {
+        return this.api.post('/createsupplier', payload);
+    }
+
+   
+    updateSupplier(payload: any) {
+        return this.api.put('/updatesupplier', payload);
+    }
+
+  
+    deleteSupplier(supplierId: number){
+        return this.api.delete(`/deletesupplier/${supplierId}`);
+    }
+
+   
+    toggleSupplierStatus(payload: any) {
+        return this.api.put('/togglesupplierstatus', payload);
+    }
+    getSupplierRequests(userid: number) {
+        return this.api.get(`/supplierrequests/${userid}`);
+    }
+    getSupplierRequestDetails(requestId: number) {
+        return this.api.get(`/supplierrequest/${requestId}`);
+    }
+    createSupplierRequest(payload: any) {
+        return this.api.post('/createsupplierrequest', payload);
+    }
+    updateSupplierRequest(payload: any) {
+        return this.api.put('/updatesupplierrequest', payload);
+    }
+    deleteSupplierRequest(requestId: number) {
+        return this.api.delete(`/deletesupplierrequest/${requestId}`);
+    }
+    generateSupplierCode(){
+        return this.api.get('/generatesuppliercode');
+    }
+
+    getSupplierProducts(supplierId: number){
+        return this.api.get(`/supplierproducts/${supplierId}`);
+    }
+    addSupplierProduct(payload: any) {
+        return this.api.post('/addsupplierproduct', payload);
+    }
+    updateSupplierProduct(payload: any){
+        return this.api.put('/updatesupplierproduct', payload);
+    }
+    removeSupplierProduct(supplierProductId: number) {
+        return this.api.delete(`/removesupplierproduct/${supplierProductId}`);
+    }
+    getWarehouseSuppliers(warehouseId: number) {
+        return this.api.get(`/warehousesuppliers/${warehouseId}`);
+    }
+
+    mapSupplierToWarehouse(payload: any) {
+        return this.api.post('/mapsuppliertowarehouse', payload);
+    }
+
+    removeWarehouseSupplier(mappingId: number) {
+        return this.api.delete(`/removewarehousesupplier/${mappingId}`);
+    }
+    
+    getWarehouseStores(warehouseId: number) {
+        return this.api.get(`/warehousestores/${warehouseId}`);
+    }
 }
 

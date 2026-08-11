@@ -11,7 +11,7 @@ from app.routes.stores import router as stores_router
 from app.routes.approval_routes import router as approval_router
 from app.routes.onboard_routes import router as onboard_router
 from app.routes.products_routes import router as products_router
-
+from app.routes.suppliers_routes import router as supplier_router
 app = FastAPI()
 
 app.add_middleware(
@@ -32,3 +32,4 @@ app.include_router(stores_router)
 app.include_router(approval_router)
 app.include_router(onboard_router)
 app.include_router(products_router)
+app.include_router(supplier_router)
