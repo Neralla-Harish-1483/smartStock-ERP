@@ -27,11 +27,62 @@ def get_all_suppliers(db: Session):
             "message" : str(e)
         }
         
-def create_supplier_request(request: SupplierRequestResponse,db: Session):
+def get_all_suppliers_request(userid: int,db: Session):
+    print("get all supplier request is calling")
+
+    try:
+
+        user_checking = (
+            db.query(TUsers)
+            .filter(TUsers.userid == userid)
+            .first()
+        )
+        if user_checking:
+            if user_checking.role_id in (1,2,3):
+                suppliers_request = (
+                    db.query(TSupplierRequest)
+                    .order_by(TSupplierRequest.supplier_request_id.desc())
+                    .all()
+                )
+            else:
+                suppliers_request = (
+                    db.query(TSupplierRequest)
+                    .filter(TSupplierRequest.warehouse_id == user_checking.warehouse_id)
+                    .order_by(TSupplierRequest.supplier_request_id.desc())
+                    .all()
+                )
+
+            return {
+                "status" : True,
+                "data" : suppliers_request
+            }
+
+        else:
+            return {
+                "status": False,
+                "message" : "User not found"
+            }
+
+    except Exception as e:
+        db.rollback()
+        return {
+            "status" : False,
+            "message" : str(e)
+        }
+
+
+
+def create_supplier_request(
+    request: SupplierRequestResponse,
+    db: Session
+):
     print("Create Supplier Request is calling")
 
     try:
 
+        # ---------------------------------------------------------
+        # 1. Check duplicate supplier request
+        # ---------------------------------------------------------
         existing = (
             db.query(TSupplierRequest)
             .filter(
@@ -48,7 +99,9 @@ def create_supplier_request(request: SupplierRequestResponse,db: Session):
                 "message": "Supplier Request Already Exists"
             }
 
-
+        # ---------------------------------------------------------
+        # 2. Generate request number
+        # ---------------------------------------------------------
         last_request = (
             db.query(TSupplierRequest)
             .order_by(
@@ -57,8 +110,6 @@ def create_supplier_request(request: SupplierRequestResponse,db: Session):
             .first()
         )
 
-
-
         if last_request:
             next_id = last_request.supplier_request_id + 1
         else:
@@ -66,14 +117,15 @@ def create_supplier_request(request: SupplierRequestResponse,db: Session):
 
         request_number = f"SUP-REQ-{next_id:05d}"
 
-      
+        # ---------------------------------------------------------
+        # 3. Create Supplier Request
+        # ---------------------------------------------------------
         new_request = TSupplierRequest(
 
             request_number=request_number,
 
             warehouse_id=request.warehouse_id,
-
-            requested_by=request.created_by,
+            requested_by=request.requested_by,
 
             supplier_name=request.supplier_name,
             supplier_type=request.supplier_type,
@@ -82,7 +134,6 @@ def create_supplier_request(request: SupplierRequestResponse,db: Session):
 
             contact_person=request.contact_person,
             contact_number=request.contact_number,
-            alternate_contact_number=request.alternate_contact_number,
             email=request.email,
             website=request.website,
 
@@ -103,7 +154,7 @@ def create_supplier_request(request: SupplierRequestResponse,db: Session):
 
             justification=request.justification,
 
-            request_status=2,
+            request_status=request.request_status,
 
             admin_remarks=None,
             approved_by=None,
@@ -122,19 +173,23 @@ def create_supplier_request(request: SupplierRequestResponse,db: Session):
 
         db.add(new_request)
 
+        # Get generated supplier_request_id
         db.flush()
 
+        # ---------------------------------------------------------
+        # 4. Create History
+        # ---------------------------------------------------------
         history = TSupplierRequestHistory(
 
             supplier_request_id=new_request.supplier_request_id,
 
-            request_status=1,
+            request_status=request.request_status,
 
             action="REQUEST_SUBMITTED",
 
             remarks="Supplier request submitted successfully.",
 
-            action_by=request.created_by,
+            action_by=request.requested_by,
 
             action_date=datetime.now(),
 
@@ -147,6 +202,9 @@ def create_supplier_request(request: SupplierRequestResponse,db: Session):
 
         db.add(history)
 
+        # ---------------------------------------------------------
+        # 5. Commit
+        # ---------------------------------------------------------
         db.commit()
 
         db.refresh(new_request)
@@ -155,9 +213,14 @@ def create_supplier_request(request: SupplierRequestResponse,db: Session):
             "status": True,
             "message": "Supplier Request Created Successfully",
             "data": {
-                "supplier_request_id": new_request.supplier_request_id,
-                "request_number": new_request.request_number,
-                "request_status": new_request.request_status
+                "supplier_request_id":
+                    new_request.supplier_request_id,
+
+                "request_number":
+                    new_request.request_number,
+
+                "request_status":
+                    new_request.request_status
             }
         }
 

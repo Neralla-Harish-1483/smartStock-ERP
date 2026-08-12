@@ -12,4 +12,10 @@ export class ApprovalService{
     storeApproval(payload: any){
         return this.api.put("/storeapprove",payload)
     }
+    supplierApproval(payload: any) {
+        return this.api.put(`/approvals/supplier`, payload);
+    }
+    warehouseApproval(payload: any){
+        return this.api.put(`/approvals/warehouse`, payload);
+    }
 }

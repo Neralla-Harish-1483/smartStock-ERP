@@ -1344,7 +1344,7 @@
 </div>
 
 <!-- ========================================== -->
-<!-- SUPPLIER REQUEST MODAL - COMPLETE -->
+<!-- SUPPLIER REQUEST MODAL - COMPLETE FIXED WITH TWO COLUMN LAYOUT -->
 <!-- ========================================== -->
 <div class="modal" *ngIf="showSupplierRequest()" (click)="onSupplierRequestBackdrop($event)">
   <div class="modal-content supplier-request-modal">
@@ -1410,63 +1410,140 @@
       <form [formGroup]="supplierRequestForm">
         
         <!-- ========================================== -->
-        <!-- TAB 1: BASIC INFO -->
+        <!-- TAB 1: BASIC INFO - TWO COLUMN LAYOUT -->
         <!-- ========================================== -->
         <div *ngIf="supplierRequestTab === 'basic'" class="tab-pane">
-          <!-- Supplier Name -->
-          <div class="form-group">
-            <label>
-              <span class="material-icons">business</span> 
-              Supplier Name *
-            </label>
-            <input 
-              type="text" 
-              formControlName="supplier_name" 
-              placeholder="Enter supplier name"
-              [class.error]="isSupplierRequestFieldInvalid('supplier_name')"
-            >
-            <div *ngIf="isSupplierRequestFieldInvalid('supplier_name')" class="error-message">
-              {{ getSupplierRequestFieldError('supplier_name') }}
+          <!-- Row 1: Supplier Name + Supplier Type -->
+          <div class="form-row">
+            <div class="form-group">
+              <label>
+                <span class="material-icons">business</span> 
+                Supplier Name *
+              </label>
+              <input 
+                type="text" 
+                formControlName="supplier_name" 
+                placeholder="Enter supplier name"
+                [class.error]="isSupplierRequestFieldInvalid('supplier_name')"
+              >
+              <div *ngIf="isSupplierRequestFieldInvalid('supplier_name')" class="error-message">
+                {{ getSupplierRequestFieldError('supplier_name') }}
+              </div>
+            </div>
+            <div class="form-group">
+              <label>
+                <span class="material-icons">sell</span> 
+                Supplier Type *
+              </label>
+              <select formControlName="supplier_type" [class.error]="isSupplierRequestFieldInvalid('supplier_type')">
+                <option value="">Select Supplier Type</option>
+                <option value="Manufacturer">Manufacturer</option>
+                <option value="Distributor">Distributor</option>
+                <option value="Wholesaler">Wholesaler</option>
+                <option value="Retailer">Retailer</option>
+                <option value="Service Provider">Service Provider</option>
+                <option value="Supplier">Supplier</option>
+                <option value="Vendor">Vendor</option>
+                <option value="Importer">Importer</option>
+                <option value="Exporter">Exporter</option>
+              </select>
+              <div *ngIf="isSupplierRequestFieldInvalid('supplier_type')" class="error-message">
+                {{ getSupplierRequestFieldError('supplier_type') }}
+              </div>
             </div>
           </div>
 
-          <!-- Supplier Type -->
-          <div class="form-group">
-            <label>
-              <span class="material-icons">sell</span> 
-              Supplier Type *
-            </label>
-            <select formControlName="supplier_type" [class.error]="isSupplierRequestFieldInvalid('supplier_type')">
-              <option value="">Select Supplier Type</option>
-              <option value="Manufacturer">Manufacturer</option>
-              <option value="Distributor">Distributor</option>
-              <option value="Wholesaler">Wholesaler</option>
-              <option value="Retailer">Retailer</option>
-              <option value="Service Provider">Service Provider</option>
-              <option value="Supplier">Supplier</option>
-              <option value="Vendor">Vendor</option>
-              <option value="Importer">Importer</option>
-              <option value="Exporter">Exporter</option>
-            </select>
-            <div *ngIf="isSupplierRequestFieldInvalid('supplier_type')" class="error-message">
-              {{ getSupplierRequestFieldError('supplier_type') }}
+          <!-- Row 2: Business Name + Contact Person -->
+          <div class="form-row">
+            <div class="form-group">
+              <label>
+                <span class="material-icons">business_center</span> 
+                Business Name
+              </label>
+              <input 
+                type="text" 
+                formControlName="business_name" 
+                placeholder="Enter business/company name"
+              >
+            </div>
+            <div class="form-group">
+              <label>
+                <span class="material-icons">person</span> 
+                Contact Person *
+              </label>
+              <input 
+                type="text" 
+                formControlName="contact_person" 
+                placeholder="Full name of contact person"
+                [class.error]="isSupplierRequestFieldInvalid('contact_person')"
+              >
+              <div *ngIf="isSupplierRequestFieldInvalid('contact_person')" class="error-message">
+                {{ getSupplierRequestFieldError('contact_person') }}
+              </div>
             </div>
           </div>
 
-          <!-- Business Name -->
-          <div class="form-group">
-            <label>
-              <span class="material-icons">business_center</span> 
-              Business Name
-            </label>
-            <input 
-              type="text" 
-              formControlName="business_name" 
-              placeholder="Enter business/company name"
-            >
+          <!-- Row 3: Contact Number + Alternate Contact Number -->
+          <div class="form-row">
+            <div class="form-group">
+              <label>
+                <span class="material-icons">phone</span> 
+                Contact Number *
+              </label>
+              <input 
+                type="text" 
+                formControlName="contact_number" 
+                placeholder="10-digit mobile number"
+                [class.error]="isSupplierRequestFieldInvalid('contact_number')"
+              >
+              <div *ngIf="isSupplierRequestFieldInvalid('contact_number')" class="error-message">
+                {{ getSupplierRequestFieldError('contact_number') }}
+              </div>
+            </div>
+            <div class="form-group">
+              <label>
+                <span class="material-icons">phone</span> 
+                Alternate Contact Number
+              </label>
+              <input 
+                type="text" 
+                formControlName="alternate_contact_number" 
+                placeholder="Alternate phone number"
+              >
+            </div>
           </div>
 
-          <!-- Description -->
+          <!-- Row 4: Email + Website -->
+          <div class="form-row">
+            <div class="form-group">
+              <label>
+                <span class="material-icons">email</span> 
+                Email *
+              </label>
+              <input 
+                type="email" 
+                formControlName="email" 
+                placeholder="Email address"
+                [class.error]="isSupplierRequestFieldInvalid('email')"
+              >
+              <div *ngIf="isSupplierRequestFieldInvalid('email')" class="error-message">
+                {{ getSupplierRequestFieldError('email') }}
+              </div>
+            </div>
+            <div class="form-group">
+              <label>
+                <span class="material-icons">public</span> 
+                Website
+              </label>
+              <input 
+                type="text" 
+                formControlName="website" 
+                placeholder="Website URL (e.g., www.example.com)"
+              >
+            </div>
+          </div>
+
+          <!-- Row 5: Description - Full Width -->
           <div class="form-group">
             <label>
               <span class="material-icons">description</span> 
@@ -1481,94 +1558,17 @@
         </div>
 
         <!-- ========================================== -->
-        <!-- TAB 2: CONTACT & ADDRESS -->
+        <!-- TAB 2: CONTACT & ADDRESS - TWO COLUMN LAYOUT -->
         <!-- ========================================== -->
         <div *ngIf="supplierRequestTab === 'contact'" class="tab-pane">
-          <!-- Contact Person -->
-          <div class="form-group">
-            <label>
-              <span class="material-icons">person</span> 
-              Contact Person *
-            </label>
-            <input 
-              type="text" 
-              formControlName="contact_person" 
-              placeholder="Full name of contact person"
-              [class.error]="isSupplierRequestFieldInvalid('contact_person')"
-            >
-            <div *ngIf="isSupplierRequestFieldInvalid('contact_person')" class="error-message">
-              {{ getSupplierRequestFieldError('contact_person') }}
-            </div>
-          </div>
+          <!-- Address Section Header -->
+          <h4 style="margin: 0 0 12px 0; color: #475569; display: flex; align-items: center; gap: 8px;">
+            <span class="material-icons" style="font-size: 20px; color: #3b82f6;">location_on</span>
+            Address Details
+          </h4>
 
-          <!-- Contact Number -->
-          <div class="form-group">
-            <label>
-              <span class="material-icons">phone</span> 
-              Contact Number *
-            </label>
-            <input 
-              type="text" 
-              formControlName="contact_number" 
-              placeholder="10-digit mobile number"
-              [class.error]="isSupplierRequestFieldInvalid('contact_number')"
-            >
-            <div *ngIf="isSupplierRequestFieldInvalid('contact_number')" class="error-message">
-              {{ getSupplierRequestFieldError('contact_number') }}
-            </div>
-          </div>
-
-          <!-- Alternate Contact Number -->
-          <div class="form-group">
-            <label>
-              <span class="material-icons">phone</span> 
-              Alternate Contact Number
-            </label>
-            <input 
-              type="text" 
-              formControlName="alternate_contact_number" 
-              placeholder="Alternate phone number"
-            >
-          </div>
-
-          <!-- Email -->
-          <div class="form-group">
-            <label>
-              <span class="material-icons">email</span> 
-              Email *
-            </label>
-            <input 
-              type="email" 
-              formControlName="email" 
-              placeholder="Email address"
-              [class.error]="isSupplierRequestFieldInvalid('email')"
-            >
-            <div *ngIf="isSupplierRequestFieldInvalid('email')" class="error-message">
-              {{ getSupplierRequestFieldError('email') }}
-            </div>
-          </div>
-
-          <!-- Website -->
-          <div class="form-group">
-            <label>
-              <span class="material-icons">public</span> 
-              Website
-            </label>
-            <input 
-              type="text" 
-              formControlName="website" 
-              placeholder="Website URL (e.g., www.example.com)"
-            >
-          </div>
-
-          <!-- Address Section -->
-          <div class="address-section">
-            <h4 style="margin: 16px 0 8px 0; color: #475569; display: flex; align-items: center; gap: 8px;">
-              <span class="material-icons" style="font-size: 20px; color: #3b82f6;">location_on</span>
-              Address Details
-            </h4>
-
-            <!-- Address Line 1 -->
+          <!-- Row 1: Address Line 1 + Address Line 2 -->
+          <div class="form-row">
             <div class="form-group">
               <label>
                 <span class="material-icons">home</span> 
@@ -1584,8 +1584,6 @@
                 {{ getSupplierRequestFieldError('address_line1') }}
               </div>
             </div>
-
-            <!-- Address Line 2 -->
             <div class="form-group">
               <label>
                 <span class="material-icons">home</span> 
@@ -1597,8 +1595,10 @@
                 placeholder="Apartment, suite, building, etc."
               >
             </div>
+          </div>
 
-            <!-- Area -->
+          <!-- Row 2: Area + Landmark -->
+          <div class="form-row">
             <div class="form-group">
               <label>
                 <span class="material-icons">location_city</span> 
@@ -1610,8 +1610,6 @@
                 placeholder="Area or locality name"
               >
             </div>
-
-            <!-- Landmark -->
             <div class="form-group">
               <label>
                 <span class="material-icons">landmark</span> 
@@ -1623,8 +1621,10 @@
                 placeholder="Nearby landmark"
               >
             </div>
+          </div>
 
-            <!-- City -->
+          <!-- Row 3: City + District -->
+          <div class="form-row">
             <div class="form-group">
               <label>
                 <span class="material-icons">location_city</span> 
@@ -1640,8 +1640,6 @@
                 {{ getSupplierRequestFieldError('city') }}
               </div>
             </div>
-
-            <!-- District -->
             <div class="form-group">
               <label>
                 <span class="material-icons">map</span> 
@@ -1653,8 +1651,10 @@
                 placeholder="District"
               >
             </div>
+          </div>
 
-            <!-- State -->
+          <!-- Row 4: State + Pincode -->
+          <div class="form-row">
             <div class="form-group">
               <label>
                 <span class="material-icons">map</span> 
@@ -1670,28 +1670,6 @@
                 {{ getSupplierRequestFieldError('state') }}
               </div>
             </div>
-
-            <!-- Country -->
-            <div class="form-group">
-              <label>
-                <span class="material-icons">public</span> 
-                Country
-              </label>
-              <select formControlName="country">
-                <option value="India">India</option>
-                <option value="USA">USA</option>
-                <option value="UK">UK</option>
-                <option value="China">China</option>
-                <option value="Germany">Germany</option>
-                <option value="Japan">Japan</option>
-                <option value="Singapore">Singapore</option>
-                <option value="UAE">UAE</option>
-                <option value="Australia">Australia</option>
-                <option value="Canada">Canada</option>
-              </select>
-            </div>
-
-            <!-- Pincode -->
             <div class="form-group">
               <label>
                 <span class="material-icons">mail</span> 
@@ -1709,41 +1687,61 @@
               </div>
             </div>
           </div>
+
+          <!-- Row 5: Country - Full Width -->
+          <div class="form-group">
+            <label>
+              <span class="material-icons">public</span> 
+              Country
+            </label>
+            <select formControlName="country">
+              <option value="India">India</option>
+              <option value="USA">USA</option>
+              <option value="UK">UK</option>
+              <option value="China">China</option>
+              <option value="Germany">Germany</option>
+              <option value="Japan">Japan</option>
+              <option value="Singapore">Singapore</option>
+              <option value="UAE">UAE</option>
+              <option value="Australia">Australia</option>
+              <option value="Canada">Canada</option>
+            </select>
+          </div>
         </div>
 
         <!-- ========================================== -->
-        <!-- TAB 3: TAX & LEGAL -->
+        <!-- TAB 3: TAX & LEGAL - TWO COLUMN LAYOUT -->
         <!-- ========================================== -->
         <div *ngIf="supplierRequestTab === 'tax'" class="tab-pane">
-          <!-- GST Number -->
-          <div class="form-group">
-            <label>
-              <span class="material-icons">verified</span> 
-              GST Number
-            </label>
-            <input 
-              type="text" 
-              formControlName="gst_number" 
-              placeholder="e.g., GSTIN22AABCZ1234D1Z1"
-            >
-            <small class="helper-text">Format: 15 characters (e.g., 22AABCZ1234D1Z1)</small>
+          <!-- Row 1: GST Number + PAN Number -->
+          <div class="form-row">
+            <div class="form-group">
+              <label>
+                <span class="material-icons">verified</span> 
+                GST Number
+              </label>
+              <input 
+                type="text" 
+                formControlName="gst_number" 
+                placeholder="e.g., GSTIN22AABCZ1234D1Z1"
+              >
+              <small class="helper-text">Format: 15 characters</small>
+            </div>
+            <div class="form-group">
+              <label>
+                <span class="material-icons">receipt</span> 
+                PAN Number
+              </label>
+              <input 
+                type="text" 
+                formControlName="pan_number" 
+                placeholder="e.g., AABCZ1234D"
+              >
+              <small class="helper-text">Format: 10 characters</small>
+            </div>
           </div>
 
-          <!-- PAN Number -->
-          <div class="form-group">
-            <label>
-              <span class="material-icons">receipt</span> 
-              PAN Number
-            </label>
-            <input 
-              type="text" 
-              formControlName="pan_number" 
-              placeholder="e.g., AABCZ1234D"
-            >
-            <small class="helper-text">Format: 10 characters (e.g., AABCZ1234D)</small>
-          </div>
-
-          <!-- Tax Registration Type -->
+          <!-- Row 2: Tax Registration Type - Full Width -->
           <div class="form-group">
             <label>
               <span class="material-icons">assignment</span> 
@@ -1763,63 +1761,63 @@
         </div>
 
         <!-- ========================================== -->
-        <!-- TAB 4: BANKING -->
+        <!-- TAB 4: BANKING - TWO COLUMN LAYOUT -->
         <!-- ========================================== -->
         <div *ngIf="supplierRequestTab === 'banking'" class="tab-pane">
-          <!-- Bank Name -->
-          <div class="form-group">
-            <label>
-              <span class="material-icons">account_balance</span> 
-              Bank Name
-            </label>
-            <input 
-              type="text" 
-              formControlName="bank_name" 
-              placeholder="Name of the bank"
-            >
+          <!-- Row 1: Bank Name + Branch Name -->
+          <div class="form-row">
+            <div class="form-group">
+              <label>
+                <span class="material-icons">account_balance</span> 
+                Bank Name
+              </label>
+              <input 
+                type="text" 
+                formControlName="bank_name" 
+                placeholder="Name of the bank"
+              >
+            </div>
+            <div class="form-group">
+              <label>
+                <span class="material-icons">branch</span> 
+                Branch Name
+              </label>
+              <input 
+                type="text" 
+                formControlName="branch_name" 
+                placeholder="Bank branch name"
+              >
+            </div>
           </div>
 
-          <!-- Branch Name -->
-          <div class="form-group">
-            <label>
-              <span class="material-icons">branch</span> 
-              Branch Name
-            </label>
-            <input 
-              type="text" 
-              formControlName="branch_name" 
-              placeholder="Bank branch name"
-            >
+          <!-- Row 2: Account Number + IFSC Code -->
+          <div class="form-row">
+            <div class="form-group">
+              <label>
+                <span class="material-icons">numbers</span> 
+                Account Number
+              </label>
+              <input 
+                type="text" 
+                formControlName="account_number" 
+                placeholder="Bank account number"
+              >
+            </div>
+            <div class="form-group">
+              <label>
+                <span class="material-icons">code</span> 
+                IFSC Code
+              </label>
+              <input 
+                type="text" 
+                formControlName="ifsc_code" 
+                placeholder="e.g., HDFC0001234"
+              >
+              <small class="helper-text">Format: 11 characters</small>
+            </div>
           </div>
 
-          <!-- Account Number -->
-          <div class="form-group">
-            <label>
-              <span class="material-icons">numbers</span> 
-              Account Number
-            </label>
-            <input 
-              type="text" 
-              formControlName="account_number" 
-              placeholder="Bank account number"
-            >
-          </div>
-
-          <!-- IFSC Code -->
-          <div class="form-group">
-            <label>
-              <span class="material-icons">code</span> 
-              IFSC Code
-            </label>
-            <input 
-              type="text" 
-              formControlName="ifsc_code" 
-              placeholder="e.g., HDFC0001234"
-            >
-            <small class="helper-text">Format: 11 characters (e.g., HDFC0001234)</small>
-          </div>
-
-          <!-- Account Holder Name -->
+          <!-- Row 3: Account Holder Name - Full Width -->
           <div class="form-group">
             <label>
               <span class="material-icons">person</span> 
@@ -1834,82 +1832,82 @@
         </div>
 
         <!-- ========================================== -->
-        <!-- TAB 5: BUSINESS TERMS -->
+        <!-- TAB 5: BUSINESS TERMS - TWO COLUMN LAYOUT -->
         <!-- ========================================== -->
         <div *ngIf="supplierRequestTab === 'business'" class="tab-pane">
-          <!-- Payment Terms -->
-          <div class="form-group">
-            <label>
-              <span class="material-icons">payment</span> 
-              Payment Terms
-            </label>
-            <select formControlName="payment_terms">
-              <option value="">Select Payment Terms</option>
-              <option value="Net 15">Net 15</option>
-              <option value="Net 30">Net 30</option>
-              <option value="Net 45">Net 45</option>
-              <option value="Net 60">Net 60</option>
-              <option value="Advance Payment">Advance Payment</option>
-              <option value="Partial Advance">Partial Advance</option>
-              <option value="Cash on Delivery">Cash on Delivery</option>
-              <option value="Letter of Credit">Letter of Credit</option>
-            </select>
+          <!-- Row 1: Payment Terms + Currency -->
+          <div class="form-row">
+            <div class="form-group">
+              <label>
+                <span class="material-icons">payment</span> 
+                Payment Terms
+              </label>
+              <select formControlName="payment_terms">
+                <option value="">Select Payment Terms</option>
+                <option value="Net 15">Net 15</option>
+                <option value="Net 30">Net 30</option>
+                <option value="Net 45">Net 45</option>
+                <option value="Net 60">Net 60</option>
+                <option value="Advance Payment">Advance Payment</option>
+                <option value="Partial Advance">Partial Advance</option>
+                <option value="Cash on Delivery">Cash on Delivery</option>
+                <option value="Letter of Credit">Letter of Credit</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>
+                <span class="material-icons">currency_exchange</span> 
+                Currency
+              </label>
+              <select formControlName="currency">
+                <option value="INR">Indian Rupee (INR)</option>
+                <option value="USD">US Dollar (USD)</option>
+                <option value="EUR">Euro (EUR)</option>
+                <option value="GBP">British Pound (GBP)</option>
+                <option value="AED">UAE Dirham (AED)</option>
+                <option value="SGD">Singapore Dollar (SGD)</option>
+                <option value="MYR">Malaysian Ringgit (MYR)</option>
+              </select>
+            </div>
           </div>
 
-          <!-- Credit Limit -->
-          <div class="form-group">
-            <label>
-              <span class="material-icons">attach_money</span> 
-              Credit Limit
-            </label>
-            <input 
-              type="text" 
-              formControlName="credit_limit" 
-              placeholder="e.g., 100000"
-            >
-            <small class="helper-text">Maximum credit limit in currency</small>
+          <!-- Row 2: Credit Limit + Credit Days -->
+          <div class="form-row">
+            <div class="form-group">
+              <label>
+                <span class="material-icons">attach_money</span> 
+                Credit Limit
+              </label>
+              <input 
+                type="text" 
+                formControlName="credit_limit" 
+                placeholder="e.g., 100000"
+              >
+              <small class="helper-text">Maximum credit limit in currency</small>
+            </div>
+            <div class="form-group">
+              <label>
+                <span class="material-icons">event</span> 
+                Credit Days
+              </label>
+              <input 
+                type="number" 
+                formControlName="credit_days" 
+                placeholder="Number of credit days"
+                min="0"
+              >
+              <small class="helper-text">Days allowed for credit payment</small>
+            </div>
           </div>
 
-          <!-- Credit Days -->
-          <div class="form-group">
-            <label>
-              <span class="material-icons">event</span> 
-              Credit Days
-            </label>
-            <input 
-              type="number" 
-              formControlName="credit_days" 
-              placeholder="Number of credit days"
-              min="0"
-            >
-            <small class="helper-text">Days allowed for credit payment</small>
-          </div>
+          <!-- Performance Section Header -->
+          <h4 style="margin: 16px 0 12px 0; color: #475569; display: flex; align-items: center; gap: 8px;">
+            <span class="material-icons" style="font-size: 20px; color: #3b82f6;">speed</span>
+            Supplier Performance
+          </h4>
 
-          <!-- Currency -->
-          <div class="form-group">
-            <label>
-              <span class="material-icons">currency_exchange</span> 
-              Currency
-            </label>
-            <select formControlName="currency">
-              <option value="INR">Indian Rupee (INR)</option>
-              <option value="USD">US Dollar (USD)</option>
-              <option value="EUR">Euro (EUR)</option>
-              <option value="GBP">British Pound (GBP)</option>
-              <option value="AED">UAE Dirham (AED)</option>
-              <option value="SGD">Singapore Dollar (SGD)</option>
-              <option value="MYR">Malaysian Ringgit (MYR)</option>
-            </select>
-          </div>
-
-          <!-- Supplier Performance Section -->
-          <div class="performance-section">
-            <h4 style="margin: 16px 0 8px 0; color: #475569; display: flex; align-items: center; gap: 8px;">
-              <span class="material-icons" style="font-size: 20px; color: #3b82f6;">speed</span>
-              Supplier Performance
-            </h4>
-
-            <!-- Lead Time -->
+          <!-- Row 3: Lead Time + Minimum Order Quantity -->
+          <div class="form-row">
             <div class="form-group">
               <label>
                 <span class="material-icons">schedule</span> 
@@ -1923,8 +1921,6 @@
               >
               <small class="helper-text">Days from order to delivery</small>
             </div>
-
-            <!-- Minimum Order Quantity -->
             <div class="form-group">
               <label>
                 <span class="material-icons">inventory</span> 
@@ -1937,60 +1933,60 @@
                 min="0"
               >
             </div>
+          </div>
 
-            <!-- Minimum Order Value -->
-            <div class="form-group">
-              <label>
-                <span class="material-icons">currency_rupee</span> 
-                Minimum Order Value
-              </label>
-              <input 
-                type="number" 
-                formControlName="minimum_order_value" 
-                placeholder="Minimum order value in currency"
-                min="0"
-              >
-            </div>
+          <!-- Row 4: Minimum Order Value - Full Width -->
+          <div class="form-group">
+            <label>
+              <span class="material-icons">currency_rupee</span> 
+              Minimum Order Value
+            </label>
+            <input 
+              type="number" 
+              formControlName="minimum_order_value" 
+              placeholder="Minimum order value in currency"
+              min="0"
+            >
           </div>
         </div>
 
         <!-- ========================================== -->
-        <!-- TAB 6: JUSTIFICATION -->
+        <!-- TAB 6: JUSTIFICATION - TWO COLUMN LAYOUT -->
         <!-- ========================================== -->
         <div *ngIf="supplierRequestTab === 'justification'" class="tab-pane">
-          <!-- Expected Products -->
-          <div class="form-group">
-            <label>
-              <span class="material-icons">inventory_2</span> 
-              Expected Products / Services *
-            </label>
-            <textarea 
-              rows="4" 
-              formControlName="expected_products" 
-              placeholder="List the products or services you expect from this supplier. e.g., Fresh vegetables (organic tomatoes, potatoes), Dairy products (milk, cheese), Electronics (laptops, monitors), Industrial steel sheets"
-              [class.error]="isSupplierRequestFieldInvalid('expected_products')"
-            ></textarea>
-            <div *ngIf="isSupplierRequestFieldInvalid('expected_products')" class="error-message">
-              {{ getSupplierRequestFieldError('expected_products') }}
+          <!-- Row 1: Expected Products + Estimated Monthly Spend -->
+          <div class="form-row">
+            <div class="form-group">
+              <label>
+                <span class="material-icons">inventory_2</span> 
+                Expected Products / Services *
+              </label>
+              <textarea 
+                rows="4" 
+                formControlName="expected_products" 
+                placeholder="List the products or services you expect from this supplier"
+                [class.error]="isSupplierRequestFieldInvalid('expected_products')"
+              ></textarea>
+              <div *ngIf="isSupplierRequestFieldInvalid('expected_products')" class="error-message">
+                {{ getSupplierRequestFieldError('expected_products') }}
+              </div>
+              <small class="helper-text">Separate multiple items with commas</small>
             </div>
-            <small class="helper-text">Separate multiple items with commas</small>
+            <div class="form-group">
+              <label>
+                <span class="material-icons">attach_money</span> 
+                Estimated Monthly Spend (₹)
+              </label>
+              <input 
+                type="number" 
+                formControlName="estimated_monthly_spend" 
+                placeholder="e.g., 500000"
+                min="0"
+              >
+            </div>
           </div>
 
-          <!-- Estimated Monthly Spend -->
-          <div class="form-group">
-            <label>
-              <span class="material-icons">attach_money</span> 
-              Estimated Monthly Spend (₹)
-            </label>
-            <input 
-              type="number" 
-              formControlName="estimated_monthly_spend" 
-              placeholder="e.g., 500000"
-              min="0"
-            >
-          </div>
-
-          <!-- Business Justification -->
+          <!-- Row 2: Business Justification - Full Width -->
           <div class="form-group">
             <label>
               <span class="material-icons">description</span> 
@@ -1999,7 +1995,7 @@
             <textarea 
               rows="5" 
               formControlName="business_justification" 
-              placeholder="Why do you need this supplier? e.g., Current suppliers cannot meet the growing demand for organic produce. This supplier offers premium quality at competitive prices. Expected to improve product quality and reduce procurement costs by 15%."
+              placeholder="Why do you need this supplier?"
               [class.error]="isSupplierRequestFieldInvalid('business_justification')"
             ></textarea>
             <div *ngIf="isSupplierRequestFieldInvalid('business_justification')" class="error-message">
@@ -2007,7 +2003,7 @@
             </div>
           </div>
 
-          <!-- Additional Remarks -->
+          <!-- Row 3: Additional Remarks - Full Width -->
           <div class="form-group">
             <label>
               <span class="material-icons">comment</span> 
@@ -2020,13 +2016,16 @@
             ></textarea>
           </div>
 
-          <!-- Agreement -->
+          <!-- Row 4: Agreement - Full Width -->
           <div class="form-group">
             <label class="checkbox-label">
-              <input type="checkbox" formControlName="agreeTerms">
-              I confirm that all information provided is accurate and complete
+              <input 
+                type="checkbox" 
+                formControlName="agreeTerms"
+                id="agreeTermsCheckbox">
+              <span class="checkbox-text">I confirm that all information provided is accurate and complete</span>
             </label>
-            <div *ngIf="isSupplierRequestFieldInvalid('agreeTerms')" class="error-message">
+            <div *ngIf="supplierRequestForm.get('agreeTerms')?.invalid && supplierRequestForm.get('agreeTerms')?.touched" class="error-message">
               {{ getSupplierRequestFieldError('agreeTerms') }}
             </div>
           </div>
@@ -2034,11 +2033,15 @@
       </form>
     </div>
 
+    <!-- Modal Footer -->
     <div class="modal-footer">
       <button class="btn btn-secondary" (click)="closeSupplierRequest()">
         <span class="material-icons">close</span> Cancel
       </button>
-      <button class="btn btn-primary" (click)="submitSupplierRequest()" [disabled]="supplierRequestForm.invalid || isSubmittingSupplierRequest">
+      <button 
+        class="btn btn-primary" 
+        (click)="submitSupplierRequest()" 
+        [disabled]="!supplierRequestForm.valid || isSubmittingSupplierRequest">
         <span class="material-icons">{{ isSubmittingSupplierRequest ? 'hourglass_empty' : (isEditingSupplierRequest ? 'update' : 'send') }}</span>
         {{ isSubmittingSupplierRequest ? 'Processing...' : (isEditingSupplierRequest ? 'Update & Resubmit' : 'Submit Request') }}
       </button>
@@ -2275,7 +2278,446 @@
     </div>
   </div>
 </div>
+<!-- ========================================== -->
+<!-- STORE VIEW MODAL -->
+<!-- ========================================== -->
+<div class="modal" *ngIf="showStoreView()" (click)="closeStoreViewOnBackdrop($event)">
+  <div class="modal-content request-detail-modal">
+    <div class="modal-header">
+      <div class="header-left-section">
+        <span class="request-status-badge" [class.active]="selectedStore?.is_active">
+          <span class="material-icons status-icon">{{ selectedStore?.is_active ? 'check_circle' : 'cancel' }}</span>
+          {{ selectedStore?.is_active ? 'Active' : 'Inactive' }}
+        </span>
+        <span class="request-number">{{ selectedStore?.store_code || 'STORE' }}</span>
+      </div>
+      <button class="close-btn" (click)="closeStoreView()">
+        <span class="material-icons">close</span>
+      </button>
+    </div>
 
+    <div class="modal-body">
+      <div *ngIf="selectedStore" class="request-detail-content">
+        <div class="request-title-section">
+          <h2>{{ selectedStore.store_name }}</h2>
+          <span class="request-type store">Store Details</span>
+        </div>
+
+        <div class="detail-grid-container">
+          <div class="detail-left-column">
+            <div class="info-card">
+              <div class="info-card-header">
+                <span class="material-icons">info</span>
+                <h4>Basic Information</h4>
+              </div>
+              <div class="info-card-body">
+                <div class="info-row">
+                  <div class="info-item">
+                    <label>Store Name</label>
+                    <span>{{ selectedStore.store_name }}</span>
+                  </div>
+                  <div class="info-item">
+                    <label>Store Type</label>
+                    <span class="type-tag">{{ selectedStore.store_type || 'N/A' }}</span>
+                  </div>
+                </div>
+                <div class="info-row">
+                  <div class="info-item">
+                    <label>Store Code</label>
+                    <span>{{ selectedStore.store_code }}</span>
+                  </div>
+                  <div class="info-item">
+                    <label>Display Name</label>
+                    <span>{{ selectedStore.display_name || 'N/A' }}</span>
+                  </div>
+                </div>
+                <div class="info-row">
+                  <div class="info-item full-width">
+                    <label>Description</label>
+                    <span>{{ selectedStore.description || 'No description' }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="info-card">
+              <div class="info-card-header">
+                <span class="material-icons">location_on</span>
+                <h4>Address</h4>
+              </div>
+              <div class="info-card-body">
+                <div class="address-display">
+                  <span class="address-line">{{ selectedStore.address_line1 }}</span>
+                  <span class="address-line" *ngIf="selectedStore.address_line2">{{ selectedStore.address_line2 }}</span>
+                  <span class="address-line">{{ selectedStore.city }}, {{ selectedStore.state }}</span>
+                  <span class="address-line">{{ selectedStore.country || 'India' }} - {{ selectedStore.pincode }}</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="info-card">
+              <div class="info-card-header">
+                <span class="material-icons">contact_mail</span>
+                <h4>Contact Details</h4>
+              </div>
+              <div class="info-card-body">
+                <div class="info-row">
+                  <div class="info-item">
+                    <label>Contact Person</label>
+                    <span>{{ selectedStore.contact_person || 'N/A' }}</span>
+                  </div>
+                  <div class="info-item">
+                    <label>Contact Number</label>
+                    <span>{{ selectedStore.contact_number || 'N/A' }}</span>
+                  </div>
+                </div>
+                <div class="info-row">
+                  <div class="info-item">
+                    <label>Email</label>
+                    <span>{{ selectedStore.email || 'N/A' }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="detail-right-column">
+            <div class="info-card">
+              <div class="info-card-header">
+                <span class="material-icons">settings</span>
+                <h4>Operational Details</h4>
+              </div>
+              <div class="info-card-body">
+                <div class="info-row">
+                  <div class="info-item">
+                    <label>Opening Date</label>
+                    <span>{{ selectedStore.opening_date | date:'mediumDate' }}</span>
+                  </div>
+                  <div class="info-item">
+                    <label>Operating Hours</label>
+                    <span>{{ selectedStore.operating_hours || 'N/A' }}</span>
+                  </div>
+                </div>
+                <div class="info-row">
+                  <div class="info-item">
+                    <label>Storage Capacity</label>
+                    <span>{{ selectedStore.capacity || 0 }} units</span>
+                  </div>
+                  <div class="info-item">
+                    <label>Warehouse ID</label>
+                    <span>{{ selectedStore.warehouse_id || 'N/A' }}</span>
+                  </div>
+                </div>
+                <div class="info-row">
+                  <div class="info-item">
+                    <label>Delivery Available</label>
+                    <span>
+                      <span class="status-badge" [class.active]="selectedStore.delivery_available">
+                        {{ selectedStore.delivery_available ? 'Yes' : 'No' }}
+                      </span>
+                    </span>
+                  </div>
+                  <div class="info-item">
+                    <label>Pickup Available</label>
+                    <span>
+                      <span class="status-badge" [class.active]="selectedStore.pickup_available">
+                        {{ selectedStore.pickup_available ? 'Yes' : 'No' }}
+                      </span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="info-card audit-card">
+              <div class="info-card-header">
+                <span class="material-icons">history</span>
+                <h4>Audit Information</h4>
+              </div>
+              <div class="info-card-body">
+                <div class="audit-grid">
+                  <div class="audit-item">
+                    <label>Created By</label>
+                    <span>{{ selectedStore.created_by || 'System' }}</span>
+                  </div>
+                  <div class="audit-item">
+                    <label>Created Date</label>
+                    <span>{{ selectedStore.created_date | date:'medium' }}</span>
+                  </div>
+                  <div class="audit-item" *ngIf="selectedStore.modified_by">
+                    <label>Modified By</label>
+                    <span>{{ selectedStore.modified_by }}</span>
+                  </div>
+                  <div class="audit-item" *ngIf="selectedStore.modified_date">
+                    <label>Modified Date</label>
+                    <span>{{ selectedStore.modified_date | date:'medium' }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn btn-secondary" (click)="closeStoreView()">
+        <span class="material-icons">close</span> Close
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ========================================== -->
+<!-- SUPPLIER VIEW MODAL -->
+<!-- ========================================== -->
+<div class="modal" *ngIf="showSupplierView()" (click)="closeSupplierViewOnBackdrop($event)">
+  <div class="modal-content request-detail-modal">
+    <div class="modal-header">
+      <div class="header-left-section">
+        <span class="request-status-badge" [class.active]="selectedSupplier?.is_active">
+          <span class="material-icons status-icon">{{ selectedSupplier?.is_active ? 'check_circle' : 'cancel' }}</span>
+          {{ selectedSupplier?.is_active ? 'Active' : 'Inactive' }}
+        </span>
+        <span class="request-number">{{ selectedSupplier?.supplier_code || 'SUPPLIER' }}</span>
+      </div>
+      <button class="close-btn" (click)="closeSupplierView()">
+        <span class="material-icons">close</span>
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <div *ngIf="selectedSupplier" class="request-detail-content">
+        <div class="request-title-section">
+          <h2>{{ selectedSupplier.supplier_name }}</h2>
+          <span class="request-type supplier-request">Supplier Details</span>
+        </div>
+
+        <div class="detail-grid-container">
+          <div class="detail-left-column">
+            <div class="info-card">
+              <div class="info-card-header">
+                <span class="material-icons">info</span>
+                <h4>Basic Information</h4>
+              </div>
+              <div class="info-card-body">
+                <div class="info-row">
+                  <div class="info-item">
+                    <label>Supplier Name</label>
+                    <span>{{ selectedSupplier.supplier_name }}</span>
+                  </div>
+                  <div class="info-item">
+                    <label>Supplier Type</label>
+                    <span class="type-tag">{{ selectedSupplier.supplier_type || 'N/A' }}</span>
+                  </div>
+                </div>
+                <div class="info-row">
+                  <div class="info-item">
+                    <label>Business Name</label>
+                    <span>{{ selectedSupplier.business_name || 'N/A' }}</span>
+                  </div>
+                  <div class="info-item">
+                    <label>Supplier Code</label>
+                    <span>{{ selectedSupplier.supplier_code }}</span>
+                  </div>
+                </div>
+                <div class="info-row">
+                  <div class="info-item full-width">
+                    <label>Description</label>
+                    <span>{{ selectedSupplier.description || 'No description' }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="info-card">
+              <div class="info-card-header">
+                <span class="material-icons">contact_mail</span>
+                <h4>Contact Details</h4>
+              </div>
+              <div class="info-card-body">
+                <div class="info-row">
+                  <div class="info-item">
+                    <label>Contact Person</label>
+                    <span>{{ selectedSupplier.contact_person || 'N/A' }}</span>
+                  </div>
+                  <div class="info-item">
+                    <label>Contact Number</label>
+                    <span>{{ selectedSupplier.contact_number || 'N/A' }}</span>
+                  </div>
+                </div>
+                <div class="info-row">
+                  <div class="info-item">
+                    <label>Alternate Number</label>
+                    <span>{{ selectedSupplier.alternate_contact_number || 'N/A' }}</span>
+                  </div>
+                  <div class="info-item">
+                    <label>Email</label>
+                    <span>{{ selectedSupplier.email || 'N/A' }}</span>
+                  </div>
+                </div>
+                <div class="info-row">
+                  <div class="info-item">
+                    <label>Website</label>
+                    <span>{{ selectedSupplier.website || 'N/A' }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="info-card">
+              <div class="info-card-header">
+                <span class="material-icons">location_on</span>
+                <h4>Address</h4>
+              </div>
+              <div class="info-card-body">
+                <div class="address-display">
+                  <span class="address-line">{{ selectedSupplier.address_line1 }}</span>
+                  <span class="address-line" *ngIf="selectedSupplier.address_line2">{{ selectedSupplier.address_line2 }}</span>
+                  <span class="address-line">{{ selectedSupplier.area || '' }} {{ selectedSupplier.landmark ? ' - ' + selectedSupplier.landmark : '' }}</span>
+                  <span class="address-line">{{ selectedSupplier.city }}, {{ selectedSupplier.district || '' }}</span>
+                  <span class="address-line">{{ selectedSupplier.state }}, {{ selectedSupplier.country || 'India' }} - {{ selectedSupplier.pincode }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="detail-right-column">
+            <div class="info-card">
+              <div class="info-card-header">
+                <span class="material-icons">verified</span>
+                <h4>Tax & Legal</h4>
+              </div>
+              <div class="info-card-body">
+                <div class="info-row">
+                  <div class="info-item">
+                    <label>GST Number</label>
+                    <span class="mono-text">{{ selectedSupplier.gst_number || 'N/A' }}</span>
+                  </div>
+                  <div class="info-item">
+                    <label>PAN Number</label>
+                    <span class="mono-text">{{ selectedSupplier.pan_number || 'N/A' }}</span>
+                  </div>
+                </div>
+                <div class="info-row">
+                  <div class="info-item">
+                    <label>Tax Registration Type</label>
+                    <span>{{ selectedSupplier.tax_registration_type || 'N/A' }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="info-card">
+              <div class="info-card-header">
+                <span class="material-icons">account_balance</span>
+                <h4>Banking Details</h4>
+              </div>
+              <div class="info-card-body">
+                <div class="info-row">
+                  <div class="info-item">
+                    <label>Bank Name</label>
+                    <span>{{ selectedSupplier.bank_name || 'N/A' }}</span>
+                  </div>
+                  <div class="info-item">
+                    <label>Branch</label>
+                    <span>{{ selectedSupplier.branch_name || 'N/A' }}</span>
+                  </div>
+                </div>
+                <div class="info-row">
+                  <div class="info-item">
+                    <label>Account Number</label>
+                    <span class="mono-text">{{ selectedSupplier.account_number || 'N/A' }}</span>
+                  </div>
+                  <div class="info-item">
+                    <label>IFSC Code</label>
+                    <span class="mono-text">{{ selectedSupplier.ifsc_code || 'N/A' }}</span>
+                  </div>
+                </div>
+                <div class="info-row">
+                  <div class="info-item">
+                    <label>Account Holder</label>
+                    <span>{{ selectedSupplier.account_holder_name || 'N/A' }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="info-card">
+              <div class="info-card-header">
+                <span class="material-icons">business_center</span>
+                <h4>Business Terms</h4>
+              </div>
+              <div class="info-card-body">
+                <div class="info-row">
+                  <div class="info-item">
+                    <label>Payment Terms</label>
+                    <span>{{ selectedSupplier.payment_terms || 'N/A' }}</span>
+                  </div>
+                  <div class="info-item">
+                    <label>Currency</label>
+                    <span>{{ selectedSupplier.currency || 'INR' }}</span>
+                  </div>
+                </div>
+                <div class="info-row">
+                  <div class="info-item">
+                    <label>Credit Limit</label>
+                    <span>{{ selectedSupplier.credit_limit ? '₹' + (selectedSupplier.credit_limit | number) : 'N/A' }}</span>
+                  </div>
+                  <div class="info-item">
+                    <label>Credit Days</label>
+                    <span>{{ selectedSupplier.credit_days || 'N/A' }} days</span>
+                  </div>
+                </div>
+                <div class="info-row">
+                  <div class="info-item">
+                    <label>Lead Time</label>
+                    <span>{{ selectedSupplier.lead_time || 'N/A' }} days</span>
+                  </div>
+                  <div class="info-item">
+                    <label>Min Order Quantity</label>
+                    <span>{{ selectedSupplier.minimum_order_quantity || 'N/A' }}</span>
+                  </div>
+                </div>
+                <div class="info-row">
+                  <div class="info-item">
+                    <label>Min Order Value</label>
+                    <span>{{ selectedSupplier.minimum_order_value ? '₹' + (selectedSupplier.minimum_order_value | number) : 'N/A' }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="info-card audit-card">
+              <div class="info-card-header">
+                <span class="material-icons">history</span>
+                <h4>Audit Information</h4>
+              </div>
+              <div class="info-card-body">
+                <div class="audit-grid">
+                  <div class="audit-item">
+                    <label>Created By</label>
+                    <span>{{ selectedSupplier.created_by || 'System' }}</span>
+                  </div>
+                  <div class="audit-item">
+                    <label>Created Date</label>
+                    <span>{{ selectedSupplier.created_date | date:'medium' }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn btn-secondary" (click)="closeSupplierView()">
+        <span class="material-icons">close</span> Close
+      </button>
+    </div>
+  </div>
+</div>
 <!-- ========================================== -->
 <!-- STAFF MANAGEMENT MODAL -->
 <!-- ========================================== -->

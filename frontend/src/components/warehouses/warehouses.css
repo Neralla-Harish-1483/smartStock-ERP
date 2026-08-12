@@ -3149,3 +3149,96 @@
     font-size: 16px;
   }
 }
+
+/* Store & Supplier View Modals */
+.mono-text {
+  font-family: 'Courier New', monospace;
+  font-weight: 500;
+  color: #1e293b;
+}
+
+.request-type.store {
+  background: #dcfce7;
+  color: #16a34a;
+}
+
+.request-type.supplier-request {
+  background: #dbeafe;
+  color: #2563eb;
+}
+
+.type-tag {
+  display: inline-block;
+  padding: 2px 10px;
+  background: #f1f5f9;
+  border-radius: 4px;
+  font-size: 12px;
+  color: #475569;
+}
+
+/* Store View Modal */
+.store-detail-modal .modal-content,
+.supplier-detail-modal .modal-content {
+  max-width: 900px;
+}
+
+/* Fix for modal close button */
+.modal .close-btn:hover {
+  background: #f1f5f9;
+}
+
+.modal .close-btn:hover .material-icons {
+  color: #0a0a0a;
+}
+/* Error states */
+.form-group input.error,
+.form-group select.error,
+.form-group textarea.error {
+  border-color: #dc2626;
+  background-color: #fef2f2;
+}
+
+.form-group input.error:focus,
+.form-group select.error:focus,
+.form-group textarea.error:focus {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.1);
+}
+
+.error-message {
+  color: #dc2626;
+  font-size: 12px;
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.error-message::before {
+  content: '⚠';
+  font-size: 14px;
+}
+
+/* Checkbox styling */
+.checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 14px;
+  color: #475569;
+}
+
+.checkbox-label input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: #3b82f6;
+  cursor: pointer;
+}
+
+/* Button disabled state */
+.btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none !important;
+}

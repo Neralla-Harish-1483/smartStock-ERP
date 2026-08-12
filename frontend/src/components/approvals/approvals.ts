@@ -18,11 +18,13 @@ export interface TimelineEvent {
 export interface ApprovalRequest {
   request_id: number;
   request_number: string;
-  request_type: 'warehouse' | 'store';
+  request_type: 'warehouse' | 'store' | 'supplier';
   warehouse_name?: string;
   store_name?: string;
+  supplier_name?: string;
   warehouse_id?: number;
   store_id?: number;
+  supplier_id?: number;
   requested_by: string;
   requested_by_id: number;
   requested_date: string;
@@ -31,7 +33,7 @@ export interface ApprovalRequest {
   days_waiting: number;
   remarks?: string;
   timeline: TimelineEvent[];
-  // Store Request Specific Fields
+  // Common Fields
   contact_person?: string;
   contact_number?: string;
   pincode?: string;
@@ -41,12 +43,30 @@ export interface ApprovalRequest {
   city?: string;
   state?: string;
   country?: string;
+  justification?: string;
+  // Store Request Specific Fields
   expected_opening_date?: string;
   operating_hours?: string;
   store_type?: string;
   latitude?: string;
   longitude?: string;
-  justification?: string;
+  // Supplier Request Specific Fields
+  supplier_type?: string;
+  business_name?: string;
+  gst_number?: string;
+  pan_number?: string;
+  bank_name?: string;
+  account_number?: string;
+  ifsc_code?: string;
+  payment_terms?: string;
+  credit_limit?: number;
+  credit_days?: number;
+  lead_time?: number;
+  minimum_order_value?: number;
+  minimum_order_quantity?: number;
+  estimated_monthly_spend?: number;
+  expected_products?: string;
+  business_justification?: string;
 }
 
 @Component({
@@ -92,6 +112,7 @@ export class Approvals implements OnInit {
   allCount: number = 0;
   warehouseCount: number = 0;
   storeCount: number = 0;
+  supplierCount: number = 0;
   
   // Pagination
   pageSize: number = 10;
@@ -167,9 +188,10 @@ export class Approvals implements OnInit {
     private authService: GetLoginFromTokenService,
     private storeService: StoreService,
     private warehouseService: WarehouseService,
-    private approvalService: ApprovalService
+    private approvalService: ApprovalService,
   ) {
     this.initConfirmRemarksForm();
+    this.Math = Math;
   }
 
   ngOnInit(): void {
@@ -184,31 +206,62 @@ export class Approvals implements OnInit {
     });
   }
 
-  loadRequests(): void {
-    this.isLoading = true;
-    
-    this.storeService.storerequest(this.authService.currentUser()?.userid).subscribe({
-      next: (res: any) => {
-        if (res.status && res.data) {
-          this.requests = this.mapApiResponseToRequests(res.data);
+ loadRequests(): void {
+  this.isLoading = true;
+  const currentUser = this.authService.currentUser();
+  const userId = currentUser?.userid;
+  
+  // If userId is undefined, don't make the API calls
+  if (!userId) {
+    this.snackBar.open('User not authenticated', 'Close', { duration: 3000 });
+    this.isLoading = false;
+    return;
+  }
+  
+  // Load Store Requests
+  this.storeService.storerequest(userId).subscribe({
+    next: (storeRes: any) => {
+      let storeRequests: ApprovalRequest[] = [];
+      let supplierRequests: ApprovalRequest[] = [];
+      
+      if (storeRes.status && storeRes.data) {
+        storeRequests = this.mapStoreRequests(storeRes.data);
+      }
+      
+      // Load Supplier Requests using warehouseService
+      this.warehouseService.getSupplierRequests(userId).subscribe({
+        next: (supplierRes: any) => {
+          if (supplierRes.status && supplierRes.data) {
+            supplierRequests = this.mapSupplierRequests(supplierRes.data);
+          }
+          
+          // Merge all requests
+          this.requests = [...storeRequests, ...supplierRequests];
           this.updateStats();
           this.applyFilters();
           this.isLoading = false;
           this.cdr.detectChanges();
-        } else {
-          this.snackBar.open('No store requests found', 'Close', { duration: 3000 });
+        },
+        error: (error) => {
+          console.error('Error loading supplier requests:', error);
+          // Still show store requests if supplier fails
+          this.requests = [...storeRequests];
+          this.updateStats();
+          this.applyFilters();
           this.isLoading = false;
+          this.cdr.detectChanges();
         }
-      },
-      error: (error) => {
-        console.error('Error loading store requests:', error);
-        this.snackBar.open('Error loading requests', 'Close', { duration: 3000 });
-        this.isLoading = false;
-      }
-    });
-  }
+      });
+    },
+    error: (error) => {
+      console.error('Error loading store requests:', error);
+      this.snackBar.open('Error loading requests', 'Close', { duration: 3000 });
+      this.isLoading = false;
+    }
+  });
+}
 
-  mapApiResponseToRequests(apiData: any[]): ApprovalRequest[] {
+  mapStoreRequests(apiData: any[]): ApprovalRequest[] {
     return apiData.map((item: any) => {
       const status = this.statusMap[item.request_status] || 'Draft';
       const createdDate = new Date(item.created_date);
@@ -223,7 +276,7 @@ export class Approvals implements OnInit {
         {
           date: item.created_date,
           status: status,
-          description: `Request created by ${item.requested_by || 'User'}`,
+          description: `Store request created by ${item.contact_person || 'User'}`,
           user: item.requested_by ? `User ${item.requested_by}` : 'System'
         }
       ];
@@ -238,8 +291,8 @@ export class Approvals implements OnInit {
       }
 
       return {
-        request_id: item.request_id,
-        request_number: item.request_number || `STORE-${String(item.request_id).padStart(6, '0')}`,
+        request_id: item.request_id || item.store_request_id,
+        request_number: item.request_number || `STORE-${String(item.request_id || item.store_request_id).padStart(6, '0')}`,
         request_type: 'store',
         store_name: item.store_name || 'New Store',
         store_id: item.store_id,
@@ -250,7 +303,7 @@ export class Approvals implements OnInit {
         status: status,
         priority: priority,
         days_waiting: daysWaiting,
-        remarks: item.admin_remarks || undefined,
+        remarks: item.admin_remarks || item.remarks || undefined,
         timeline: timeline,
         contact_person: item.contact_person,
         contact_number: item.contact_number,
@@ -266,13 +319,94 @@ export class Approvals implements OnInit {
         store_type: item.store_type,
         latitude: item.latitude,
         longitude: item.longitude,
-        justification: item.justification
+        justification: item.justification || item.business_justification
+      };
+    });
+  }
+
+  mapSupplierRequests(apiData: any[]): ApprovalRequest[] {
+    return apiData.map((item: any) => {
+      const status = this.statusMap[item.request_status] || 'Draft';
+      const createdDate = new Date(item.created_date);
+      const today = new Date();
+      const daysWaiting = Math.floor((today.getTime() - createdDate.getTime()) / (1000 * 60 * 60 * 24));
+      
+      let priority: 'Normal' | 'High' | 'Critical' = 'Normal';
+      if (daysWaiting > 5) priority = 'Critical';
+      else if (daysWaiting > 3) priority = 'High';
+      
+      const timeline: TimelineEvent[] = [
+        {
+          date: item.created_date,
+          status: status,
+          description: `Supplier request created by ${item.contact_person || 'User'}`,
+          user: item.requested_by ? `User ${item.requested_by}` : 'System'
+        }
+      ];
+
+      return {
+        request_id: item.supplier_request_id || item.request_id,
+        request_number: item.request_number || `SUPPLIER-${String(item.supplier_request_id || item.request_id).padStart(6, '0')}`,
+        request_type: 'supplier',
+        supplier_name: item.supplier_name || 'New Supplier',
+        supplier_id: item.supplier_id,
+        warehouse_id: item.warehouse_id,
+        requested_by: item.contact_person || 'Unknown',
+        requested_by_id: item.requested_by || 0,
+        requested_date: item.created_date,
+        status: status,
+        priority: priority,
+        days_waiting: daysWaiting,
+        remarks: item.admin_remarks || item.remarks || undefined,
+        timeline: timeline,
+        contact_person: item.contact_person,
+        contact_number: item.contact_number,
+        pincode: item.pincode,
+        email: item.email,
+        address_line1: item.address_line1,
+        address_line2: item.address_line2,
+        city: item.city,
+        state: item.state,
+        country: item.country,
+        supplier_type: item.supplier_type,
+        business_name: item.business_name,
+        gst_number: item.gst_number,
+        pan_number: item.pan_number,
+        bank_name: item.bank_name,
+        account_number: item.account_number,
+        ifsc_code: item.ifsc_code,
+        payment_terms: item.payment_terms,
+        credit_limit: item.credit_limit,
+        credit_days: item.credit_days,
+        lead_time: item.lead_time,
+        minimum_order_value: item.minimum_order_value,
+        minimum_order_quantity: item.minimum_order_quantity,
+        estimated_monthly_spend: item.estimated_monthly_spend,
+        expected_products: item.expected_products,
+        business_justification: item.justification || item.business_justification,
+        justification: item.justification || item.business_justification
       };
     });
   }
 
   loadWarehouses(): void {
-    // Load warehouses if needed
+    const currentUser = this.authService.currentUser();
+    const userId = currentUser?.userid;
+    
+    // Only call if userId exists
+    if (userId) {
+      this.warehouseService.getWarehouseDetails(userId).subscribe({
+        next: (res: any) => {
+          if (res.status && res.data) {
+            this.warehouses = res.data;
+            this.cdr.detectChanges();
+          }
+        },
+        error: () => {
+          console.error('Error loading warehouses');
+        }
+      });
+    }
   }
 
   loadUsers(): void {
@@ -294,6 +428,7 @@ export class Approvals implements OnInit {
     this.allCount = this.requests.length;
     this.warehouseCount = this.requests.filter(r => r.request_type === 'warehouse').length;
     this.storeCount = this.requests.filter(r => r.request_type === 'store').length;
+    this.supplierCount = this.requests.filter(r => r.request_type === 'supplier').length;
     
     const today = new Date().toDateString();
     
@@ -321,40 +456,50 @@ export class Approvals implements OnInit {
   applyFilters(): void {
     let filtered = [...this.requests];
     
+    // Tab filter
     if (this.activeTab === 'warehouse') {
       filtered = filtered.filter(r => r.request_type === 'warehouse');
     } else if (this.activeTab === 'store') {
       filtered = filtered.filter(r => r.request_type === 'store');
+    } else if (this.activeTab === 'supplier') {
+      filtered = filtered.filter(r => r.request_type === 'supplier');
     }
     
+    // Search filter
     if (this.searchTerm) {
       const term = this.searchTerm.toLowerCase();
       filtered = filtered.filter(r => 
         r.request_number.toLowerCase().includes(term) ||
         (r.store_name && r.store_name.toLowerCase().includes(term)) ||
         (r.warehouse_name && r.warehouse_name.toLowerCase().includes(term)) ||
+        (r.supplier_name && r.supplier_name.toLowerCase().includes(term)) ||
         r.requested_by.toLowerCase().includes(term) ||
         (r.contact_person && r.contact_person.toLowerCase().includes(term)) ||
         (r.city && r.city.toLowerCase().includes(term))
       );
     }
     
+    // Type filter
     if (this.filterType !== 'all') {
       filtered = filtered.filter(r => r.request_type === this.filterType);
     }
     
+    // Status filter
     if (this.filterStatus !== 'all') {
       filtered = filtered.filter(r => r.status === this.filterStatus);
     }
     
+    // Warehouse filter
     if (this.filterWarehouse !== 'all' && this.filterWarehouse) {
       filtered = filtered.filter(r => r.warehouse_id === parseInt(this.filterWarehouse));
     }
     
+    // User filter
     if (this.filterRequestedBy !== 'all' && this.filterRequestedBy) {
       filtered = filtered.filter(r => r.requested_by_id === parseInt(this.filterRequestedBy));
     }
     
+    // Date range filter
     if (this.dateFrom) {
       const fromDate = new Date(this.dateFrom);
       filtered = filtered.filter(r => new Date(r.requested_date) >= fromDate);
@@ -427,10 +572,8 @@ export class Approvals implements OnInit {
     this.cdr.detectChanges();
   }
 
-  // Open confirmation modal for different actions
   openConfirmModal(request: ApprovalRequest, action: 'approve' | 'reject' | 'info'): void {
     this.confirmRequest = request;
-    console.log("confirm request payload: ",this.confirmRequest)
     this.confirmActionType = action;
     this.confirmRemarksForm.reset();
     this.showConfirmModal = true;
@@ -445,117 +588,128 @@ export class Approvals implements OnInit {
   }
 
   confirmAction(): void {
-
-  if (this.confirmRemarksForm.invalid) {
-    this.snackBar.open(
-      'Please enter remarks (minimum 5 characters)',
-      'Close',
-      { duration: 3000 }
-    );
-    return;
-  }
-
-  if (!this.confirmRequest) return;
-
-  this.isActionLoading = true;
-
-  const remarks = this.confirmRemarksForm.get('remarks')?.value;
-
-  let newStatus: ApprovalRequest['status'];
-  let actionMessage = '';
-  let requestStatus = 0;
-
-  switch (this.confirmActionType) {
-
-    case 'approve':
-      newStatus = 'Approved';
-      actionMessage = 'approved';
-      requestStatus = 5;
-      break;
-
-    case 'reject':
-      newStatus = 'Rejected';
-      actionMessage = 'rejected';
-      requestStatus = 8;
-      break;
-
-    case 'info':
-      newStatus = 'Need More Information';
-      actionMessage = 'marked for more information';
-      requestStatus = 4;
-      break;
-
-    default:
+    if (this.confirmRemarksForm.invalid) {
+      this.snackBar.open(
+        'Please enter remarks (minimum 5 characters)',
+        'Close',
+        { duration: 3000 }
+      );
       return;
-  }
+    }
 
-  const payload = {
-    request_id: this.confirmRequest.request_id,
-    request_number: this.confirmRequest.request_number,
-    warehouse_id :  this.confirmRequest.warehouse_id,
-    action_type : this.confirmActionType,
-    remarks : remarks,
-    request_status: requestStatus,
-    modified_by: this.authService.currentUser()?.userid,
-    modified_date: new Date().toISOString()
-  };
+    if (!this.confirmRequest) return;
 
-  this.approvalService.storeApproval(payload).subscribe({
-    next: (res: any) => {
+    this.isActionLoading = true;
 
-      if (res.status) {
+    const remarks = this.confirmRemarksForm.get('remarks')?.value;
 
-        this.confirmRequest!.status = newStatus;
-        this.confirmRequest!.remarks = remarks;
+    let newStatus: ApprovalRequest['status'];
+    let actionMessage = '';
+    let requestStatus = 0;
 
-        this.confirmRequest!.timeline.push({
-          date: new Date().toISOString(),
-          status: newStatus,
-          description: `Request ${actionMessage} with remarks: ${remarks}`,
-          user: 'Admin'
-        });
+    switch (this.confirmActionType) {
+      case 'approve':
+        newStatus = 'Approved';
+        actionMessage = 'approved';
+        requestStatus = 5;
+        break;
 
-        this.updateStats();
-        this.applyFilters();
+      case 'reject':
+        newStatus = 'Rejected';
+        actionMessage = 'rejected';
+        requestStatus = 8;
+        break;
 
-        this.snackBar.open(
-          `Request ${actionMessage} successfully!`,
-          'Close',
-          { duration: 3000 }
-        );
+      case 'info':
+        newStatus = 'Need More Information';
+        actionMessage = 'marked for more information';
+        requestStatus = 4;
+        break;
 
-        // Navigate only when approved
-        if (this.confirmActionType === 'approve') {
+      default:
+        return;
+    }
 
-          const storeData = {
-            ...this.confirmRequest,
-            action: 'store'
-          };
+    // Use non-null assertion since we already checked confirmRequest is not null
+    const request = this.confirmRequest!;
 
-          localStorage.setItem('onboardingData', JSON.stringify(storeData));
-          localStorage.setItem('onboardingAction', 'store');
+    const payload = {
+      request_id: request.request_id,
+      request_number: request.request_number,
+      request_type: request.request_type,
+      warehouse_id: request.warehouse_id,
+      action_type: this.confirmActionType,
+      remarks: remarks,
+      request_status: requestStatus,
+      modified_by: this.authService.currentUser()?.userid,
+      modified_date: new Date().toISOString()
+    };
 
-          setTimeout(() => {
-            this.router.navigate(['/onboarding']);
-          }, 500);
+    // Call different APIs based on request type
+    let apiCall;
+    if (request.request_type === 'store') {
+      apiCall = this.approvalService.storeApproval(payload);
+    } else if (request.request_type === 'supplier') {
+      apiCall = this.approvalService.supplierApproval(payload);
+    } else {
+      apiCall = this.approvalService.warehouseApproval(payload);
+    }
+
+    apiCall.subscribe({
+      next: (res: any) => {
+        if (res.status) {
+          // Update the confirmRequest
+          if (this.confirmRequest) {
+            this.confirmRequest.status = newStatus;
+            this.confirmRequest.remarks = remarks;
+
+            this.confirmRequest.timeline.push({
+              date: new Date().toISOString(),
+              status: newStatus,
+              description: `Request ${actionMessage} with remarks: ${remarks}`,
+              user: 'Admin'
+            });
+          }
+
+          this.updateStats();
+          this.applyFilters();
+
+          this.snackBar.open(
+            `Request ${actionMessage} successfully!`,
+            'Close',
+            { duration: 3000 }
+          );
+
+          if (this.confirmActionType === 'approve' && this.confirmRequest) {
+            const onboardingData = {
+              ...this.confirmRequest,
+              action: this.confirmRequest.request_type
+            };
+
+            localStorage.setItem('onboardingData', JSON.stringify(onboardingData));
+            localStorage.setItem('onboardingAction', this.confirmRequest.request_type);
+
+            setTimeout(() => {
+              this.router.navigate(['/onboarding']);
+            }, 500);
+          }
+
+          this.closeConfirmModal();
         }
 
-        this.closeConfirmModal();
+        this.isActionLoading = false;
+      },
+
+      error: () => {
+        this.isActionLoading = false;
+        this.snackBar.open(
+          'Error Processing Request',
+          'Close',
+          { duration: 2000 }
+        );
       }
-
-      this.isActionLoading = false;
-    },
-
-    error: () => {
-      this.isActionLoading = false;
-      this.snackBar.open(
-        'Error Processing Request',
-        'Close',
-        { duration: 2000 }
-      );
-    }
-  });
-}
+    });
+  }
 
   getStatusColor(status: string): string {
     return this.statusColors[status] || '#94a3b8';
@@ -608,14 +762,21 @@ export class Approvals implements OnInit {
   }
 
   getRequestTypeLabel(type: string): string {
-    return type === 'warehouse' ? 'Warehouse' : 'Store';
+    const types: { [key: string]: string } = {
+      'warehouse': 'Warehouse',
+      'store': 'Store',
+      'supplier': 'Supplier'
+    };
+    return types[type] || type;
   }
 
   getRequestTitle(request: ApprovalRequest): string {
     if (request.request_type === 'warehouse') {
       return request.warehouse_name || 'New Warehouse';
-    } else {
+    } else if (request.request_type === 'store') {
       return request.store_name || 'New Store';
+    } else {
+      return request.supplier_name || 'New Supplier';
     }
   }
 
@@ -661,7 +822,6 @@ export class Approvals implements OnInit {
     return pages;
   }
 
-  // Helper to get confirmation modal title
   getConfirmTitle(): string {
     switch (this.confirmActionType) {
       case 'approve': return 'Approve Request';
@@ -671,7 +831,6 @@ export class Approvals implements OnInit {
     }
   }
 
-  // Helper to get confirmation modal icon
   getConfirmIcon(): string {
     switch (this.confirmActionType) {
       case 'approve': return 'check_circle';
@@ -681,7 +840,6 @@ export class Approvals implements OnInit {
     }
   }
 
-  // Helper to get confirmation modal button text
   getConfirmButtonText(): string {
     switch (this.confirmActionType) {
       case 'approve': return 'Approve';
@@ -691,7 +849,6 @@ export class Approvals implements OnInit {
     }
   }
 
-  // Helper to get confirmation modal button class
   getConfirmButtonClass(): string {
     switch (this.confirmActionType) {
       case 'approve': return 'btn-approve';
@@ -701,7 +858,6 @@ export class Approvals implements OnInit {
     }
   }
 
-  // Helper to get remarks placeholder
   getRemarksPlaceholder(): string {
     switch (this.confirmActionType) {
       case 'approve': return 'Enter approval remarks...';

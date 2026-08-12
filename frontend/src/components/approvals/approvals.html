@@ -84,6 +84,9 @@
     <button class="tab-btn" [class.active]="activeTab === 'store'" (click)="setActiveTab('store')">
       <span class="material-icons">storefront</span> Store <span class="tab-count">{{ storeCount }}</span>
     </button>
+     <button class="tab-btn" [class.active]="activeTab === 'supplier'" (click)="setActiveTab('supplier')">
+    <span class="material-icons">local_shipping</span> Supplier <span class="tab-count">{{ supplierCount }}</span>
+  </button>
   </div>
 
   <!-- Filters -->

@@ -87,7 +87,7 @@ export class WarehouseService{
         return this.api.get(`/supplierrequest/${requestId}`);
     }
     createSupplierRequest(payload: any) {
-        return this.api.post('/createsupplierrequest', payload);
+        return this.api.post('/request', payload);
     }
     updateSupplierRequest(payload: any) {
         return this.api.put('/updatesupplierrequest', payload);

@@ -64,9 +64,9 @@ def get_all_stores_request(userid:int,db: Session):
     
     if user.role_id in (1,2,3):
         store_request = (
-            db.query(TStores)
-            .filter(TStores.is_deleted == False)
-            .order_by(TStores.store_id.desc())
+            db.query(TStoreOnboardingRequest)
+            .filter(TStoreOnboardingRequest.is_deleted == False)
+            .order_by(TStoreOnboardingRequest.store_id.desc())
             .all()
         )
     else:

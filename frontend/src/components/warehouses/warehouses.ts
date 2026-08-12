@@ -77,6 +77,14 @@ export class Warehouses implements OnInit {
   supplierRequestDocuments: any = {};
   activeEntityTab: string = 'stores'; // 'stores' or 'suppliers'
 
+  // Store View Properties
+  showStoreViewModal = signal(false);
+  selectedStore: any = null;
+
+  // Supplier View Properties
+  showSupplierViewModal = signal(false);
+  selectedSupplier: any = null;
+
   // Stats
   activeStaff = signal(0);
   inactiveStaff = signal(0);
@@ -288,8 +296,7 @@ export class Warehouses implements OnInit {
     });
   }
 
-
-initSupplierRequestForm(): void {
+  initSupplierRequestForm(): void {
   this.supplierRequestForm = this.fb.group({
     // Basic Information
     supplier_name: ['', [Validators.required, Validators.minLength(2)]],
@@ -344,7 +351,7 @@ initSupplierRequestForm(): void {
     business_justification: ['', [Validators.required, Validators.minLength(10)]],
     remarks: [''],
     
-    // Agreement
+    // Agreement - IMPORTANT: This must be requiredTrue
     agreeTerms: [false, [Validators.requiredTrue]]
   });
 }
@@ -1544,22 +1551,28 @@ initSupplierRequestForm(): void {
   }
 
   openSupplierRequest(): void {
-    this.isEditingSupplierRequest = false;
-    this.editingSupplierRequestData = null;
-    this.supplierRequestTab = 'basic';
-    this.supplierRequestForm.reset({
-      country: 'India',
-      currency: 'INR',
-      credit_days: 0,
-      lead_time: 0,
-      minimum_order_value: 0,
-      minimum_order_quantity: 0,
-      estimated_monthly_spend: 0,
-      agreeTerms: false
-    });
-    this.supplierRequestDocuments = {};
-    this.showSupplierRequestModal.set(true);
-  }
+  this.isEditingSupplierRequest = false;
+  this.editingSupplierRequestData = null;
+  this.supplierRequestTab = 'basic';
+  this.supplierRequestForm.reset({
+    country: 'India',
+    currency: 'INR',
+    credit_days: 0,
+    lead_time: 0,
+    minimum_order_value: 0,
+    minimum_order_quantity: 0,
+    estimated_monthly_spend: 0,
+    agreeTerms: false  // Explicitly set to false
+  });
+  // Mark all fields as untouched to avoid validation errors on open
+  Object.keys(this.supplierRequestForm.controls).forEach(key => {
+    const control = this.supplierRequestForm.get(key);
+    control?.markAsUntouched();
+  });
+  this.supplierRequestDocuments = {};
+  this.showSupplierRequestModal.set(true);
+  this.cdr.detectChanges();
+}
 
   closeSupplierRequest(): void {
     this.showSupplierRequestModal.set(false);
@@ -1589,159 +1602,160 @@ initSupplierRequestForm(): void {
     this.supplierRequestTab = tab;
   }
 
-submitSupplierRequest(): void {
-  if (this.supplierRequestForm.invalid) {
-    Object.keys(this.supplierRequestForm.controls).forEach(key => {
-      const control = this.supplierRequestForm.get(key);
-      control?.markAsTouched();
-    });
-    this.snackBar.open('Please fill all required fields', 'Close', { duration: 3000 });
-    return;
-  }
+  submitSupplierRequest(): void {
+    console.log('Form Valid:', this.supplierRequestForm.valid);
+    console.log('Form Errors:', this.supplierRequestForm.errors);
+    console.log('Form Value:', this.supplierRequestForm.value);
+    if (this.supplierRequestForm.invalid) {
+      Object.keys(this.supplierRequestForm.controls).forEach(key => {
+        const control = this.supplierRequestForm.get(key);
+        control?.markAsTouched();
+      });
+      this.snackBar.open('Please fill all required fields', 'Close', { duration: 3000 });
+      return;
+    }
 
-  this.isSubmittingSupplierRequest = true;
-  const formData = this.supplierRequestForm.value;
-  const currentUser = this.getCurrentUser();
+    this.isSubmittingSupplierRequest = true;
+    const formData = this.supplierRequestForm.value;
+    const currentUser = this.getCurrentUser();
 
-  // Prepare payload matching backend schema
-  const payload: any = {
-    // Basic Information
-    supplier_name: formData.supplier_name,
-    supplier_type: formData.supplier_type,
-    business_name: formData.business_name || '',
-    description: formData.description || '',
-    
-    // Contact Information
-    contact_person: formData.contact_person,
-    contact_number: formData.contact_number,
-    alternate_contact_number: formData.alternate_contact_number || '',
-    email: formData.email,
-    website: formData.website || '',
-    
-    // Address
-    address_line1: formData.address_line1,
-    address_line2: formData.address_line2 || '',
-    area: formData.area || '',
-    landmark: formData.landmark || '',
-    city: formData.city,
-    district: formData.district || '',
-    state: formData.state,
-    country: formData.country || 'India',
-    pincode: formData.pincode,
-    
-    // Tax / Legal
-    gst_number: formData.gst_number || '',
-    pan_number: formData.pan_number || '',
-    tax_registration_type: formData.tax_registration_type || '',
-    
-    // Banking
-    bank_name: formData.bank_name || '',
-    account_number: formData.account_number || '',
-    ifsc_code: formData.ifsc_code || '',
-    account_holder_name: formData.account_holder_name || '',
-    branch_name: formData.branch_name || '',
-    
-    // Business / Payment
-    payment_terms: formData.payment_terms || '',
-    credit_limit: formData.credit_limit ? parseFloat(formData.credit_limit) : null,
-    credit_days: formData.credit_days || 0,
-    currency: formData.currency || 'INR',
-    
-    // Supplier Performance
-    lead_time: formData.lead_time || 0,
-    minimum_order_value: formData.minimum_order_value || 0,
-    minimum_order_quantity: formData.minimum_order_quantity || 0,
-    
-    // Justification
-    expected_products: formData.expected_products,
-    estimated_monthly_spend: formData.estimated_monthly_spend || 0,
-    business_justification: formData.business_justification,
-    remarks: formData.remarks || '',
-    
-    // Warehouse Association
-    warehouse_id: this.warehouses[0]?.warehouse_id,
-    
-    // Audit fields
-    requested_by: currentUser?.userid,
-    requested_date: new Date().toISOString(),
-    created_by: currentUser?.userid || 0,
-    created_date: new Date().toISOString(),
-    modified_by: currentUser?.userid || 0,
-    modified_date: new Date().toISOString(),
-    request_type: 'supplier',
-    request_status: 2, // Submitted
-    request_number: this.generateRequestNumber(),
-    
-    // Documents
-    documents: this.supplierRequestDocuments
-  };
+    const payload: any = {
+      // Basic Information
+      supplier_name: formData.supplier_name,
+      supplier_type: formData.supplier_type,
+      business_name: formData.business_name || '',
+      description: formData.description || '',
+      
+      // Contact Information
+      contact_person: formData.contact_person,
+      contact_number: formData.contact_number,
+      alternate_contact_number: formData.alternate_contact_number || '',
+      email: formData.email,
+      website: formData.website || '',
+      
+      // Address
+      address_line1: formData.address_line1,
+      address_line2: formData.address_line2 || '',
+      area: formData.area || '',
+      landmark: formData.landmark || '',
+      city: formData.city,
+      district: formData.district || '',
+      state: formData.state,
+      country: formData.country || 'India',
+      pincode: formData.pincode,
+      
+      // Tax / Legal
+      gst_number: formData.gst_number || '',
+      pan_number: formData.pan_number || '',
+      tax_registration_type: formData.tax_registration_type || '',
+      
+      // Banking
+      bank_name: formData.bank_name || '',
+      account_number: formData.account_number || '',
+      ifsc_code: formData.ifsc_code || '',
+      account_holder_name: formData.account_holder_name || '',
+      branch_name: formData.branch_name || '',
+      
+      // Business / Payment
+      payment_terms: formData.payment_terms || '',
+      credit_limit: formData.credit_limit ? parseFloat(formData.credit_limit) : null,
+      credit_days: formData.credit_days || 0,
+      currency: formData.currency || 'INR',
+      
+      // Supplier Performance
+      lead_time: formData.lead_time || 0,
+      minimum_order_value: formData.minimum_order_value || 0,
+      minimum_order_quantity: formData.minimum_order_quantity || 0,
+      
+      // Justification
+      expected_products: formData.expected_products,
+      estimated_monthly_spend: formData.estimated_monthly_spend || 0,
+      justification: formData.business_justification,
+      remarks: formData.remarks || '',
+      
+      // Warehouse Association
+      warehouse_id: this.warehouses[0]?.warehouse_id,
+      
+      // Audit fields
+      requested_by: currentUser?.userid,
+      requested_date: new Date().toISOString(),
+      created_by: currentUser?.userid || 0,
+      created_date: new Date().toISOString(),
+      modified_by: currentUser?.userid || 0,
+      modified_date: new Date().toISOString(),
+      request_type: 'supplier',
+      request_status: 2,
+      request_number: this.generateRequestNumber(),
+      
+      documents: this.supplierRequestDocuments
+    };
 
-  if (this.isEditingSupplierRequest && this.editingSupplierRequestData) {
-    payload.request_id = this.editingSupplierRequestData.request_id;
-    payload.request_number = this.editingSupplierRequestData.request_number || payload.request_number;
-    payload.request_status = 2;
-    
-    this.apiService.updateSupplierRequest(payload).subscribe({
-      next: (res: any) => {
-        this.isSubmittingSupplierRequest = false;
-        if (res.status) {
-          this.snackBar.open('✅ Supplier request updated and resubmitted successfully!', 'Close', {
-            duration: 5000,
-            panelClass: ['success-snackbar']
-          });
-          this.isEditingSupplierRequest = false;
-          this.editingSupplierRequestData = null;
-          this.closeSupplierRequest();
-          this.loadSupplierRequests();
-          this.loadSuppliers();
-          this.cdr.detectChanges();
-        } else {
-          this.snackBar.open(res.message || 'Failed to update supplier request', 'Close', {
+    if (this.isEditingSupplierRequest && this.editingSupplierRequestData) {
+      payload.request_id = this.editingSupplierRequestData.request_id;
+      payload.request_number = this.editingSupplierRequestData.request_number || payload.request_number;
+      payload.request_status = 2;
+      
+      this.apiService.updateSupplierRequest(payload).subscribe({
+        next: (res: any) => {
+          this.isSubmittingSupplierRequest = false;
+          if (res.status) {
+            this.snackBar.open('✅ Supplier request updated and resubmitted successfully!', 'Close', {
+              duration: 5000,
+              panelClass: ['success-snackbar']
+            });
+            this.isEditingSupplierRequest = false;
+            this.editingSupplierRequestData = null;
+            this.closeSupplierRequest();
+            this.loadSupplierRequests();
+            this.loadSuppliers();
+            this.cdr.detectChanges();
+          } else {
+            this.snackBar.open(res.message || 'Failed to update supplier request', 'Close', {
+              duration: 3000,
+              panelClass: ['error-snackbar']
+            });
+          }
+        },
+        error: (error) => {
+          this.isSubmittingSupplierRequest = false;
+          console.error('Error updating supplier request:', error);
+          this.snackBar.open('Error updating supplier request. Please try again.', 'Close', {
             duration: 3000,
             panelClass: ['error-snackbar']
           });
         }
-      },
-      error: (error) => {
-        this.isSubmittingSupplierRequest = false;
-        console.error('Error updating supplier request:', error);
-        this.snackBar.open('Error updating supplier request. Please try again.', 'Close', {
-          duration: 3000,
-          panelClass: ['error-snackbar']
-        });
-      }
-    });
-  } else {
-    this.apiService.createSupplierRequest(payload).subscribe({
-      next: (res: any) => {
-        this.isSubmittingSupplierRequest = false;
-        if (res.status) {
-          this.snackBar.open('✅ Supplier request submitted successfully! Awaiting admin approval.', 'Close', {
-            duration: 5000,
-            panelClass: ['success-snackbar']
-          });
-          this.closeSupplierRequest();
-          this.loadSupplierRequests();
-          this.loadSuppliers();
-          this.cdr.detectChanges();
-        } else {
-          this.snackBar.open(res.message || 'Failed to submit supplier request', 'Close', {
+      });
+    } else {
+      this.apiService.createSupplierRequest(payload).subscribe({
+        next: (res: any) => {
+          this.isSubmittingSupplierRequest = false;
+          if (res.status) {
+            this.snackBar.open('✅ Supplier request submitted successfully! Awaiting admin approval.', 'Close', {
+              duration: 5000,
+              panelClass: ['success-snackbar']
+            });
+            this.closeSupplierRequest();
+            this.loadSupplierRequests();
+            this.loadSuppliers();
+            this.cdr.detectChanges();
+          } else {
+            this.snackBar.open(res.message || 'Failed to submit supplier request', 'Close', {
+              duration: 3000,
+              panelClass: ['error-snackbar']
+            });
+          }
+        },
+        error: (error) => {
+          this.isSubmittingSupplierRequest = false;
+          console.error('Error submitting supplier request:', error);
+          this.snackBar.open('Error submitting supplier request. Please try again.', 'Close', {
             duration: 3000,
             panelClass: ['error-snackbar']
           });
         }
-      },
-      error: (error) => {
-        this.isSubmittingSupplierRequest = false;
-        console.error('Error submitting supplier request:', error);
-        this.snackBar.open('Error submitting supplier request. Please try again.', 'Close', {
-          duration: 3000,
-          panelClass: ['error-snackbar']
-        });
-      }
-    });
+      });
+    }
   }
-}
 
   editSupplierRequest(request: any): void {
     console.log('Editing supplier request:', request);
@@ -1757,7 +1771,6 @@ submitSupplierRequest(): void {
       description: request.description || '',
       contact_person: request.contact_person || '',
       contact_number: request.contact_number || '',
-      alternate_contact_number: request.alternate_contact_number || '',
       email: request.email || '',
       website: request.website || '',
       address_line1: request.address_line1 || '',
@@ -1827,8 +1840,62 @@ submitSupplierRequest(): void {
     }
   }
 
+  // ============================================
+  // FIXED VIEW METHODS
+  // ============================================
+
   viewSupplier(supplier: any): void {
-    this.snackBar.open(`Viewing supplier: ${supplier.supplier_name}`, 'Close', { duration: 3000 });
+    console.log('Viewing supplier:', supplier);
+    if (!supplier) {
+      this.snackBar.open('No supplier data available', 'Close', { duration: 3000 });
+      return;
+    }
+    this.selectedSupplier = supplier;
+    this.showSupplierViewModal.set(true);
+    this.cdr.detectChanges();
+  }
+
+  closeSupplierView(): void {
+    this.showSupplierViewModal.set(false);
+    this.selectedSupplier = null;
+    this.cdr.detectChanges();
+  }
+
+  closeSupplierViewOnBackdrop(event: MouseEvent): void {
+    if ((event.target as HTMLElement).classList.contains('modal')) {
+      this.closeSupplierView();
+    }
+  }
+
+  showSupplierView(): boolean {
+    return this.showSupplierViewModal();
+  }
+
+  viewStore(store: any): void {
+    console.log('Viewing store:', store);
+    if (!store) {
+      this.snackBar.open('No store data available', 'Close', { duration: 3000 });
+      return;
+    }
+    this.selectedStore = store;
+    this.showStoreViewModal.set(true);
+    this.cdr.detectChanges();
+  }
+
+  closeStoreView(): void {
+    this.showStoreViewModal.set(false);
+    this.selectedStore = null;
+    this.cdr.detectChanges();
+  }
+
+  closeStoreViewOnBackdrop(event: MouseEvent): void {
+    if ((event.target as HTMLElement).classList.contains('modal')) {
+      this.closeStoreView();
+    }
+  }
+
+  showStoreView(): boolean {
+    return this.showStoreViewModal();
   }
 
   // ============================================
@@ -1836,36 +1903,36 @@ submitSupplierRequest(): void {
   // ============================================
 
   isSupplierRequestFieldInvalid(fieldName: string): boolean {
-    const field = this.supplierRequestForm.get(fieldName);
-    return field ? (field.invalid && (field.dirty || field.touched)) : false;
-  }
+  const field = this.supplierRequestForm.get(fieldName);
+  return field ? (field.invalid && (field.dirty || field.touched)) : false;
+}
 
   getSupplierRequestFieldError(fieldName: string): string {
-    const field = this.supplierRequestForm.get(fieldName);
-    if (field?.errors) {
-      if (field.errors['required']) {
-        return 'This field is required';
+  const field = this.supplierRequestForm.get(fieldName);
+  if (field?.errors) {
+    if (field.errors['required']) {
+      return 'This field is required';
+    }
+    if (field.errors['requiredTrue']) {
+      return 'You must agree to continue';
+    }
+    if (field.errors['minlength']) {
+      return `Minimum ${field.errors['minlength'].requiredLength} characters required`;
+    }
+    if (field.errors['email']) {
+      return 'Please enter a valid email address';
+    }
+    if (field.errors['pattern']) {
+      if (fieldName === 'contact_number') {
+        return 'Please enter a valid 10-digit mobile number';
       }
-      if (field.errors['requiredTrue']) {
-        return 'You must agree to continue';
-      }
-      if (field.errors['minlength']) {
-        return `Minimum ${field.errors['minlength'].requiredLength} characters required`;
-      }
-      if (field.errors['email']) {
-        return 'Please enter a valid email address';
-      }
-      if (field.errors['pattern']) {
-        if (fieldName === 'contact_number') {
-          return 'Please enter a valid 10-digit mobile number';
-        }
-        if (fieldName === 'pincode') {
-          return 'Please enter a valid 6-digit pincode';
-        }
+      if (fieldName === 'pincode') {
+        return 'Please enter a valid 6-digit pincode';
       }
     }
-    return '';
   }
+  return '';
+}
 
   // ============================================
   // SUPPLIER REQUEST STATUS HELPERS
@@ -2088,10 +2155,6 @@ submitSupplierRequest(): void {
     this.storeActiveTab = 'basic';
     this.storeForm.patchValue(store);
     this.showStore.set(true);
-  }
-
-  viewStore(store: any): void {
-    this.snackBar.open(`Viewing store: ${store.store_name}`, 'Close', { duration: 3000 });
   }
 
   deleteStore(store: any): void {
