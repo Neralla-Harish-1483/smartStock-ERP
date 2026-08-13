@@ -1367,7 +1367,6 @@ class TSupplierRequest(Base):
         Boolean,
         default=False
     )
-
 class TSuppliers(Base):
 
     __tablename__ = "t_suppliers"
@@ -1586,12 +1585,31 @@ class TSuppliers(Base):
     )
 
     # ---------------------------------------------------------
-    # Audit
+    # Audit Fields
     # ---------------------------------------------------------
     created_by = Column(
         Integer,
         nullable=True
     )
+
+    created_date = Column(
+        DateTime,
+        default=func.now(),
+        nullable=True
+    )
+
+    modified_by = Column(
+        Integer,
+        nullable=True
+    )
+
+    modified_date = Column(
+        DateTime,
+        default=func.now(),
+        onupdate=func.now(),
+        nullable=True
+    )
+    
 class TSupplierRequestHistory(Base):
 
     __tablename__ = "t_supplier_request_history"

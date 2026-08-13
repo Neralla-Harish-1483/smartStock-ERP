@@ -37,7 +37,9 @@ class SuppliersCreateResponse(BaseModel):
     minimum_order_value: Optional[float] = 0  # Changed to float for currency
     minimum_order_quantity: Optional[int] = 0
     created_by: int
+    created_date : datetime
     warehouse_id: Optional[int] = None  # Added warehouse_id
+    supplier_request_id : int
     
 class SupplierRequestResponse(BaseModel):
     warehouse_id: int

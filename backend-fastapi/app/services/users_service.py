@@ -6,6 +6,7 @@ from datetime import datetime
 from sqlalchemy import or_,text
 
 def get_all_users(role_id: int, db: Session):
+    print(TUsers.__table__.schema)
 
     print("get_all_users is calling from service", role_id)
 

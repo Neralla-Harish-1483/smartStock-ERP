@@ -11,3 +11,15 @@ class StatusResponse(BaseModel):
     modified_by: int
     modified_date: datetime
 
+class SupplierStatusResponse(BaseModel):
+    request_id : int
+    request_status : int
+    request_type : str
+    request_number : str
+    warehouse_id : int
+    action_type : str
+    modified_by : int
+    modified_date : datetime
+    remarks : str
+    
+

@@ -235,13 +235,11 @@ def create_supplier_request(
 
 def create_supplier(
     request: SuppliersCreateResponse,
-    db: Session,
-    supplier_request_id: int
+    db: Session
 ):
     print("Create Supplier is calling")
 
     try:
-
         existing = (
             db.query(TSuppliers)
             .filter(
@@ -256,7 +254,6 @@ def create_supplier(
                 "status": False,
                 "message": "Supplier name already exists"
             }
-
 
         existing_user = (
             db.query(TUsers)
@@ -273,13 +270,25 @@ def create_supplier(
             }
     
         temporary_password = generate_password(12)
+        hashed_password = hash_password(temporary_password)
 
-        hashed_password = hash_password(
-            temporary_password
+        # Generate supplier code
+        last_supplier = (
+            db.query(TSuppliers)
+            .order_by(TSuppliers.supplier_id.desc())
+            .first()
         )
+        
+        if last_supplier:
+            next_id = last_supplier.supplier_id + 1
+        else:
+            next_id = 1
+        
+        supplier_code = f"SUP-{next_id:05d}"
 
+        # Create new supplier
         new_supplier = TSuppliers(
-
+            supplier_code=supplier_code,
             supplier_name=request.supplier_name,
             supplier_type=request.supplier_type,
             business_name=request.business_name,
@@ -328,7 +337,7 @@ def create_supplier(
             is_active=True,
             is_deleted=False,
 
-            # Audit
+            # Audit Fields
             created_by=request.created_by,
             created_date=datetime.now(),
             modified_by=request.created_by,
@@ -336,82 +345,83 @@ def create_supplier(
         )
 
         db.add(new_supplier)
+        db.flush()  # This ensures new_supplier.supplier_id is generated
 
-        db.flush()
-
-
-        new_supplier.supplier_code = (
-            f"SUP-{new_supplier.supplier_id:05d}"
-        )
-
-
+        # ============================================================
+        # CREATE SUPPLIER REQUEST HISTORY - Using supplier_request_id
+        # ============================================================
         history = TSupplierRequestHistory(
-
-            supplier_request_id=supplier_request_id,
-
-            request_status=1,
-
+            supplier_request_id= new_supplier.supplier_id,  # This is the parameter passed from router
+            request_status=5,  # 5 = Approved
             action="REQUEST_APPROVED",
-
             remarks="Supplier created successfully.",
-
             action_by=request.created_by,
-
             action_date=datetime.now(),
-
             created_by=request.created_by,
-
             created_date=datetime.now(),
-
             is_deleted=False
         )
-
         db.add(history)
 
-       
+        # ============================================================
+        # UPDATE SUPPLIER REQUEST STATUS - Using supplier_request_id
+        # ============================================================
+        supplier_request = (
+            db.query(TSupplierRequest)
+            .filter(TSupplierRequest.supplier_request_id == request.supplier_request_id)
+            .first()
+        )
+        
+        if supplier_request:
+            supplier_request.request_status = 7  # 7 = Completed
+            supplier_request.supplier_id = new_supplier.supplier_id
+            supplier_request.modified_by = request.created_by
+            supplier_request.modified_date = datetime.now()
+            db.add(supplier_request)
+
+        # ============================================================
+        # CREATE USER FOR SUPPLIER
+        # ============================================================
         last_user = (
             db.query(TUsers)
             .order_by(TUsers.userid.desc())
             .first()
         )
 
+        # Handle employee_code properly
         if last_user and last_user.employee_code:
-            next_employee_code = last_user.employee_code + 1
+            try:
+                if isinstance(last_user.employee_code, str):
+                    next_employee_code = int(last_user.employee_code) + 1
+                else:
+                    next_employee_code = last_user.employee_code + 1
+            except (ValueError, TypeError):
+                next_employee_code = 1
         else:
             next_employee_code = 1
 
         add_new_user = TUsers(
-
             username=request.email,
-
             mobilenumber=request.contact_number,
             password=hashed_password,
-
-            created_date=datetime.now(),
-
-            # Role 18 = Supplier
-            role_id=18,
-
-            employee_code=next_employee_code,
-
+            firstname = request.supplier_name,
+            createddate=datetime.now(),
+            role_id=18,  # Role 18 = Supplier
+            employee_code=str(next_employee_code) if isinstance(last_user.employee_code, str) else next_employee_code,
             date_of_joining=datetime.now(),
-
             created_by=request.created_by,
-
             warehouse_id=request.warehouse_id,
-
             department_id=7,
-
             designation_id=21
         )
 
-
         db.add(add_new_user)
 
+        # Commit all changes
         db.commit()
-
         db.refresh(new_supplier)
 
+        # Send email with credentials
         email_sent = send_supplier_credentials(
             recipient_email=request.email,
             supplier_name=request.supplier_name,
@@ -422,10 +432,7 @@ def create_supplier(
         if not email_sent:
             return {
                 "status": True,
-                "message": (
-                    "Supplier created successfully, "
-                    "but email could not be sent."
-                ),
+                "message": "Supplier created successfully, but email could not be sent.",
                 "data": {
                     "supplier_id": new_supplier.supplier_id,
                     "supplier_code": new_supplier.supplier_code,
@@ -444,9 +451,7 @@ def create_supplier(
         }
 
     except Exception as e:
-
         db.rollback()
-
         return {
             "status": False,
             "message": str(e)

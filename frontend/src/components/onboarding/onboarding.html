@@ -12,7 +12,7 @@
       </div>
       <div>
         <h1>Onboarding Management</h1>
-        <p class="header-subtitle">Manage approved Store onboarding requests</p>
+        <p class="header-subtitle">Manage approved Store &amp; Supplier onboarding requests</p>
       </div>
     </div>
     <div class="header-right">
@@ -80,6 +80,22 @@
     </div>
   </div>
 
+  <!-- Tabs -->
+  <div class="tabs-container">
+    <button class="tab-btn" [class.active]="activeTab === 'all'" (click)="setActiveTab('all')">
+      <span class="material-icons">fact_check</span>
+      All Requests <span class="tab-count">{{ stats.total }}</span>
+    </button>
+    <button class="tab-btn" [class.active]="activeTab === 'store'" (click)="setActiveTab('store')">
+      <span class="material-icons">storefront</span>
+      Stores <span class="tab-count">{{ stats.store }}</span>
+    </button>
+    <button class="tab-btn" [class.active]="activeTab === 'supplier'" (click)="setActiveTab('supplier')">
+      <span class="material-icons">local_shipping</span>
+      Suppliers <span class="tab-count">{{ stats.supplier }}</span>
+    </button>
+  </div>
+
   <!-- Filters -->
   <div class="filters-section">
     <div class="filters-row">
@@ -87,7 +103,7 @@
         <span class="material-icons">search</span>
         <input 
           type="text" 
-          placeholder="Search by Request Number / Store Name / Contact Person / City"
+          placeholder="Search by Request Number / Name / Contact Person / City"
           [(ngModel)]="searchTerm"
           (input)="applyFilters()"
         >
@@ -123,7 +139,7 @@
         <thead>
           <tr>
             <th>Req No</th>
-            <th>Store Name</th>
+            <th>Name</th>
             <th>Type</th>
             <th>Contact Person</th>
             <th>City</th>
@@ -136,11 +152,11 @@
         <tbody>
           <tr *ngFor="let request of filteredRequests">
             <td class="request-number">{{ request.request_number }}</td>
-            <td><strong>{{ request.store_name }}</strong></td>
+            <td><strong>{{ getRequestName(request) }}</strong></td>
             <td>
-              <span class="type-badge store">
-                <span class="material-icons">storefront</span>
-                {{ request.store_type || 'Retail Store' }}
+              <span class="type-badge" [class.store]="request.request_type === 'STORE'" [class.supplier]="request.request_type === 'SUPPLIER'">
+                <span class="material-icons">{{ getRequestTypeIcon(request.request_type) }}</span>
+                {{ getRequestType(request) }}
               </span>
             </td>
             <td>{{ request.contact_person }}</td>
@@ -161,7 +177,7 @@
             </td>
             <td>{{ formatDate(request.requested_date) }}</td>
             <td class="actions-cell">
-              <button class="btn-icon btn-icon-edit" (click)="openOnboardingForm(request, false)" title="Edit & Continue Onboarding">
+              <button class="btn-icon btn-icon-edit" (click)="openOnboardingForm(request, false)" title="Edit &amp; Continue Onboarding">
                 <span class="material-icons">edit</span>
               </button>
               <button class="btn-icon btn-icon-view" (click)="openOnboardingForm(request, true)" title="View Details">
@@ -206,7 +222,7 @@
     <!-- Header -->
     <div class="header">
       <div class="logo">
-        <span class="material-icons logo-icon">storefront</span>
+        <span class="material-icons logo-icon">{{ selectedRequest?.request_type === 'STORE' ? 'storefront' : 'local_shipping' }}</span>
         <span class="brand">SmartStock <span class="highlight">ERP</span></span>
       </div>
       <div class="header-info">
@@ -225,40 +241,57 @@
       <div class="form-header">
         <h2>
           <span class="material-icons">{{ isViewOnly ? 'visibility' : 'edit' }}</span>
-          {{ isViewOnly ? 'View Store Onboarding' : 'Store Onboarding' }}
+          {{ isViewOnly ? 'View' : '' }} {{ selectedRequest?.request_type === 'STORE' ? 'Store' : 'Supplier' }} Onboarding
           <span class="request-ref">{{ selectedRequest?.request_number }}</span>
         </h2>
-        <p>{{ isViewOnly ? 'Viewing onboarding details for ' : 'Complete the onboarding details for ' }} {{ selectedRequest?.store_name }}</p>
+        <!-- <p>{{ isViewOnly ? 'Viewing onboarding details for ' : 'Complete the onboarding details for ' }} {{ getRequestName(selectedRequest) }}</p> -->
       </div>
 
       <div class="form-grid">
-        <!-- Row 1: Store Name & Type -->
+        <!-- ========================================== -->
+        <!-- SECTION 1: BASIC INFORMATION -->
+        <!-- ========================================== -->
+        <div class="section-divider">
+          <span>Basic Information</span>
+        </div>
+
+        <!-- Row 1: Name & Type -->
         <div class="form-row">
           <div class="form-group">
-            <label>Store Name *</label>
-            <input type="text" [(ngModel)]="formData.storeName" placeholder="Enter store name" [disabled]="isViewOnly">
+            <label>{{ selectedRequest?.request_type === 'STORE' ? 'Store' : 'Supplier' }} Name *</label>
+            <input type="text" [(ngModel)]="formData.storeName" placeholder="Enter name" [disabled]="isViewOnly">
           </div>
           <div class="form-group">
             <label>Business Type *</label>
             <select [(ngModel)]="formData.businessType" [disabled]="isViewOnly">
-              <option value="Retail Store">Retail Store</option>
-              <option value="Wholesale Store">Wholesale Store</option>
-              <option value="Distribution Center">Distribution Center</option>
-              <option value="Pickup Point">Pickup Point</option>
-              <option value="Outlet">Outlet</option>
-              <option value="Franchise Store">Franchise Store</option>
+              <!-- Store Types -->
+              <option *ngIf="selectedRequest?.request_type === 'STORE'" value="Retail Store">Retail Store</option>
+              <option *ngIf="selectedRequest?.request_type === 'STORE'" value="Wholesale Store">Wholesale Store</option>
+              <option *ngIf="selectedRequest?.request_type === 'STORE'" value="Distribution Center">Distribution Center</option>
+              <option *ngIf="selectedRequest?.request_type === 'STORE'" value="Pickup Point">Pickup Point</option>
+              <option *ngIf="selectedRequest?.request_type === 'STORE'" value="Outlet">Outlet</option>
+              <option *ngIf="selectedRequest?.request_type === 'STORE'" value="Franchise Store">Franchise Store</option>
+              <!-- Supplier Types -->
+              <option *ngIf="selectedRequest?.request_type === 'SUPPLIER'" value="Manufacturer">Manufacturer</option>
+              <option *ngIf="selectedRequest?.request_type === 'SUPPLIER'" value="Distributor">Distributor</option>
+              <option *ngIf="selectedRequest?.request_type === 'SUPPLIER'" value="Wholesaler">Wholesaler</option>
+              <option *ngIf="selectedRequest?.request_type === 'SUPPLIER'" value="Supplier">Supplier</option>
+              <option *ngIf="selectedRequest?.request_type === 'SUPPLIER'" value="Vendor">Vendor</option>
+              <option *ngIf="selectedRequest?.request_type === 'SUPPLIER'" value="Importer">Importer</option>
+              <option *ngIf="selectedRequest?.request_type === 'SUPPLIER'" value="Exporter">Exporter</option>
+              <option *ngIf="selectedRequest?.request_type === 'SUPPLIER'" value="Service Provider">Service Provider</option>
             </select>
           </div>
         </div>
 
-        <!-- Row 2: Display Name -->
+        <!-- Row 2: Display Name & Code -->
         <div class="form-row">
           <div class="form-group">
             <label>Business Display Name</label>
             <input type="text" [(ngModel)]="formData.displayName" placeholder="Display name for customers" [disabled]="isViewOnly">
           </div>
           <div class="form-group">
-            <label>Store Code</label>
+            <label>Request Code</label>
             <input type="text" [(ngModel)]="formData.storeCode" disabled placeholder="Auto-generated">
           </div>
         </div>
@@ -266,20 +299,22 @@
         <!-- Row 3: Description -->
         <div class="form-row full-width">
           <div class="form-group">
-            <label>Store Description</label>
-            <textarea rows="3" [(ngModel)]="formData.description" placeholder="Describe your store..." [disabled]="isViewOnly"></textarea>
+            <label>Description</label>
+            <textarea rows="3" [(ngModel)]="formData.description" placeholder="Describe your business..." [disabled]="isViewOnly"></textarea>
           </div>
         </div>
 
-        <!-- Section Divider -->
+        <!-- ========================================== -->
+        <!-- SECTION 2: CONTACT DETAILS -->
+        <!-- ========================================== -->
         <div class="section-divider">
           <span>Contact Details</span>
         </div>
 
-        <!-- Row 4: Owner Name & Mobile -->
+        <!-- Row 4: Contact Person & Mobile -->
         <div class="form-row">
           <div class="form-group">
-            <label>Owner Name *</label>
+            <label>Contact Person *</label>
             <input type="text" [(ngModel)]="formData.ownerName" placeholder="Full name" [disabled]="isViewOnly">
           </div>
           <div class="form-group">
@@ -300,18 +335,22 @@
           </div>
         </div>
 
-        <!-- Section Divider -->
+        <!-- ========================================== -->
+        <!-- SECTION 3: ADDRESS DETAILS -->
+        <!-- ========================================== -->
         <div class="section-divider">
           <span>Address Details</span>
         </div>
 
-        <!-- Row 6: Address Line 1 & 2 -->
+        <!-- Row 6: Address Line 1 -->
         <div class="form-row full-width">
           <div class="form-group">
             <label>Address Line 1 *</label>
             <input type="text" [(ngModel)]="formData.addressLine1" placeholder="Street address" [disabled]="isViewOnly">
           </div>
         </div>
+
+        <!-- Row 7: Address Line 2 -->
         <div class="form-row full-width">
           <div class="form-group">
             <label>Address Line 2</label>
@@ -319,7 +358,7 @@
           </div>
         </div>
 
-        <!-- Row 7: City & State -->
+        <!-- Row 8: City & State -->
         <div class="form-row">
           <div class="form-group">
             <label>City *</label>
@@ -331,7 +370,7 @@
           </div>
         </div>
 
-        <!-- Row 8: Country & Pincode -->
+        <!-- Row 9: Country & Pincode -->
         <div class="form-row">
           <div class="form-group">
             <label>Country</label>
@@ -343,7 +382,7 @@
           </div>
         </div>
 
-        <!-- Row 9: Latitude & Longitude -->
+        <!-- Row 10: Latitude & Longitude -->
         <div class="form-row">
           <div class="form-group">
             <label>Latitude</label>
@@ -355,211 +394,389 @@
           </div>
         </div>
 
-        <!-- Section Divider -->
+        <!-- ========================================== -->
+        <!-- SECTION 4: STORE SPECIFIC DETAILS -->
+        <!-- ========================================== -->
+        <div *ngIf="selectedRequest?.request_type === 'STORE'">
+          <div class="section-divider">
+            <span>Operational Details</span>
+          </div>
+
+          <!-- Row 11: Opening & Closing Time -->
+          <div class="form-row">
+            <div class="form-group">
+              <label>Opening Time *</label>
+              <input type="text" [(ngModel)]="formData.openingTime" placeholder="09:00 AM" [disabled]="isViewOnly">
+            </div>
+            <div class="form-group">
+              <label>Closing Time *</label>
+              <input type="text" [(ngModel)]="formData.closingTime" placeholder="09:00 PM" [disabled]="isViewOnly">
+            </div>
+          </div>
+
+          <!-- Row 12: Expected Opening Date -->
+          <div class="form-row">
+            <div class="form-group">
+              <label>Expected Opening Date *</label>
+              <input type="date" [(ngModel)]="formData.expectedOpeningDate" [disabled]="isViewOnly">
+            </div>
+            <div class="form-group">
+              <label>Operating Hours</label>
+              <input type="text" [(ngModel)]="formData.operatingHours" placeholder="e.g., 9:00 AM - 9:00 PM" [disabled]="isViewOnly">
+            </div>
+          </div>
+
+          <!-- Row 13: Weekly Off & 24x7 -->
+          <div class="form-row">
+            <div class="form-group">
+              <label>Weekly Off</label>
+              <select [(ngModel)]="formData.weeklyOff" [disabled]="isViewOnly">
+                <option value="none">No Weekly Off</option>
+                <option value="sunday">Sunday</option>
+                <option value="monday">Monday</option>
+                <option value="tuesday">Tuesday</option>
+                <option value="wednesday">Wednesday</option>
+                <option value="thursday">Thursday</option>
+                <option value="friday">Friday</option>
+                <option value="saturday">Saturday</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>24x7 Store</label>
+              <div class="radio-group">
+                <label class="radio-label">
+                  <input type="radio" [value]="true" [(ngModel)]="formData.is24x7" [disabled]="isViewOnly"> Yes
+                </label>
+                <label class="radio-label">
+                  <input type="radio" [value]="false" [(ngModel)]="formData.is24x7" [disabled]="isViewOnly"> No
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- ========================================== -->
+          <!-- SECTION 5: DELIVERY & PAYMENT (Store Only) -->
+          <!-- ========================================== -->
+          <div class="section-divider">
+            <span>Delivery &amp; Payment</span>
+          </div>
+
+          <!-- Row 14: Delivery & Pickup -->
+          <div class="form-row">
+            <div class="form-group">
+              <label>Delivery Available</label>
+              <div class="radio-group">
+                <label class="radio-label">
+                  <input type="radio" [value]="true" [(ngModel)]="formData.deliveryAvailable" [disabled]="isViewOnly"> Yes
+                </label>
+                <label class="radio-label">
+                  <input type="radio" [value]="false" [(ngModel)]="formData.deliveryAvailable" [disabled]="isViewOnly"> No
+                </label>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Pickup Available</label>
+              <div class="radio-group">
+                <label class="radio-label">
+                  <input type="radio" [value]="true" [(ngModel)]="formData.pickupAvailable" [disabled]="isViewOnly"> Yes
+                </label>
+                <label class="radio-label">
+                  <input type="radio" [value]="false" [(ngModel)]="formData.pickupAvailable" [disabled]="isViewOnly"> No
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Row 15: Minimum Order & Delivery Charge -->
+          <div class="form-row">
+            <div class="form-group">
+              <label>Minimum Order (₹)</label>
+              <input type="number" [(ngModel)]="formData.minimumOrder" placeholder="100" [disabled]="isViewOnly">
+            </div>
+            <div class="form-group">
+              <label>Delivery Charge (₹)</label>
+              <input type="number" [(ngModel)]="formData.deliveryCharge" placeholder="30" [disabled]="isViewOnly">
+            </div>
+          </div>
+
+          <!-- Row 16: Free Delivery Above & GST -->
+          <div class="form-row">
+            <div class="form-group">
+              <label>Free Delivery Above (₹)</label>
+              <input type="number" [(ngModel)]="formData.freeDeliveryAbove" placeholder="500" [disabled]="isViewOnly">
+            </div>
+            <div class="form-group">
+              <label>GST Enabled</label>
+              <div class="radio-group">
+                <label class="radio-label">
+                  <input type="radio" [value]="true" [(ngModel)]="formData.gstEnabled" [disabled]="isViewOnly"> Yes
+                </label>
+                <label class="radio-label">
+                  <input type="radio" [value]="false" [(ngModel)]="formData.gstEnabled" [disabled]="isViewOnly"> No
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Row 17: Payment Methods -->
+          <div class="form-row full-width">
+            <div class="form-group">
+              <label>Payment Methods Accepted</label>
+              <div class="checkbox-group">
+                <label class="checkbox-label">
+                  <input type="checkbox" [value]="'cash'" [(ngModel)]="formData.paymentMethods" [disabled]="isViewOnly"> Cash
+                </label>
+                <label class="checkbox-label">
+                  <input type="checkbox" [value]="'upi'" [(ngModel)]="formData.paymentMethods" [disabled]="isViewOnly"> UPI
+                </label>
+                <label class="checkbox-label">
+                  <input type="checkbox" [value]="'credit_card'" [(ngModel)]="formData.paymentMethods" [disabled]="isViewOnly"> Credit Card
+                </label>
+                <label class="checkbox-label">
+                  <input type="checkbox" [value]="'debit_card'" [(ngModel)]="formData.paymentMethods" [disabled]="isViewOnly"> Debit Card
+                </label>
+                <label class="checkbox-label">
+                  <input type="checkbox" [value]="'net_banking'" [(ngModel)]="formData.paymentMethods" [disabled]="isViewOnly"> Net Banking
+                </label>
+                <label class="checkbox-label">
+                  <input type="checkbox" [value]="'wallet'" [(ngModel)]="formData.paymentMethods" [disabled]="isViewOnly"> Wallet
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- ========================================== -->
+          <!-- SECTION 6: MARKETPLACE SETTINGS (Store Only) -->
+          <!-- ========================================== -->
+          <div class="section-divider">
+            <span>Marketplace Settings</span>
+          </div>
+
+          <!-- Row 18: Visibility & Online Orders -->
+          <div class="form-row">
+            <div class="form-group">
+              <label>Visible to Customers</label>
+              <div class="radio-group">
+                <label class="radio-label">
+                  <input type="radio" [value]="true" [(ngModel)]="formData.visibleToCustomers" [disabled]="isViewOnly"> Yes
+                </label>
+                <label class="radio-label">
+                  <input type="radio" [value]="false" [(ngModel)]="formData.visibleToCustomers" [disabled]="isViewOnly"> No
+                </label>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Accept Online Orders</label>
+              <div class="radio-group">
+                <label class="radio-label">
+                  <input type="radio" [value]="true" [(ngModel)]="formData.acceptOnlineOrders" [disabled]="isViewOnly"> Yes
+                </label>
+                <label class="radio-label">
+                  <input type="radio" [value]="false" [(ngModel)]="formData.acceptOnlineOrders" [disabled]="isViewOnly"> No
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Row 19: Auto Accept Orders & Return Policy -->
+          <div class="form-row">
+            <div class="form-group">
+              <label>Auto Accept Orders</label>
+              <div class="radio-group">
+                <label class="radio-label">
+                  <input type="radio" [value]="true" [(ngModel)]="formData.autoAcceptOrders" [disabled]="isViewOnly"> Yes
+                </label>
+                <label class="radio-label">
+                  <input type="radio" [value]="false" [(ngModel)]="formData.autoAcceptOrders" [disabled]="isViewOnly"> No
+                </label>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Return Policy</label>
+              <input type="text" [(ngModel)]="formData.returnPolicy" placeholder="Describe return policy..." [disabled]="isViewOnly">
+            </div>
+          </div>
+
+          <!-- Row 20: Bank Account -->
+          <div class="form-row full-width">
+            <div class="form-group">
+              <label>Bank Account Details</label>
+              <textarea rows="3" [(ngModel)]="formData.bankAccount" placeholder="Account Holder Name, Bank Name, Account Number, IFSC Code" [disabled]="isViewOnly"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- SECTION 4: SUPPLIER SPECIFIC DETAILS -->
+        <!-- ========================================== -->
+        <div *ngIf="selectedRequest?.request_type === 'SUPPLIER'">
+          <div class="section-divider">
+            <span>Tax &amp; Legal Information</span>
+          </div>
+
+          <!-- Row 11: GST & PAN -->
+          <div class="form-row">
+            <div class="form-group">
+              <label>GST Number</label>
+              <input type="text" [(ngModel)]="formData.gstNumber" placeholder="e.g., GSTIN22AABCZ1234D1Z1" [disabled]="isViewOnly">
+            </div>
+            <div class="form-group">
+              <label>PAN Number</label>
+              <input type="text" [(ngModel)]="formData.panNumber" placeholder="e.g., AABCZ1234D" [disabled]="isViewOnly">
+            </div>
+          </div>
+
+          <!-- Row 12: Tax Registration Type -->
+          <div class="form-row">
+            <div class="form-group">
+              <label>Tax Registration Type</label>
+              <select [(ngModel)]="formData.taxRegistrationType" [disabled]="isViewOnly">
+                <option value="">Select Registration Type</option>
+                <option value="Regular">Regular</option>
+                <option value="Composite">Composite</option>
+                <option value="Unregistered">Unregistered</option>
+                <option value="Composition">Composition</option>
+                <option value="Export Oriented">Export Oriented</option>
+                <option value="SEZ">SEZ</option>
+                <option value="Deemed Export">Deemed Export</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Business Name</label>
+              <input type="text" [(ngModel)]="formData.businessName" placeholder="Business/Company name" [disabled]="isViewOnly">
+            </div>
+          </div>
+
+          <div class="section-divider">
+            <span>Banking Details</span>
+          </div>
+
+          <!-- Row 13: Bank Name & Branch -->
+          <div class="form-row">
+            <div class="form-group">
+              <label>Bank Name</label>
+              <input type="text" [(ngModel)]="formData.bankName" placeholder="Name of the bank" [disabled]="isViewOnly">
+            </div>
+            <div class="form-group">
+              <label>Branch Name</label>
+              <input type="text" [(ngModel)]="formData.branchName" placeholder="Bank branch name" [disabled]="isViewOnly">
+            </div>
+          </div>
+
+          <!-- Row 14: Account Number & IFSC -->
+          <div class="form-row">
+            <div class="form-group">
+              <label>Account Number</label>
+              <input type="text" [(ngModel)]="formData.accountNumber" placeholder="Bank account number" [disabled]="isViewOnly">
+            </div>
+            <div class="form-group">
+              <label>IFSC Code</label>
+              <input type="text" [(ngModel)]="formData.ifscCode" placeholder="e.g., HDFC0001234" [disabled]="isViewOnly">
+            </div>
+          </div>
+
+          <!-- Row 15: Account Holder Name -->
+          <div class="form-row">
+            <div class="form-group">
+              <label>Account Holder Name</label>
+              <input type="text" [(ngModel)]="formData.accountHolderName" placeholder="Name as per bank account" [disabled]="isViewOnly">
+            </div>
+          </div>
+
+          <div class="section-divider">
+            <span>Business Terms</span>
+          </div>
+
+          <!-- Row 16: Payment Terms & Currency -->
+          <div class="form-row">
+            <div class="form-group">
+              <label>Payment Terms</label>
+              <select [(ngModel)]="formData.paymentTerms" [disabled]="isViewOnly">
+                <option value="">Select Payment Terms</option>
+                <option value="Net 15">Net 15</option>
+                <option value="Net 30">Net 30</option>
+                <option value="Net 45">Net 45</option>
+                <option value="Net 60">Net 60</option>
+                <option value="Advance Payment">Advance Payment</option>
+                <option value="Partial Advance">Partial Advance</option>
+                <option value="Cash on Delivery">Cash on Delivery</option>
+                <option value="Letter of Credit">Letter of Credit</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Currency</label>
+              <select [(ngModel)]="formData.currency" [disabled]="isViewOnly">
+                <option value="INR">Indian Rupee (INR)</option>
+                <option value="USD">US Dollar (USD)</option>
+                <option value="EUR">Euro (EUR)</option>
+                <option value="GBP">British Pound (GBP)</option>
+                <option value="AED">UAE Dirham (AED)</option>
+                <option value="SGD">Singapore Dollar (SGD)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Row 17: Credit Limit & Credit Days -->
+          <div class="form-row">
+            <div class="form-group">
+              <label>Credit Limit</label>
+              <input type="number" [(ngModel)]="formData.creditLimit" placeholder="Maximum credit limit" [disabled]="isViewOnly">
+            </div>
+            <div class="form-group">
+              <label>Credit Days</label>
+              <input type="number" [(ngModel)]="formData.creditDays" placeholder="Number of credit days" [disabled]="isViewOnly">
+            </div>
+          </div>
+
+          <!-- Row 18: Lead Time & Min Order Quantity -->
+          <div class="form-row">
+            <div class="form-group">
+              <label>Lead Time (Days)</label>
+              <input type="number" [(ngModel)]="formData.leadTime" placeholder="Average lead time" [disabled]="isViewOnly">
+            </div>
+            <div class="form-group">
+              <label>Minimum Order Quantity</label>
+              <input type="number" [(ngModel)]="formData.minimumOrderQuantity" placeholder="Min quantity per order" [disabled]="isViewOnly">
+            </div>
+          </div>
+
+          <!-- Row 19: Minimum Order Value & Estimated Monthly Spend -->
+          <div class="form-row">
+            <div class="form-group">
+              <label>Minimum Order Value</label>
+              <input type="number" [(ngModel)]="formData.minimumOrderValue" placeholder="Min order value" [disabled]="isViewOnly">
+            </div>
+            <div class="form-group">
+              <label>Estimated Monthly Spend</label>
+              <input type="number" [(ngModel)]="formData.estimatedMonthlySpend" placeholder="Estimated monthly spend" [disabled]="isViewOnly">
+            </div>
+          </div>
+
+          <!-- Row 20: Expected Products -->
+          <div class="form-row full-width">
+            <div class="form-group">
+              <label>Expected Products / Services</label>
+              <textarea rows="3" [(ngModel)]="formData.expectedProducts" placeholder="List the products or services you expect from this supplier" [disabled]="isViewOnly"></textarea>
+            </div>
+          </div>
+
+          <!-- Row 21: Business Justification -->
+          <div class="form-row full-width">
+            <div class="form-group">
+              <label>Business Justification</label>
+              <textarea rows="3" [(ngModel)]="formData.businessJustification" placeholder="Why do you need this supplier?" [disabled]="isViewOnly"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- SECTION 7: AGREEMENT (Common) -->
+        <!-- ========================================== -->
         <div class="section-divider">
-          <span>Operational Details</span>
+          <span>Agreement</span>
         </div>
 
-        <!-- Row 10: Opening & Closing Time -->
-        <div class="form-row">
-          <div class="form-group">
-            <label>Opening Time *</label>
-            <input type="text" [(ngModel)]="formData.openingTime" placeholder="09:00 AM" [disabled]="isViewOnly">
-          </div>
-          <div class="form-group">
-            <label>Closing Time *</label>
-            <input type="text" [(ngModel)]="formData.closingTime" placeholder="09:00 PM" [disabled]="isViewOnly">
-          </div>
-        </div>
-
-        <!-- Row 11: Expected Opening Date -->
-        <div class="form-row">
-          <div class="form-group">
-            <label>Expected Opening Date *</label>
-            <input type="date" [(ngModel)]="formData.expectedOpeningDate" [disabled]="isViewOnly">
-          </div>
-          <div class="form-group">
-            <label>Operating Hours</label>
-            <input type="text" [(ngModel)]="formData.operatingHours" placeholder="e.g., 9:00 AM - 9:00 PM" [disabled]="isViewOnly">
-          </div>
-        </div>
-
-        <!-- Row 12: Weekly Off & 24x7 -->
-        <div class="form-row">
-          <div class="form-group">
-            <label>Weekly Off</label>
-            <select [(ngModel)]="formData.weeklyOff" [disabled]="isViewOnly">
-              <option value="none">No Weekly Off</option>
-              <option value="sunday">Sunday</option>
-              <option value="monday">Monday</option>
-              <option value="tuesday">Tuesday</option>
-              <option value="wednesday">Wednesday</option>
-              <option value="thursday">Thursday</option>
-              <option value="friday">Friday</option>
-              <option value="saturday">Saturday</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label>24x7 Store</label>
-            <div class="radio-group">
-              <label class="radio-label">
-                <input type="radio" [value]="true" [(ngModel)]="formData.is24x7" [disabled]="isViewOnly"> Yes
-              </label>
-              <label class="radio-label">
-                <input type="radio" [value]="false" [(ngModel)]="formData.is24x7" [disabled]="isViewOnly"> No
-              </label>
-            </div>
-          </div>
-        </div>
-
-        <!-- Section Divider -->
-        <div class="section-divider">
-          <span>Delivery & Payment</span>
-        </div>
-
-        <!-- Row 13: Delivery & Pickup -->
-        <div class="form-row">
-          <div class="form-group">
-            <label>Delivery Available</label>
-            <div class="radio-group">
-              <label class="radio-label">
-                <input type="radio" [value]="true" [(ngModel)]="formData.deliveryAvailable" [disabled]="isViewOnly"> Yes
-              </label>
-              <label class="radio-label">
-                <input type="radio" [value]="false" [(ngModel)]="formData.deliveryAvailable" [disabled]="isViewOnly"> No
-              </label>
-            </div>
-          </div>
-          <div class="form-group">
-            <label>Pickup Available</label>
-            <div class="radio-group">
-              <label class="radio-label">
-                <input type="radio" [value]="true" [(ngModel)]="formData.pickupAvailable" [disabled]="isViewOnly"> Yes
-              </label>
-              <label class="radio-label">
-                <input type="radio" [value]="false" [(ngModel)]="formData.pickupAvailable" [disabled]="isViewOnly"> No
-              </label>
-            </div>
-          </div>
-        </div>
-
-        <!-- Row 14: Minimum Order & Delivery Charge -->
-        <div class="form-row">
-          <div class="form-group">
-            <label>Minimum Order (₹)</label>
-            <input type="number" [(ngModel)]="formData.minimumOrder" placeholder="100" [disabled]="isViewOnly">
-          </div>
-          <div class="form-group">
-            <label>Delivery Charge (₹)</label>
-            <input type="number" [(ngModel)]="formData.deliveryCharge" placeholder="30" [disabled]="isViewOnly">
-          </div>
-        </div>
-
-        <!-- Row 15: Free Delivery Above & GST -->
-        <div class="form-row">
-          <div class="form-group">
-            <label>Free Delivery Above (₹)</label>
-            <input type="number" [(ngModel)]="formData.freeDeliveryAbove" placeholder="500" [disabled]="isViewOnly">
-          </div>
-          <div class="form-group">
-            <label>GST Enabled</label>
-            <div class="radio-group">
-              <label class="radio-label">
-                <input type="radio" [value]="true" [(ngModel)]="formData.gstEnabled" [disabled]="isViewOnly"> Yes
-              </label>
-              <label class="radio-label">
-                <input type="radio" [value]="false" [(ngModel)]="formData.gstEnabled" [disabled]="isViewOnly"> No
-              </label>
-            </div>
-          </div>
-        </div>
-
-        <!-- Row 16: Payment Methods -->
-        <div class="form-row full-width">
-          <div class="form-group">
-            <label>Payment Methods Accepted</label>
-            <div class="checkbox-group">
-              <label class="checkbox-label">
-                <input type="checkbox" [value]="'cash'" [(ngModel)]="formData.paymentMethods" [disabled]="isViewOnly"> Cash
-              </label>
-              <label class="checkbox-label">
-                <input type="checkbox" [value]="'upi'" [(ngModel)]="formData.paymentMethods" [disabled]="isViewOnly"> UPI
-              </label>
-              <label class="checkbox-label">
-                <input type="checkbox" [value]="'credit_card'" [(ngModel)]="formData.paymentMethods" [disabled]="isViewOnly"> Credit Card
-              </label>
-              <label class="checkbox-label">
-                <input type="checkbox" [value]="'debit_card'" [(ngModel)]="formData.paymentMethods" [disabled]="isViewOnly"> Debit Card
-              </label>
-              <label class="checkbox-label">
-                <input type="checkbox" [value]="'net_banking'" [(ngModel)]="formData.paymentMethods" [disabled]="isViewOnly"> Net Banking
-              </label>
-              <label class="checkbox-label">
-                <input type="checkbox" [value]="'wallet'" [(ngModel)]="formData.paymentMethods" [disabled]="isViewOnly"> Wallet
-              </label>
-            </div>
-          </div>
-        </div>
-
-        <!-- Section Divider -->
-        <div class="section-divider">
-          <span>Marketplace Settings</span>
-        </div>
-
-        <!-- Row 17: Visibility & Online Orders -->
-        <div class="form-row">
-          <div class="form-group">
-            <label>Visible to Customers</label>
-            <div class="radio-group">
-              <label class="radio-label">
-                <input type="radio" [value]="true" [(ngModel)]="formData.visibleToCustomers" [disabled]="isViewOnly"> Yes
-              </label>
-              <label class="radio-label">
-                <input type="radio" [value]="false" [(ngModel)]="formData.visibleToCustomers" [disabled]="isViewOnly"> No
-              </label>
-            </div>
-          </div>
-          <div class="form-group">
-            <label>Accept Online Orders</label>
-            <div class="radio-group">
-              <label class="radio-label">
-                <input type="radio" [value]="true" [(ngModel)]="formData.acceptOnlineOrders" [disabled]="isViewOnly"> Yes
-              </label>
-              <label class="radio-label">
-                <input type="radio" [value]="false" [(ngModel)]="formData.acceptOnlineOrders" [disabled]="isViewOnly"> No
-              </label>
-            </div>
-          </div>
-        </div>
-
-        <!-- Row 18: Auto Accept Orders -->
-        <div class="form-row">
-          <div class="form-group">
-            <label>Auto Accept Orders</label>
-            <div class="radio-group">
-              <label class="radio-label">
-                <input type="radio" [value]="true" [(ngModel)]="formData.autoAcceptOrders" [disabled]="isViewOnly"> Yes
-              </label>
-              <label class="radio-label">
-                <input type="radio" [value]="false" [(ngModel)]="formData.autoAcceptOrders" [disabled]="isViewOnly"> No
-              </label>
-            </div>
-          </div>
-          <div class="form-group">
-            <label>Return Policy</label>
-            <input type="text" [(ngModel)]="formData.returnPolicy" placeholder="Describe return policy..." [disabled]="isViewOnly">
-          </div>
-        </div>
-
-        <!-- Row 19: Bank Account -->
-        <div class="form-row full-width">
-          <div class="form-group">
-            <label>Bank Account Details</label>
-            <textarea rows="3" [(ngModel)]="formData.bankAccount" placeholder="Account Holder Name, Bank Name, Account Number, IFSC Code" [disabled]="isViewOnly"></textarea>
-          </div>
-        </div>
-
-        <!-- Agreement -->
+        <!-- Row 22: Agreement -->
         <div class="form-row full-width">
           <div class="form-group">
             <label class="checkbox-label">

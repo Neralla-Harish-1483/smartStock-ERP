@@ -1,4 +1,4 @@
-import { Component, OnInit, ChangeDetectorRef, signal, WritableSignal } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -14,11 +14,30 @@ import { OnboardingService } from '../../services/onboarding/onbaording';
 export interface OnboardingRequest {
   request_id: number;
   request_number: string;
-  request_type: 'STORE' | 'WAREHOUSE';
+  request_type: 'STORE' | 'SUPPLIER';
+  // Store fields
   store_name?: string | null;
-  warehouse_name?: string | null;
   store_type?: string | null;
-  warehouse_type?: string | null;
+  store_id?: number | null;
+  // Supplier fields
+  supplier_name?: string | null;
+  supplier_type?: string | null;
+  supplier_id?: number | null;
+  business_name?: string | null;
+  gst_number?: string | null;
+  pan_number?: string | null;
+  bank_name?: string | null;
+  account_number?: string | null;
+  ifsc_code?: string | null;
+  payment_terms?: string | null;
+  credit_limit?: number | null;
+  credit_days?: number | null;
+  lead_time?: number | null;
+  minimum_order_value?: number | null;
+  minimum_order_quantity?: number | null;
+  estimated_monthly_spend?: number | null;
+  expected_products?: string | null;
+  // Common fields
   warehouse_id?: number | null;
   status: string;
   request_status: number;
@@ -54,6 +73,8 @@ export interface Stats {
   rejected: number;
   needMoreInfo: number;
   total: number;
+  store: number;
+  supplier: number;
 }
 
 @Component({
@@ -70,6 +91,9 @@ export class Onboarding implements OnInit {
   // Queue Data
   onboardingRequests: OnboardingRequest[] = [];
   filteredRequests: OnboardingRequest[] = [];
+  
+  // Tabs
+  activeTab: string = 'all'; // 'all' | 'store' | 'supplier'
   
   // Selected Request
   selectedRequest: OnboardingRequest | null = null;
@@ -99,11 +123,68 @@ export class Onboarding implements OnInit {
     completed: 0,
     rejected: 0,
     needMoreInfo: 0,
-    total: 0
+    total: 0,
+    store: 0,
+    supplier: 0
   };
 
   // Form Data
-  formData: any = {};
+  formData: any = {
+    storeName: '',
+    displayName: '',
+    businessType: 'Retail Store',
+    storeCode: '',
+    description: '',
+    ownerName: '',
+    ownerEmail: '',
+    ownerMobile: '',
+    alternateMobile: '',
+    username: '',
+    addressLine1: '',
+    addressLine2: '',
+    area: '',
+    landmark: '',
+    city: '',
+    district: '',
+    state: '',
+    country: 'India',
+    pincode: '',
+    latitude: 0,
+    longitude: 0,
+    deliveryRadius: 5,
+    openingTime: '09:00 AM',
+    closingTime: '09:00 PM',
+    weeklyOff: 'none',
+    is24x7: false,
+    deliveryAvailable: true,
+    pickupAvailable: true,
+    minimumOrder: 0,
+    deliveryCharge: 0,
+    freeDeliveryAbove: 0,
+    gstEnabled: true,
+    paymentMethods: ['cash', 'upi'],
+    bankAccount: '',
+    expectedOpeningDate: '',
+    visibleToCustomers: true,
+    acceptOnlineOrders: true,
+    autoAcceptOrders: true,
+    returnPolicy: '',
+    // Supplier specific
+    gstNumber: '',
+    panNumber: '',
+    bankName: '',
+    accountNumber: '',
+    ifscCode: '',
+    paymentTerms: '',
+    creditLimit: 0,
+    creditDays: 0,
+    leadTime: 0,
+    minimumOrderValue: 0,
+    minimumOrderQuantity: 0,
+    estimatedMonthlySpend: 0,
+    expectedProducts: '',
+    agreeTerms: false
+  };
 
   // Math reference for template
   Math: any = Math;
@@ -136,15 +217,13 @@ export class Onboarding implements OnInit {
     this.isLoading = true;
     this.cdr.detectChanges();
     
-    // Get store requests from API
     this.onboardService.onboardingRequest().subscribe({
       next: (res: any) => {
-        if (res.status && res.data) {
-          this.onboardingRequests = this.mapApiResponseToRequests(res.data);
+        if (res.status) {
+          this.onboardingRequests = this.mapApiResponseToRequests(res);
           this.updateStats();
           this.applyFilters();
           this.isLoading = false;
-          // Force change detection
           this.cdr.detectChanges();
         } else {
           this.snackBar.open('No onboarding requests found', 'Close', { duration: 3000 });
@@ -156,14 +235,13 @@ export class Onboarding implements OnInit {
         console.error('Error loading onboarding requests:', error);
         this.snackBar.open('Error loading requests. Please try again.', 'Close', { duration: 3000 });
         this.isLoading = false;
-        // Load mock data for demo
         this.loadMockData();
         this.cdr.detectChanges();
       }
     });
   }
 
-  mapApiResponseToRequests(data: any[]): OnboardingRequest[] {
+  mapApiResponseToRequests(data: any): OnboardingRequest[] {
     const statusMap: { [key: number]: string } = {
       1: 'Draft',
       2: 'Submitted',
@@ -188,42 +266,102 @@ export class Onboarding implements OnInit {
       9: 0
     };
 
-    return data.map((item: any) => ({
-      request_id: item.request_id,
-      request_number: item.request_number,
-      request_type: 'STORE',
-      store_name: item.store_name || null,
-      store_type: item.store_type || null,
-      warehouse_id: item.warehouse_id || null,
-      status: statusMap[item.request_status] || 'Submitted',
-      request_status: item.request_status,
-      requested_by: item.requested_by,
-      requested_date: item.created_date,
-      expected_opening_date: item.expected_opening_date || null,
-      progress: progressMap[item.request_status] || 0,
-      contact_person: item.contact_person || '',
-      contact_number: item.contact_number || '',
-      email: item.email || '',
-      address_line1: item.address_line1 || '',
-      address_line2: item.address_line2 || null,
-      city: item.city || '',
-      state: item.state || '',
-      country: item.country || 'India',
-      pincode: item.pincode || '',
-      latitude: item.latitude || null,
-      longitude: item.longitude || null,
-      operating_hours: item.operating_hours || null,
-      justification: item.justification || null,
-      admin_remarks: item.admin_remarks || null,
-      created_by: item.created_by,
-      created_date: item.created_date,
-      modified_by: item.modified_by || null,
-      modified_date: item.modified_date || null
-    }));
+    let allRequests: OnboardingRequest[] = [];
+
+    // Map Store Requests
+    if (data.store_request && Array.isArray(data.store_request)) {
+      const storeRequests = data.store_request.map((item: any) => ({
+        request_id: item.request_id,
+        request_number: item.request_number || `STORE-${String(item.request_id).padStart(6, '0')}`,
+        request_type: 'STORE' as const,
+        store_name: item.store_name || null,
+        store_type: item.store_type || null,
+        store_id: item.store_id || null,
+        warehouse_id: item.warehouse_id || null,
+        status: statusMap[item.request_status] || 'Approved',
+        request_status: item.request_status || 5,
+        requested_by: item.requested_by,
+        requested_date: item.created_date,
+        expected_opening_date: item.expected_opening_date || null,
+        progress: progressMap[item.request_status] || 60,
+        contact_person: item.contact_person || '',
+        contact_number: item.contact_number || '',
+        email: item.email || '',
+        address_line1: item.address_line1 || '',
+        address_line2: item.address_line2 || null,
+        city: item.city || '',
+        state: item.state || '',
+        country: item.country || 'India',
+        pincode: item.pincode || '',
+        latitude: item.latitude || null,
+        longitude: item.longitude || null,
+        operating_hours: item.operating_hours || null,
+        justification: item.justification || null,
+        admin_remarks: item.admin_remarks || null,
+        created_by: item.created_by,
+        created_date: item.created_date,
+        modified_by: item.modified_by || null,
+        modified_date: item.modified_date || null
+      }));
+      allRequests = [...allRequests, ...storeRequests];
+    }
+
+    // Map Supplier Requests
+    if (data.supplier_request && Array.isArray(data.supplier_request)) {
+      const supplierRequests = data.supplier_request.map((item: any) => ({
+        request_id: item.supplier_request_id,
+        request_number: item.request_number || `SUPPLIER-${String(item.supplier_request_id).padStart(6, '0')}`,
+        request_type: 'SUPPLIER' as const,
+        supplier_name: item.supplier_name || null,
+        supplier_type: item.supplier_type || null,
+        supplier_id: item.supplier_id || null,
+        business_name: item.business_name || null,
+        gst_number: item.gst_number || null,
+        pan_number: item.pan_number || null,
+        bank_name: item.bank_name || null,
+        account_number: item.account_number || null,
+        ifsc_code: item.ifsc_code || null,
+        payment_terms: item.payment_terms || null,
+        credit_limit: item.credit_limit || null,
+        credit_days: item.credit_days || null,
+        lead_time: item.lead_time || null,
+        minimum_order_value: item.minimum_order_value || null,
+        minimum_order_quantity: item.minimum_order_quantity || null,
+        estimated_monthly_spend: item.estimated_monthly_spend || null,
+        expected_products: item.expected_products || null,
+        warehouse_id: item.warehouse_id || null,
+        status: statusMap[item.request_status] || 'Approved',
+        request_status: item.request_status || 5,
+        requested_by: item.requested_by,
+        requested_date: item.created_date,
+        expected_opening_date: null,
+        progress: progressMap[item.request_status] || 60,
+        contact_person: item.contact_person || '',
+        contact_number: item.contact_number || '',
+        email: item.email || '',
+        address_line1: item.address_line1 || '',
+        address_line2: item.address_line2 || null,
+        city: item.city || '',
+        state: item.state || '',
+        country: item.country || 'India',
+        pincode: item.pincode || '',
+        latitude: null,
+        longitude: null,
+        operating_hours: null,
+        justification: item.justification || null,
+        admin_remarks: item.admin_remarks || null,
+        created_by: item.created_by,
+        created_date: item.created_date,
+        modified_by: item.modified_by || null,
+        modified_date: item.modified_date || null
+      }));
+      allRequests = [...allRequests, ...supplierRequests];
+    }
+
+    return allRequests;
   }
 
   loadMockData(): void {
-    // Mock data for demo - using undefined instead of null
     this.onboardingRequests = [
       {
         request_id: 21,
@@ -232,12 +370,12 @@ export class Onboarding implements OnInit {
         store_name: 'ABC Retail Store',
         store_type: 'Retail Store',
         warehouse_id: 8,
-        status: 'Pending Onboarding',
-        request_status: 2,
+        status: 'In Progress',
+        request_status: 6,
         requested_by: 4,
         requested_date: '2026-08-04T10:30:00',
         expected_opening_date: '2026-08-15',
-        progress: 0,
+        progress: 62,
         contact_person: 'Harish Kumar',
         contact_number: '9876543210',
         email: 'harish@example.com',
@@ -251,69 +389,39 @@ export class Onboarding implements OnInit {
         longitude: '77.5946',
         operating_hours: '09:00 AM - 09:00 PM',
         justification: 'Customer demand is increasing in Bangalore city.',
-        admin_remarks: undefined,
+        admin_remarks: null,
         created_by: 4,
         created_date: '2026-08-04T10:30:00'
       },
       {
-        request_id: 23,
-        request_number: 'SOR-000023',
-        request_type: 'STORE',
-        store_name: 'Sree Vinayaka Medical Agency',
-        store_type: 'Retail Store',
+        request_id: 6,
+        request_number: 'SUP-REQ-00006',
+        request_type: 'SUPPLIER',
+        supplier_name: 'Vinayak',
+        supplier_type: 'Supplier',
+        business_name: 'Sree Vinayak Suppliers',
         warehouse_id: 8,
-        status: 'In Progress',
-        request_status: 6,
+        status: 'Approved',
+        request_status: 5,
         requested_by: 4,
-        requested_date: '2026-08-04T14:53:00',
-        expected_opening_date: '2026-08-12',
-        progress: 62,
-        contact_person: 'Neralla Harish',
+        requested_date: '2026-08-12T21:22:38',
+        progress: 60,
+        contact_person: 'Vinayak',
         contact_number: '9988776655',
-        email: 'nerellaharish1483@gmail.com',
-        address_line1: '8/646, Giddangi Street',
-        address_line2: 'Proddatur',
+        email: 'vinayak@gmail.com',
+        address_line1: '8/646, Giddangi Street,Proddatur,KadapaDist, 516360.',
+        address_line2: '',
         city: 'Proddatur',
         state: 'Andhra Pradesh',
         country: 'India',
         pincode: '516360',
-        latitude: undefined,
-        longitude: undefined,
-        operating_hours: undefined,
-        justification: 'Expanding Medical Agency',
-        admin_remarks: undefined,
+        latitude: null,
+        longitude: null,
+        operating_hours: null,
+        justification: 'Expansion of Suppliers',
+        admin_remarks: null,
         created_by: 4,
-        created_date: '2026-08-04T14:53:00'
-      },
-      {
-        request_id: 25,
-        request_number: 'SOR-000025',
-        request_type: 'STORE',
-        store_name: 'Sai Baba Wholesale Store',
-        store_type: 'Wholesale Store',
-        warehouse_id: 8,
-        status: 'Completed',
-        request_status: 7,
-        requested_by: 4,
-        requested_date: '2026-07-28T21:29:00',
-        expected_opening_date: '2026-08-05',
-        progress: 100,
-        contact_person: 'Neralla Harish',
-        contact_number: '9988776655',
-        email: 'nerellaharish1483@gmail.com',
-        address_line1: '8/646, Giddangi Street',
-        address_line2: undefined,
-        city: 'Proddatur',
-        state: 'Andhra Pradesh',
-        country: 'India',
-        pincode: '516360',
-        latitude: undefined,
-        longitude: undefined,
-        operating_hours: undefined,
-        justification: 'Whole store expansion',
-        admin_remarks: undefined,
-        created_by: 4,
-        created_date: '2026-07-28T21:29:00'
+        created_date: '2026-08-12T21:22:38'
       }
     ];
     this.updateStats();
@@ -334,7 +442,19 @@ export class Onboarding implements OnInit {
     this.stats.rejected = requests.filter(r => r.request_status === 8 || r.status === 'Rejected').length;
     this.stats.needMoreInfo = requests.filter(r => r.request_status === 4 || r.status === 'Need More Information').length;
     this.stats.total = requests.length;
+    this.stats.store = requests.filter(r => r.request_type === 'STORE').length;
+    this.stats.supplier = requests.filter(r => r.request_type === 'SUPPLIER').length;
     this.cdr.detectChanges();
+  }
+
+  // ============================================
+  // TABS
+  // ============================================
+  
+  setActiveTab(tab: string): void {
+    this.activeTab = tab;
+    this.currentPage = 1;
+    this.applyFilters();
   }
 
   // ============================================
@@ -344,20 +464,23 @@ export class Onboarding implements OnInit {
   applyFilters(): void {
     let filtered = [...this.onboardingRequests];
     
+    // Tab filter
+    if (this.activeTab === 'store') {
+      filtered = filtered.filter(r => r.request_type === 'STORE');
+    } else if (this.activeTab === 'supplier') {
+      filtered = filtered.filter(r => r.request_type === 'SUPPLIER');
+    }
+    
     // Search filter
     if (this.searchTerm) {
       const term = this.searchTerm.toLowerCase();
       filtered = filtered.filter(r => 
         r.request_number.toLowerCase().includes(term) ||
         (r.store_name && r.store_name.toLowerCase().includes(term)) ||
+        (r.supplier_name && r.supplier_name.toLowerCase().includes(term)) ||
         r.contact_person.toLowerCase().includes(term) ||
         r.city.toLowerCase().includes(term)
       );
-    }
-    
-    // Type filter
-    if (this.filterType !== 'all') {
-      filtered = filtered.filter(r => r.request_type === this.filterType);
     }
     
     // Status filter
@@ -402,70 +525,110 @@ export class Onboarding implements OnInit {
   }
 
   // ============================================
-  // ACTIONS
+  // ACTIONS - OPEN ONBOARDING FORM
   // ============================================
   
   openOnboardingForm(request: OnboardingRequest, viewOnly: boolean = false): void {
-    this.selectedRequest = request;
-    this.showFormView = true;
-    this.isViewOnly = viewOnly;
+  this.selectedRequest = request;
+  this.showFormView = true;
+  this.isViewOnly = viewOnly;
+  
+  const isStore = request.request_type === 'STORE';
+  const name = isStore ? request.store_name : request.supplier_name;
+  const type = isStore ? request.store_type : request.supplier_type;
+  
+  // Populate form data from the selected request
+  this.formData = {
+    // Basic Info
+    storeName: name || '',
+    displayName: isStore ? request.store_name : request.business_name || name || '',
+    businessType: type || (isStore ? 'Retail Store' : 'Supplier'),
+    storeCode: request.request_number || '',
+    description: request.justification ,
     
-    // Populate form data from the selected request
-    this.formData = {
-      storeName: request.store_name || '',
-      displayName: request.store_name || '',
-      businessType: request.store_type || 'Retail Store',
-      storeCode: request.request_number || '',
-      description: request.justification || '',
-      ownerName: request.contact_person || '',
-      ownerEmail: request.email || '',
-      ownerMobile: request.contact_number || '',
-      alternateMobile: '',
-      username: request.email ? request.email.split('@')[0] : '',
-      addressLine1: request.address_line1 || '',
-      addressLine2: request.address_line2 || '',
-      area: request.city || '',
-      landmark: '',
-      city: request.city || '',
-      district: request.city || '',
-      state: request.state || '',
-      country: request.country || 'India',
-      pincode: request.pincode || '',
-      latitude: request.latitude || 0,
-      longitude: request.longitude || 0,
-      deliveryRadius: 5,
-      openingTime: request.operating_hours ? request.operating_hours.split(' - ')[0] : '09:00 AM',
-      closingTime: request.operating_hours ? request.operating_hours.split(' - ')[1] : '09:00 PM',
-      weeklyOff: 'none',
-      is24x7: false,
-      deliveryAvailable: true,
-      pickupAvailable: true,
-      minimumOrder: 0,
-      deliveryCharge: 0,
-      freeDeliveryAbove: 0,
-      gstEnabled: true,
-      paymentMethods: ['cash', 'upi'],
-      bankAccount: '',
-      expectedOpeningDate: request.expected_opening_date || '',
-      visibleToCustomers: true,
-      acceptOnlineOrders: true,
-      autoAcceptOrders: true,
-      returnPolicy: '',
-      agreeTerms: false
-    };
+    // Contact Details
+    ownerName: request.contact_person || '',
+    ownerEmail: request.email || '',
+    ownerMobile: request.contact_number || '',
+    alternateMobile: '',
+    username: request.email ? request.email.split('@')[0] : '',
     
-    // Extract operating hours
-    if (request.operating_hours && request.operating_hours.includes(' - ')) {
-      const parts = request.operating_hours.split(' - ');
-      if (parts.length === 2) {
-        this.formData.openingTime = parts[0].trim();
-        this.formData.closingTime = parts[1].trim();
-      }
+    // Address Details
+    addressLine1: request.address_line1 || '',
+    addressLine2: request.address_line2 || '',
+    area: request.city || '',
+    landmark: '',
+    city: request.city || '',
+    district: request.city || '',
+    state: request.state || '',
+    country: request.country || 'India',
+    pincode: request.pincode || '',
+    latitude: request.latitude || 0,
+    longitude: request.longitude || 0,
+    
+    // Operational Details (Store)
+    deliveryRadius: 5,
+    openingTime: request.operating_hours ? request.operating_hours.split(' - ')[0] : '09:00 AM',
+    closingTime: request.operating_hours ? request.operating_hours.split(' - ')[1] : '09:00 PM',
+    weeklyOff: 'none',
+    is24x7: false,
+    expectedOpeningDate: request.expected_opening_date || '',
+    operatingHours: request.operating_hours || '',
+    
+    // Delivery & Payment (Store)
+    deliveryAvailable: true,
+    pickupAvailable: true,
+    minimumOrder: 0,
+    deliveryCharge: 0,
+    freeDeliveryAbove: 0,
+    gstEnabled: true,
+    paymentMethods: ['cash', 'upi'],
+    bankAccount: '',
+    
+    // Marketplace Settings (Store)
+    visibleToCustomers: true,
+    acceptOnlineOrders: true,
+    autoAcceptOrders: true,
+    returnPolicy: '',
+    
+    // Supplier Specific Fields
+    gstNumber: request.gst_number || '',
+    panNumber: request.pan_number || '',
+    taxRegistrationType: '',
+    businessName: request.business_name || '',
+    bankName: request.bank_name || '',
+    branchName: '',
+    accountNumber: request.account_number || '',
+    ifscCode: request.ifsc_code || '',
+    accountHolderName: request.contact_person || '',
+    paymentTerms: request.payment_terms || '',
+    currency: 'INR',
+    creditLimit: request.credit_limit || 0,
+    creditDays: request.credit_days || 0,
+    leadTime: request.lead_time || 0,
+    minimumOrderValue: request.minimum_order_value || 0,
+    minimumOrderQuantity: request.minimum_order_quantity || 0,
+    estimatedMonthlySpend: request.estimated_monthly_spend || 0,
+    expectedProducts: request.expected_products || '',
+    businessJustification: request.justification || '',
+    
+    // Agreement
+    agreeTerms: false
+  };
+  
+  // Extract operating hours if present
+  if (request.operating_hours && request.operating_hours.includes(' - ')) {
+    const parts = request.operating_hours.split(' - ');
+    if (parts.length === 2) {
+      this.formData.openingTime = parts[0].trim();
+      this.formData.closingTime = parts[1].trim();
     }
-    
-    this.snackBar.open(`Opening onboarding for ${request.store_name}`, 'Close', { duration: 2000 });
-    this.cdr.detectChanges();
   }
+  
+  const typeLabel = isStore ? 'Store' : 'Supplier';
+  this.snackBar.open(`Opening ${viewOnly ? 'view mode for' : 'onboarding for'} ${name}`, 'Close', { duration: 2000 });
+  this.cdr.detectChanges();
+}
 
   closeFormView(): void {
     this.showFormView = false;
@@ -475,8 +638,19 @@ export class Onboarding implements OnInit {
     this.cdr.detectChanges();
   }
 
+  // ============================================
+  // SUBMIT ONBOARDING
+  // ============================================
+  
   submitOnboarding(): void {
     if (this.isViewOnly) {
+      return;
+    }
+    
+    // Validate required fields
+    if (!this.formData.storeName || !this.formData.ownerName || !this.formData.ownerMobile || 
+        !this.formData.addressLine1 || !this.formData.city || !this.formData.state || !this.formData.pincode) {
+      this.snackBar.open('Please fill all required fields', 'Close', { duration: 3000 });
       return;
     }
     
@@ -485,46 +659,53 @@ export class Onboarding implements OnInit {
     
     const currentUser = this.authService.currentUser();
     
-    // Prepare payload
+    if (this.selectedRequest?.request_type === 'STORE') {
+      this.submitStoreOnboarding(currentUser);
+    } else if (this.selectedRequest?.request_type === 'SUPPLIER') {
+      this.submitSupplierOnboarding(currentUser);
+    }
+  }
+
+  submitStoreOnboarding(currentUser: any): void {
     const payload: any = {
       store_name: this.formData.storeName,
-      display_name: this.formData.displayName,
+      display_name: this.formData.displayName || this.formData.storeName,
       store_type: this.formData.businessType,
       description: this.formData.description,
       contact_person: this.formData.ownerName,
       owner_email: this.formData.ownerEmail,
       contact_number: this.formData.ownerMobile,
-      alternate_mobile: this.formData.alternateMobile,
-      username: this.formData.username,
+      alternate_mobile: this.formData.alternateMobile || '',
+      username: this.formData.username || this.formData.ownerEmail?.split('@')[0] || '',
       address_line1: this.formData.addressLine1,
-      address_line2: this.formData.addressLine2,
-      area: this.formData.area,
-      landmark: this.formData.landmark,
+      address_line2: this.formData.addressLine2 || '',
+      area: this.formData.area || this.formData.city,
+      landmark: this.formData.landmark || '',
       city: this.formData.city,
-      district: this.formData.district,
+      district: this.formData.district || this.formData.city,
       state: this.formData.state,
-      country: this.formData.country,
+      country: this.formData.country || 'India',
       pincode: this.formData.pincode,
-      latitude: 0,
-      longitude: 0,
-      delivery_radius: this.formData.deliveryRadius,
+      latitude: this.formData.latitude || 0,
+      longitude: this.formData.longitude || 0,
+      delivery_radius: this.formData.deliveryRadius || 5,
       opening_time: this.formData.openingTime,
       closing_time: this.formData.closingTime,
-      weekly_off: this.formData.weeklyOff,
-      is_24x7: this.formData.is24x7,
-      delivery_available: this.formData.deliveryAvailable,
-      pickup_available: this.formData.pickupAvailable,
-      minimum_order: this.formData.minimumOrder,
-      delivery_charge: this.formData.deliveryCharge,
-      free_delivery_above: this.formData.freeDeliveryAbove,
-      gst_enabled: this.formData.gstEnabled,
-      payment_methods: this.formData.paymentMethods,
-      bank_account: this.formData.bankAccount,
-      expected_opening_date: this.formData.expectedOpeningDate,
-      visible_to_customers: this.formData.visibleToCustomers,
-      accept_online_orders: this.formData.acceptOnlineOrders,
-      auto_accept_orders: this.formData.autoAcceptOrders,
-      return_policy: this.formData.returnPolicy,
+      weekly_off: this.formData.weeklyOff || 'none',
+      is_24x7: this.formData.is24x7 || false,
+      delivery_available: this.formData.deliveryAvailable !== undefined ? this.formData.deliveryAvailable : true,
+      pickup_available: this.formData.pickupAvailable !== undefined ? this.formData.pickupAvailable : true,
+      minimum_order: this.formData.minimumOrder || 0,
+      delivery_charge: this.formData.deliveryCharge || 0,
+      free_delivery_above: this.formData.freeDeliveryAbove || 0,
+      gst_enabled: this.formData.gstEnabled !== undefined ? this.formData.gstEnabled : true,
+      payment_methods: this.formData.paymentMethods || ['cash', 'upi'],
+      bank_account: this.formData.bankAccount || '',
+      expected_opening_date: this.formData.expectedOpeningDate || new Date().toISOString().split('T')[0],
+      visible_to_customers: this.formData.visibleToCustomers !== undefined ? this.formData.visibleToCustomers : true,
+      accept_online_orders: this.formData.acceptOnlineOrders !== undefined ? this.formData.acceptOnlineOrders : true,
+      auto_accept_orders: this.formData.autoAcceptOrders !== undefined ? this.formData.autoAcceptOrders : true,
+      return_policy: this.formData.returnPolicy || '',
       request_id: this.selectedRequest?.request_id,
       request_number: this.selectedRequest?.request_number,
       warehouse_id: this.selectedRequest?.warehouse_id,
@@ -536,24 +717,16 @@ export class Onboarding implements OnInit {
       is_deleted: false
     };
 
-    // Call API to create store
     this.storeService.createStore(payload).subscribe({
       next: (res: any) => {
         this.isSubmitting = false;
         if (res.status) {
-          // Update the request status
-          if (this.selectedRequest) {
-            this.selectedRequest.status = 'Completed';
-            this.selectedRequest.request_status = 7;
-            this.selectedRequest.progress = 100;
-          }
-          this.updateStats();
-          this.applyFilters();
-          this.closeFormView();
+          this.updateRequestStatus('Completed', 7, 100);
           this.snackBar.open('✅ Store onboarding completed successfully!', 'Close', {
             duration: 5000,
             panelClass: ['success-snackbar']
           });
+          this.closeFormView();
         } else {
           this.snackBar.open(res.message || 'Failed to complete onboarding', 'Close', {
             duration: 3000,
@@ -574,8 +747,98 @@ export class Onboarding implements OnInit {
     });
   }
 
+  submitSupplierOnboarding(currentUser: any): void {
+    const payload: any = {
+      supplier_name: this.formData.storeName,
+      supplier_type: this.formData.businessType || 'Supplier',
+      business_name: this.formData.displayName || this.formData.storeName,
+      description: this.formData.description || '',
+      contact_person: this.formData.ownerName,
+      contact_number: this.formData.ownerMobile,
+      alternate_contact_number: this.formData.alternateMobile || '',
+      email: this.formData.ownerEmail || '',
+      website: '',
+      address_line1: this.formData.addressLine1,
+      address_line2: this.formData.addressLine2 || '',
+      area: this.formData.area || this.formData.city,
+      landmark: this.formData.landmark || '',
+      city: this.formData.city,
+      district: this.formData.district || this.formData.city,
+      state: this.formData.state,
+      country: this.formData.country || 'India',
+      pincode: this.formData.pincode,
+      gst_number: this.formData.gstNumber || '',
+      pan_number: this.formData.panNumber || '',
+      tax_registration_type: '',
+      bank_name: this.formData.bankName || '',
+      account_number: this.formData.accountNumber || '',
+      ifsc_code: this.formData.ifscCode || '',
+      account_holder_name: this.formData.ownerName || '',
+      branch_name: '',
+      payment_terms: this.formData.paymentTerms || '',
+      credit_limit: this.formData.creditLimit || 0,
+      credit_days: this.formData.creditDays || 0,
+      currency: 'INR',
+      lead_time: this.formData.leadTime || 0,
+      minimum_order_value: this.formData.minimumOrderValue || 0,
+      minimum_order_quantity: this.formData.minimumOrderQuantity || 0,
+      expected_products: this.formData.expectedProducts || '',
+      estimated_monthly_spend: this.formData.estimatedMonthlySpend || 0,
+      business_justification: this.formData.description || this.formData.expectedProducts || '',
+      remarks: '',
+      supplier_request_id: this.selectedRequest?.request_id,
+      request_number: this.selectedRequest?.request_number,
+      warehouse_id: this.selectedRequest?.warehouse_id,
+      created_by: currentUser?.userid || 0,
+      created_date: new Date().toISOString(),
+      modified_by: currentUser?.userid || 0,
+      modified_date: new Date().toISOString(),
+      is_active: true,
+      is_deleted: false
+    };
+
+    this.warehouseService.createSupplier(payload).subscribe({
+      next: (res: any) => {
+        this.isSubmitting = false;
+        if (res.status) {
+          this.updateRequestStatus('Completed', 7, 100);
+          this.snackBar.open('✅ Supplier onboarding completed successfully!', 'Close', {
+            duration: 5000,
+            panelClass: ['success-snackbar']
+          });
+          this.closeFormView();
+        } else {
+          this.snackBar.open(res.message || 'Failed to complete onboarding', 'Close', {
+            duration: 3000,
+            panelClass: ['error-snackbar']
+          });
+        }
+        this.cdr.detectChanges();
+      },
+      error: (error) => {
+        this.isSubmitting = false;
+        console.error('Error completing supplier onboarding:', error);
+        this.snackBar.open('Error completing onboarding. Please try again.', 'Close', {
+          duration: 3000,
+          panelClass: ['error-snackbar']
+        });
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  updateRequestStatus(status: string, requestStatus: number, progress: number): void {
+    if (this.selectedRequest) {
+      this.selectedRequest.status = status;
+      this.selectedRequest.request_status = requestStatus;
+      this.selectedRequest.progress = progress;
+      this.updateStats();
+      this.applyFilters();
+    }
+  }
+
   // ============================================
-  // STATUS HELPERS
+  // HELPER METHODS
   // ============================================
   
   getStatusColor(status: string): string {
@@ -627,7 +890,27 @@ export class Onboarding implements OnInit {
   }
 
   getRequestTypeIcon(type: string): string {
-    return type === 'STORE' ? 'storefront' : 'warehouse';
+    return type === 'STORE' ? 'storefront' : 'local_shipping';
+  }
+
+  getRequestTypeLabel(type: string): string {
+    return type === 'STORE' ? 'Store' : 'Supplier';
+  }
+
+  getRequestName(request: OnboardingRequest): string {
+    if (request.request_type === 'STORE') {
+      return request.store_name || 'New Store';
+    } else {
+      return request.supplier_name || 'New Supplier';
+    }
+  }
+
+  getRequestType(request: OnboardingRequest): string {
+    if (request.request_type === 'STORE') {
+      return request.store_type || 'Retail Store';
+    } else {
+      return request.supplier_type || 'Supplier';
+    }
   }
 
   getProgressColor(progress: number): string {

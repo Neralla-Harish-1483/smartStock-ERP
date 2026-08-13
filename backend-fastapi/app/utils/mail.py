@@ -4,6 +4,7 @@ import ssl
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from dotenv import load_dotenv
+from app.db_models import TUsers
 
 loaded = load_dotenv()
 
