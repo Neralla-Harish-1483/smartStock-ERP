@@ -7,6 +7,7 @@ from sqlalchemy.sql import func
 from datetime import datetime
 from sqlalchemy.dialects.postgresql import JSONB
 
+
 class TRoles(Base):
 
     __tablename__ = "t_roles"
