@@ -29,4 +29,22 @@ export class ProductService{
     deleteProduct(payload: any){
         return this.api.put(`/deleteproduct`,payload)
     }
+
+    getWarehouseProducts(warehouse_id:number){
+        return this.api.get("/getwarehouseproducts")
+    }
+    getAvailableProducts(){
+        return this.api.get("/getavailableproducts")
+    }
+    addProductsToWarehouse(payload:any){
+        return this.api.post("/addproductstowh",payload)
+    }
+    deactivateWarehouseProducts(payload:any){
+        return this.api.post("/deactivatewhp",payload)
+    }
+    toggleWarehouseProductStatus(payload:any){
+        return this.api.post("/togglewps",payload)
+    }
+    
+
 }

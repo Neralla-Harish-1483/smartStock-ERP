@@ -20,9 +20,12 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { ProductService } from '../../services/products/products';
 import { GetLoginFromTokenService } from '../../services/auth.service';
+import { WarehouseService } from '../../services/warehouses/warehouses';
 
+// ============================================
+// INTERFACES
+// ============================================
 export interface Product {
-  // Database fields (exact match)
   product_id?: number;
   product_name: string;
   product_code: string;
@@ -81,17 +84,47 @@ export interface Product {
   is_deleted?: boolean;
   tags: string[];
   product_images: (File | string)[];
-  
-  // UI helper fields (not sent to API)
   category_name?: string;
   sub_category_name?: string;
   supplier_name?: string;
   stock?: number;
 }
 
-// ============================================
-// INTERFACES FOR API RESPONSES
-// ============================================
+export interface WarehouseProduct {
+  warehouse_product_id: number;
+  warehouse_id: number;
+  product_id: number;
+  product_name: string;
+  product_code: string;
+  sku: string;
+  barcode: string;
+  brand: string;
+  category_name: string;
+  unit: string;
+  stock_quantity: number;
+  minimum_stock: number;
+  maximum_stock: number;
+  reorder_level: number;
+  is_active: boolean;
+  created_date?: Date;
+  selling_price?: number;
+  mrp?: number;
+  gst_percentage?: number;
+}
+
+export interface AvailableProduct {
+  product_id: number;
+  product_name: string;
+  product_code: string;
+  sku: string;
+  barcode: string;
+  brand: string;
+  category_name: string;
+  unit: string;
+  selling_price: number;
+  currency?: string;
+}
+
 interface Category {
   category_id: number;
   category_name: string;
@@ -142,36 +175,112 @@ interface GstRate {
   styleUrls: ['./products.css']
 })
 export class Products implements OnInit, AfterViewInit {
-  // View modes
+  // ============================================
+  // ROLE BASED CONFIG
+  // ============================================
+  
+  get isWarehouseManager(): boolean {
+    const currentUser = this.authService.currentUser();
+    return currentUser?.role_id === 5;
+  }
+
+  get isAdmin(): boolean {
+    const currentUser = this.authService.currentUser();
+    const role = currentUser?.role_id;
+    return role === 1 || role === 2 || role === 3;
+  }
+
+  // ============================================
+  // VIEW MODE
+  // ============================================
   viewMode: 'list' | 'add' | 'edit' = 'list';
   
-  // Form data - uses database field names
+  // ============================================
+  // FORM DATA (Admin - Global Products)
+  // ============================================
   product: Product = this.getDefaultProduct();
   
-  // UI State
+  // ============================================
+  // UI STATE
+  // ============================================
   isEditing = false;
   isLoading = false;
   isSaving = false;
   searchQuery = '';
   selectedStatus = 'all';
+  selectedBrand: string = 'all';
+  selectedCategory: string = 'all';
   
-  // Products list
+  // ============================================
+  // PRODUCTS DATA (Admin)
+  // ============================================
   products: Product[] = [];
   filteredProducts: Product[] = [];
   
-  // ✅ Pagination
+  // ============================================
+  // WAREHOUSE PRODUCTS DATA (Role 5)
+  // ============================================
+  warehouse: any = null;
+  warehouseId: number | null = null;
+  warehouseProducts: WarehouseProduct[] = [];
+  filteredWarehouseProducts: WarehouseProduct[] = [];
+  
+  // Available Products for adding to warehouse
+  availableProducts: AvailableProduct[] = [];
+  filteredAvailableProducts: AvailableProduct[] = [];
+  
+  // Selection
+  selectedProductIds: Set<number> = new Set();
+  selectAll: boolean = false;
+  
+  // ============================================
+  // ADD PRODUCTS MODAL
+  // ============================================
+  showAddModal: boolean = false;
+  addModalSearch: string = '';
+  addModalBrand: string = 'all';
+  addModalCategory: string = 'all';
+  selectedAvailableProducts: Set<number> = new Set();
+  selectAllAvailable: boolean = false;
+  isAddingProducts: boolean = false;
+
+  // ============================================
+  // DEACTIVATE MODAL
+  // ============================================
+  showDeactivateModal: boolean = false;
+  productsToDeactivate: WarehouseProduct[] = [];
+  isDeactivating: boolean = false;
+
+  // ============================================
+  // STATS (Role 5)
+  // ============================================
+  stats = {
+    total: 0,
+    active: 0,
+    inactive: 0,
+    lowStock: 0
+  };
+
+  // ============================================
+  // FILTERS (Role 5)
+  // ============================================
+  brands: string[] = [];
+  categories: string[] = [];
+
+  // ============================================
+  // PAGINATION
+  // ============================================
   @ViewChild(MatPaginator) paginator!: MatPaginator;
   @ViewChild(MatSort) sort!: MatSort;
   
-  // Pagination settings
   pageSize: number = 10;
   pageSizeOptions: number[] = [5, 10, 25, 50, 100];
   currentPage: number = 0;
   totalItems: number = 0;
-  displayedData: Product[] = [];
+  displayedData: any[] = [];
   
-  // Table columns
-  displayedColumns: string[] = [
+  // Table columns for Admin
+  adminDisplayedColumns: string[] = [
     'sno',
     'product_name',
     'sku',
@@ -182,6 +291,26 @@ export class Products implements OnInit, AfterViewInit {
     'actions'
   ];
 
+  // Table columns for Warehouse Manager
+  warehouseDisplayedColumns: string[] = [
+    'select',
+    'sno',
+    'product_name',
+    'sku',
+    'brand',
+    'category_name',
+    'stock',
+    'status',
+    'actions'
+  ];
+
+  get displayedColumns(): string[] {
+    return this.isWarehouseManager ? this.warehouseDisplayedColumns : this.adminDisplayedColumns;
+  }
+
+  // ============================================
+  // SECTION TOGGLES (Admin Form)
+  // ============================================
   sectionsExpanded = {
     productInfo: true,
     specifications: true,
@@ -193,8 +322,10 @@ export class Products implements OnInit, AfterViewInit {
     additionalInfo: true
   };
 
-  // Dropdown Data (from API)
-  categories: Category[] = [];
+  // ============================================
+  // DROPDOWN DATA (Admin Form)
+  // ============================================
+  categoriesData: Category[] = [];
   categoriesLoading = false;
   
   subCategories: SubCategory[] = [];
@@ -209,10 +340,11 @@ export class Products implements OnInit, AfterViewInit {
   gstPercentages: GstRate[] = [];
   gstRatesLoading = false;
 
-  // Track if dropdown data is loaded
   isDropdownDataLoaded = false;
 
-  // Static Options
+  // ============================================
+  // STATIC OPTIONS
+  // ============================================
   weightUnits = [
     { label: 'kg', value: 'kg' },
     { label: 'g', value: 'g' },
@@ -261,22 +393,31 @@ export class Products implements OnInit, AfterViewInit {
     'sugar-free', 'vegan', 'non-veg', 'spicy', 'sweet'
   ];
 
+  // ============================================
+  // CONSTRUCTOR
+  // ============================================
   constructor(
     private router: Router,
     private snackBar: MatSnackBar,
     private authService: GetLoginFromTokenService,
     private productService: ProductService,
+    private warehouseService: WarehouseService,
     private cdr: ChangeDetectorRef
   ) {}
 
+  // ============================================
+  // LIFECYCLE
+  // ============================================
   ngOnInit(): void {
-    // Load dropdown data first, then products
-    this.loadAllDropdownData();
-    this.loadProducts();
+    if (this.isWarehouseManager) {
+      this.loadWarehouseInfo();
+    } else {
+      this.loadAllDropdownData();
+      this.loadProducts();
+    }
   }
 
   ngAfterViewInit(): void {
-    // ✅ Setup paginator and sort
     if (this.paginator) {
       this.paginator.page.subscribe(() => {
         this.updateDisplayedData();
@@ -291,7 +432,531 @@ export class Products implements OnInit, AfterViewInit {
   }
 
   // ============================================
-  // LOAD DROPDOWN DATA FROM API
+  // WAREHOUSE MANAGER: LOAD WAREHOUSE INFO
+  // ============================================
+  
+  loadWarehouseInfo(): void {
+    const currentUser = this.authService.currentUser();
+    
+    if (currentUser?.warehouse_id) {
+      this.warehouseId = currentUser.warehouse_id;
+      this.loadWarehouseDetails();
+      this.loadWarehouseProducts();
+    } else {
+      this.snackBar.open('No warehouse assigned to you', 'Close', { duration: 3000 });
+    }
+  }
+
+  loadWarehouseDetails(): void {
+    if (!this.warehouseId) return;
+    
+    this.warehouseService.getWarehouseDetails(this.warehouseId).subscribe({
+      next: (res: any) => {
+        if (res.status && res.data) {
+          this.warehouse = res.data.find((w: any) => w.warehouse_id === this.warehouseId);
+          this.cdr.detectChanges();
+        }
+      },
+      error: (error) => {
+        console.error('Error loading warehouse details:', error);
+      }
+    });
+  }
+
+  // ============================================
+  // WAREHOUSE MANAGER: LOAD PRODUCTS
+  // ============================================
+  
+  loadWarehouseProducts(): void {
+    if (!this.warehouseId) return;
+    
+    this.isLoading = true;
+    this.cdr.detectChanges();
+    
+    this.productService.getWarehouseProducts(this.warehouseId).subscribe({
+      next: (res: any) => {
+        this.isLoading = false;
+        if (res.status && res.data) {
+          this.warehouseProducts = res.data.map((p: any) => ({
+            ...p,
+            is_active: p.is_active !== undefined ? p.is_active : true
+          }));
+          this.updateFilters();
+          this.applyFilters();
+          this.updateStats();
+          this.cdr.detectChanges();
+        } else {
+          this.snackBar.open(res.message || 'No products found in this warehouse', 'Close', { duration: 3000 });
+        }
+      },
+      error: (error) => {
+        this.isLoading = false;
+        console.error('Error loading warehouse products:', error);
+        this.snackBar.open('Error loading products. Please try again.', 'Close', { duration: 3000 });
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  // ============================================
+  // ADMIN: LOAD PRODUCTS
+  // ============================================
+  
+  private loadProducts(): void {
+    this.isLoading = true;
+    
+    this.productService.getProducts().subscribe({
+      next: (res: any) => {
+        this.isLoading = false;
+        if (res.status && res.data) {
+          this.products = res.data.map((p: any) => ({
+            ...p,
+            product_images: p.product_images || [],
+            tags: p.tags || []
+          }));
+          this.filteredProducts = [...this.products];
+          this.totalItems = this.filteredProducts.length;
+          this.updateDisplayedData();
+          this.cdr.detectChanges();
+        } else {
+          this.snackBar.open(res.message || 'Failed to load products', 'Close', { duration: 3000 });
+        }
+      },
+      error: (error) => {
+        this.isLoading = false;
+        console.error('Error loading products:', error);
+        this.snackBar.open('Error loading products. Please try again.', 'Close', { duration: 3000 });
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  // ============================================
+  // WAREHOUSE MANAGER: FILTERS
+  // ============================================
+  
+  updateFilters(): void {
+    const brandSet = new Set<string>();
+    const categorySet = new Set<string>();
+    
+    this.warehouseProducts.forEach(p => {
+      if (p.brand) brandSet.add(p.brand);
+      if (p.category_name) categorySet.add(p.category_name);
+    });
+    
+    this.brands = Array.from(brandSet);
+    this.categories = Array.from(categorySet);
+  }
+
+  applyFilters(): void {
+    if (this.isWarehouseManager) {
+      let filtered = [...this.warehouseProducts];
+      
+      // Search filter
+      if (this.searchQuery) {
+        const query = this.searchQuery.toLowerCase();
+        filtered = filtered.filter(p => 
+          p.product_name.toLowerCase().includes(query) ||
+          p.sku.toLowerCase().includes(query) ||
+          (p.brand && p.brand.toLowerCase().includes(query)) ||
+          (p.barcode && p.barcode.includes(query))
+        );
+      }
+      
+      // Status filter
+      if (this.selectedStatus === 'active') {
+        filtered = filtered.filter(p => p.is_active === true);
+      } else if (this.selectedStatus === 'inactive') {
+        filtered = filtered.filter(p => p.is_active === false);
+      }
+      
+      // Brand filter
+      if (this.selectedBrand !== 'all') {
+        filtered = filtered.filter(p => p.brand === this.selectedBrand);
+      }
+      
+      // Category filter
+      if (this.selectedCategory !== 'all') {
+        filtered = filtered.filter(p => p.category_name === this.selectedCategory);
+      }
+      
+      this.filteredWarehouseProducts = filtered;
+      this.totalItems = filtered.length;
+    } else {
+      // Admin filter
+      this.filteredProducts = this.products.filter(product => {
+        const matchesSearch = product.product_name.toLowerCase().includes(this.searchQuery.toLowerCase()) ||
+                             product.sku.toLowerCase().includes(this.searchQuery.toLowerCase()) ||
+                             product.barcode.includes(this.searchQuery);
+        const matchesStatus = this.selectedStatus === 'all' || product.status === this.selectedStatus;
+        return matchesSearch && matchesStatus;
+      });
+      this.totalItems = this.filteredProducts.length;
+    }
+    
+    if (this.paginator) {
+      this.paginator.firstPage();
+    }
+    
+    this.updateDisplayedData();
+    this.cdr.detectChanges();
+  }
+
+  clearFilters(): void {
+    this.searchQuery = '';
+    this.selectedStatus = 'all';
+    this.selectedBrand = 'all';
+    this.selectedCategory = 'all';
+    this.applyFilters();
+  }
+
+  // ============================================
+  // PAGINATION
+  // ============================================
+  
+  updateDisplayedData(): void {
+    const data = this.isWarehouseManager ? this.filteredWarehouseProducts : this.filteredProducts;
+    
+    if (!data || data.length === 0) {
+      this.displayedData = [];
+      this.totalItems = 0;
+      return;
+    }
+
+    const startIndex = this.paginator ? this.paginator.pageIndex * this.paginator.pageSize : 0;
+    const pageSize = this.paginator ? this.paginator.pageSize : this.pageSize;
+    const endIndex = Math.min(startIndex + pageSize, data.length);
+    
+    this.displayedData = data.slice(startIndex, endIndex);
+    this.totalItems = data.length;
+    
+    if (this.paginator) {
+      this.paginator.length = this.totalItems;
+    }
+    
+    this.cdr.detectChanges();
+  }
+
+  // ============================================
+  // WAREHOUSE MANAGER: STATS
+  // ============================================
+  
+  updateStats(): void {
+    this.stats.total = this.warehouseProducts.length;
+    this.stats.active = this.warehouseProducts.filter(p => p.is_active).length;
+    this.stats.inactive = this.warehouseProducts.filter(p => !p.is_active).length;
+    this.stats.lowStock = this.warehouseProducts.filter(p => 
+      p.is_active && p.stock_quantity <= (p.reorder_level || 0)
+    ).length;
+    this.cdr.detectChanges();
+  }
+
+  // ============================================
+  // WAREHOUSE MANAGER: SELECTION
+  // ============================================
+  
+  toggleSelectAll(): void {
+    this.selectAll = !this.selectAll;
+    const currentPageIds = this.displayedData
+      .filter(p => (p as WarehouseProduct).is_active !== false)
+      .map(p => (p as WarehouseProduct).warehouse_product_id)
+      .filter(id => id !== undefined);
+    
+    if (this.selectAll) {
+      currentPageIds.forEach(id => this.selectedProductIds.add(id));
+    } else {
+      currentPageIds.forEach(id => this.selectedProductIds.delete(id));
+    }
+    this.cdr.detectChanges();
+  }
+
+  toggleSelect(product: WarehouseProduct): void {
+    const id = product.warehouse_product_id;
+    if (this.selectedProductIds.has(id)) {
+      this.selectedProductIds.delete(id);
+    } else {
+      this.selectedProductIds.add(id);
+    }
+    const currentPageIds = this.displayedData
+      .filter(p => (p as WarehouseProduct).is_active !== false)
+      .map(p => (p as WarehouseProduct).warehouse_product_id);
+    this.selectAll = currentPageIds.every(id => this.selectedProductIds.has(id));
+    this.cdr.detectChanges();
+  }
+
+  isSelected(product: WarehouseProduct): boolean {
+    return this.selectedProductIds.has(product.warehouse_product_id);
+  }
+
+  getSelectedCount(): number {
+    return this.selectedProductIds.size;
+  }
+
+  // ============================================
+  // WAREHOUSE MANAGER: ADD PRODUCTS MODAL
+  // ============================================
+  
+  openAddProductsModal(): void {
+    if (!this.warehouseId) return;
+    
+    this.showAddModal = true;
+    this.isLoading = true;
+    this.selectedAvailableProducts = new Set();
+    this.selectAllAvailable = false;
+    this.addModalSearch = '';
+    this.addModalBrand = 'all';
+    this.addModalCategory = 'all';
+    
+    this.productService.getProducts().subscribe({
+      next: (res: any) => {
+        this.isLoading = false;
+        if (res.status && res.data) {
+          this.availableProducts = res.data;
+          this.filteredAvailableProducts = [...this.availableProducts];
+          this.cdr.detectChanges();
+        } else {
+          this.snackBar.open(res.message || 'No products available to add', 'Close', { duration: 3000 });
+          this.availableProducts = [];
+          this.filteredAvailableProducts = [];
+        }
+      },
+      error: (error) => {
+        this.isLoading = false;
+        console.error('Error loading available products:', error);
+        this.snackBar.open('Error loading available products. Please try again.', 'Close', { duration: 3000 });
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  closeAddModal(): void {
+    this.showAddModal = false;
+    this.selectedAvailableProducts = new Set();
+    this.cdr.detectChanges();
+  }
+
+  toggleSelectAllAvailable(): void {
+    this.selectAllAvailable = !this.selectAllAvailable;
+    const currentPageIds = this.filteredAvailableProducts.map(p => p.product_id);
+    
+    if (this.selectAllAvailable) {
+      currentPageIds.forEach(id => this.selectedAvailableProducts.add(id));
+    } else {
+      currentPageIds.forEach(id => this.selectedAvailableProducts.delete(id));
+    }
+    this.cdr.detectChanges();
+  }
+
+  toggleSelectAvailable(product: AvailableProduct): void {
+    const id = product.product_id;
+    if (this.selectedAvailableProducts.has(id)) {
+      this.selectedAvailableProducts.delete(id);
+    } else {
+      this.selectedAvailableProducts.add(id);
+    }
+    this.cdr.detectChanges();
+  }
+
+  isAvailableSelected(product: AvailableProduct): boolean {
+    return this.selectedAvailableProducts.has(product.product_id);
+  }
+
+  filterAvailableProducts(): void {
+    let filtered = [...this.availableProducts];
+    
+    if (this.addModalSearch) {
+      const query = this.addModalSearch.toLowerCase();
+      filtered = filtered.filter(p => 
+        p.product_name.toLowerCase().includes(query) ||
+        p.sku.toLowerCase().includes(query) ||
+        (p.brand && p.brand.toLowerCase().includes(query)) ||
+        (p.barcode && p.barcode.includes(query))
+      );
+    }
+    
+    if (this.addModalBrand !== 'all') {
+      filtered = filtered.filter(p => p.brand === this.addModalBrand);
+    }
+    
+    if (this.addModalCategory !== 'all') {
+      filtered = filtered.filter(p => p.category_name === this.addModalCategory);
+    }
+    
+    this.filteredAvailableProducts = filtered;
+    this.cdr.detectChanges();
+  }
+
+  addSelectedProducts(): void {
+    if (this.selectedAvailableProducts.size === 0) {
+      this.snackBar.open('Please select at least one product', 'Close', { duration: 3000 });
+      return;
+    }
+
+    this.isAddingProducts = true;
+    const productIds = Array.from(this.selectedAvailableProducts);
+    const currentUser = this.authService.currentUser();
+    
+    const payload = {
+      warehouse_id: this.warehouseId,
+      product_ids: productIds,
+      created_by: currentUser?.userid
+    };
+
+    this.productService.addProductsToWarehouse(payload).subscribe({
+      next: (res: any) => {
+        this.isAddingProducts = false;
+        if (res.status) {
+          this.snackBar.open(`✅ ${res.message || 'Products added successfully!'}`, 'Close', {
+            duration: 3000,
+            panelClass: ['success-snackbar']
+          });
+          this.closeAddModal();
+          this.loadWarehouseProducts();
+        } else {
+          this.snackBar.open(res.message || 'Failed to add products', 'Close', { duration: 3000 });
+        }
+        this.cdr.detectChanges();
+      },
+      error: (error) => {
+        this.isAddingProducts = false;
+        console.error('Error adding products:', error);
+        this.snackBar.open('Error adding products. Please try again.', 'Close', { duration: 3000 });
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  // ============================================
+  // WAREHOUSE MANAGER: DEACTIVATE PRODUCTS
+  // ============================================
+  
+  openDeactivateModal(): void {
+    if (this.selectedProductIds.size === 0) {
+      this.snackBar.open('Please select at least one product to deactivate', 'Close', { duration: 3000 });
+      return;
+    }
+
+    this.productsToDeactivate = this.warehouseProducts.filter(
+      p => this.selectedProductIds.has(p.warehouse_product_id) && p.is_active
+    );
+
+    if (this.productsToDeactivate.length === 0) {
+      this.snackBar.open('Selected products are already inactive', 'Close', { duration: 3000 });
+      return;
+    }
+
+    this.showDeactivateModal = true;
+    this.cdr.detectChanges();
+  }
+
+  closeDeactivateModal(): void {
+    this.showDeactivateModal = false;
+    this.productsToDeactivate = [];
+    this.cdr.detectChanges();
+  }
+
+  confirmDeactivate(): void {
+    if (this.productsToDeactivate.length === 0) return;
+
+    this.isDeactivating = true;
+    const ids = this.productsToDeactivate.map(p => p.warehouse_product_id);
+    const currentUser = this.authService.currentUser();
+    
+    const payload = {
+      warehouse_product_ids: ids,
+      modified_by: currentUser?.userid
+    };
+
+    this.productService.deactivateWarehouseProducts(payload).subscribe({
+      next: (res: any) => {
+        this.isDeactivating = false;
+        if (res.status) {
+          this.snackBar.open(`✅ ${res.message || 'Products deactivated successfully!'}`, 'Close', {
+            duration: 3000,
+            panelClass: ['success-snackbar']
+          });
+          this.closeDeactivateModal();
+          this.selectedProductIds = new Set();
+          this.selectAll = false;
+          this.loadWarehouseProducts();
+        } else {
+          this.snackBar.open(res.message || 'Failed to deactivate products', 'Close', { duration: 3000 });
+        }
+        this.cdr.detectChanges();
+      },
+      error: (error) => {
+        this.isDeactivating = false;
+        console.error('Error deactivating products:', error);
+        this.snackBar.open('Error deactivating products. Please try again.', 'Close', { duration: 3000 });
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  // ============================================
+  // WAREHOUSE MANAGER: SINGLE PRODUCT ACTIONS
+  // ============================================
+  
+  toggleProductStatus(product: WarehouseProduct): void {
+    const newStatus = !product.is_active;
+    const action = newStatus ? 'activate' : 'deactivate';
+    
+    const payload = {
+      warehouse_product_id: product.warehouse_product_id,
+      is_active: newStatus,
+      modified_by: this.authService.currentUser()?.userid
+    };
+
+    this.productService.toggleWarehouseProductStatus(payload).subscribe({
+      next: (res: any) => {
+        if (res.status) {
+          product.is_active = newStatus;
+          this.updateStats();
+          this.applyFilters();
+          this.snackBar.open(`✅ Product ${action}d successfully!`, 'Close', {
+            duration: 3000,
+            panelClass: ['success-snackbar']
+          });
+          this.cdr.detectChanges();
+        } else {
+          this.snackBar.open(res.message || `Failed to ${action} product`, 'Close', { duration: 3000 });
+        }
+      },
+      error: (error) => {
+        console.error(`Error ${action}ing product:`, error);
+        this.snackBar.open(`Error ${action}ing product. Please try again.`, 'Close', { duration: 3000 });
+      }
+    });
+  }
+
+  viewProduct(product: WarehouseProduct): void {
+    this.snackBar.open(`Viewing ${product.product_name}`, 'Close', { duration: 2000 });
+  }
+
+  // ============================================
+  // WAREHOUSE MANAGER: HELPER METHODS
+  // ============================================
+  
+  getStatusClass(product: WarehouseProduct): string {
+    if (!product.is_active) return 'status-inactive';
+    if (product.stock_quantity <= (product.reorder_level || 0)) return 'status-low-stock';
+    return 'status-active';
+  }
+
+  getStatusLabel(product: WarehouseProduct): string {
+    if (!product.is_active) return 'Inactive';
+    if (product.stock_quantity <= (product.reorder_level || 0)) return 'Low Stock';
+    return 'Active';
+  }
+
+  getStatusColor(product: WarehouseProduct): string {
+    if (!product.is_active) return '#ef4444';
+    if (product.stock_quantity <= (product.reorder_level || 0)) return '#f59e0b';
+    return '#22c55e';
+  }
+
+  // ============================================
+  // ADMIN: LOAD DROPDOWN DATA
   // ============================================
   
   private loadAllDropdownData(): void {
@@ -307,8 +972,7 @@ export class Products implements OnInit, AfterViewInit {
       next: (res: any) => {
         this.categoriesLoading = false;
         if (res.status && res.data) {
-          this.categories = res.data;
-          console.log('✅ Categories loaded:', this.categories.length);
+          this.categoriesData = res.data;
           this.cdr.detectChanges();
         } else {
           this.snackBar.open(res.message || 'Failed to load categories', 'Close', { duration: 3000 });
@@ -323,7 +987,6 @@ export class Products implements OnInit, AfterViewInit {
     });
   }
 
-  // ✅ Load sub-categories only when category is selected
   private loadSubCategories(categoryId: number = 0): void {
     this.subCategoriesLoading = true;
     this.productService.getSubCategories(categoryId).subscribe({
@@ -331,7 +994,6 @@ export class Products implements OnInit, AfterViewInit {
         this.subCategoriesLoading = false;
         if (res.status && res.data) {
           this.subCategories = res.data;
-          console.log('✅ Sub-categories loaded:', this.subCategories.length);
           this.cdr.detectChanges();
         } else {
           this.snackBar.open(res.message || 'Failed to load sub-categories', 'Close', { duration: 3000 });
@@ -348,8 +1010,6 @@ export class Products implements OnInit, AfterViewInit {
 
   private loadSuppliers(): void {
     this.suppliersLoading = true;
-    // If you have a supplier API endpoint
-    // For now, using mock data
     setTimeout(() => {
       this.suppliers = [
         { supplier_id: 1, supplier_name: 'Fresh Farms Pvt Ltd' },
@@ -363,8 +1023,6 @@ export class Products implements OnInit, AfterViewInit {
 
   private loadUnits(): void {
     this.unitsLoading = true;
-    // If you have a unit API endpoint
-    // For now, using mock data
     setTimeout(() => {
       this.units = [
         { unit_id: 1, unit_name: 'Piece' },
@@ -386,8 +1044,6 @@ export class Products implements OnInit, AfterViewInit {
 
   private loadGstRates(): void {
     this.gstRatesLoading = true;
-    // If you have a GST rates API endpoint
-    // For now, using mock data
     setTimeout(() => {
       this.gstPercentages = [
         { gst_rate_id: 1, gst_label: '0% (Exempt)' },
@@ -402,88 +1058,7 @@ export class Products implements OnInit, AfterViewInit {
   }
 
   // ============================================
-  // LOAD PRODUCTS FROM API
-  // ============================================
-
-  private loadProducts(): void {
-    this.isLoading = true;
-    
-    this.productService.getProducts().subscribe({
-      next: (res: any) => {
-        this.isLoading = false;
-        if (res.status && res.data) {
-          // ✅ Ensure product_images and tags are always arrays
-          this.products = res.data.map((p: any) => ({
-            ...p,
-            product_images: p.product_images || [],
-            tags: p.tags || []
-          }));
-          this.filteredProducts = [...this.products];
-          this.totalItems = this.filteredProducts.length;
-          console.log('✅ Products loaded:', this.products.length);
-          this.updateDisplayedData();
-          this.cdr.detectChanges();
-        } else {
-          this.snackBar.open(res.message || 'Failed to load products', 'Close', { duration: 3000 });
-        }
-      },
-      error: (error) => {
-        this.isLoading = false;
-        console.error('Error loading products:', error);
-        this.snackBar.open('Error loading products. Please try again.', 'Close', { duration: 3000 });
-        this.cdr.detectChanges();
-      }
-    });
-  }
-
-  // ============================================
-  // PAGINATION
-  // ============================================
-
-  /**
-   * ✅ Update displayed data with pagination
-   */
-  public updateDisplayedData(): void {
-    if (!this.filteredProducts || this.filteredProducts.length === 0) {
-      this.displayedData = [];
-      this.totalItems = 0;
-      return;
-    }
-
-    // Sort data if sort is available
-    let sortedData = [...this.filteredProducts];
-    if (this.sort) {
-      const sortActive = this.sort.active;
-      const sortDirection = this.sort.direction;
-      
-      if (sortActive && sortDirection) {
-        sortedData = sortedData.sort((a: any, b: any) => {
-          const aValue = a[sortActive];
-          const bValue = b[sortActive];
-          const comparison = aValue < bValue ? -1 : (aValue > bValue ? 1 : 0);
-          return sortDirection === 'asc' ? comparison : -comparison;
-        });
-      }
-    }
-
-    // Apply pagination
-    const startIndex = this.paginator ? this.paginator.pageIndex * this.paginator.pageSize : 0;
-    const pageSize = this.paginator ? this.paginator.pageSize : this.pageSize;
-    const endIndex = Math.min(startIndex + pageSize, sortedData.length);
-    
-    this.displayedData = sortedData.slice(startIndex, endIndex);
-    this.totalItems = sortedData.length;
-    
-    // Update paginator length
-    if (this.paginator) {
-      this.paginator.length = this.totalItems;
-    }
-    
-    this.cdr.detectChanges();
-  }
-
-  // ============================================
-  // PRODUCT FORM OPERATIONS
+  // ADMIN: PRODUCT FORM OPERATIONS
   // ============================================
 
   private getDefaultProduct(): Product {
@@ -543,15 +1118,12 @@ export class Products implements OnInit, AfterViewInit {
     };
   }
 
-  // ✅ Fixed: Get unique code from API response
   private generateProductCode(): void {
     this.productService.getUniqueProductCode().subscribe({
       next: (res: any) => {
         if (res.status && res.uniquecode) {
           this.product.product_code = res.uniquecode;
-          console.log('✅ Unique code generated:', this.product.product_code);
         } else {
-          // Fallback generation
           const prefix = 'PRD';
           const timestamp = Date.now().toString().slice(-6);
           const random = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
@@ -560,7 +1132,6 @@ export class Products implements OnInit, AfterViewInit {
         this.cdr.detectChanges();
       },
       error: () => {
-        // Fallback generation on error
         const prefix = 'PRD';
         const timestamp = Date.now().toString().slice(-6);
         const random = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
@@ -578,18 +1149,16 @@ export class Products implements OnInit, AfterViewInit {
   }
 
   addProduct(): void {
-    console.log('🔄 addProduct called - Loading dropdown data...');
+    if (this.isWarehouseManager) {
+      this.snackBar.open('Warehouse Managers cannot create new products', 'Close', { duration: 3000 });
+      return;
+    }
     
-    // Check if dropdown data is already loaded
     if (!this.isDropdownDataLoaded) {
-      // Show loading state
       this.isLoading = true;
       this.cdr.detectChanges();
-      
-      // Load dropdown data first
       this.loadAllDropdownData();
       
-      // Wait for data to load, then show form
       const checkDataLoaded = setInterval(() => {
         if (!this.categoriesLoading && !this.subCategoriesLoading && 
             !this.suppliersLoading && !this.unitsLoading && !this.gstRatesLoading) {
@@ -615,9 +1184,12 @@ export class Products implements OnInit, AfterViewInit {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  // ✅ Fixed: Ensure product_images and tags are arrays when editing
   editProduct(product: Product): void {
-    console.log('🔄 editProduct called for:', product.product_name);
+    if (this.isWarehouseManager) {
+      this.snackBar.open('Warehouse Managers cannot edit global products', 'Close', { duration: 3000 });
+      return;
+    }
+    
     this.product = { 
       ...product,
       product_images: product.product_images || [],
@@ -630,12 +1202,17 @@ export class Products implements OnInit, AfterViewInit {
   }
 
   deleteProduct(product: Product): void {
+    if (this.isWarehouseManager) {
+      this.snackBar.open('Warehouse Managers cannot delete products', 'Close', { duration: 3000 });
+      return;
+    }
+    
     if (confirm(`Are you sure you want to delete product "${product.product_name}"?`)) {
       const payload = {
-        "product_id" : product.product_id,
-        "modified_by" : this.authService.currentUser()?.userid,
-        "modified_date" : new Date().toISOString()
-      }
+        "product_id": product.product_id,
+        "modified_by": this.authService.currentUser()?.userid,
+        "modified_date": new Date().toISOString()
+      };
       this.productService.deleteProduct(payload).subscribe({
         next: (res: any) => {
           if (res.status) {
@@ -660,10 +1237,15 @@ export class Products implements OnInit, AfterViewInit {
   }
 
   // ============================================
-  // FILTERING
+  // ADMIN: FILTER PRODUCTS
   // ============================================
 
   filterProducts(): void {
+    if (this.isWarehouseManager) {
+      this.applyFilters();
+      return;
+    }
+    
     this.filteredProducts = this.products.filter(product => {
       const matchesSearch = product.product_name.toLowerCase().includes(this.searchQuery.toLowerCase()) ||
                            product.sku.toLowerCase().includes(this.searchQuery.toLowerCase()) ||
@@ -673,7 +1255,6 @@ export class Products implements OnInit, AfterViewInit {
     });
     this.totalItems = this.filteredProducts.length;
     
-    // ✅ Reset paginator to first page
     if (this.paginator) {
       this.paginator.firstPage();
     }
@@ -682,14 +1263,8 @@ export class Products implements OnInit, AfterViewInit {
     this.cdr.detectChanges();
   }
 
-  clearFilters(): void {
-    this.searchQuery = '';
-    this.selectedStatus = 'all';
-    this.filterProducts();
-  }
-
   // ============================================
-  // SECTION TOGGLES
+  // ADMIN: SECTION TOGGLES
   // ============================================
 
   toggleSection(section: string): void {
@@ -698,7 +1273,7 @@ export class Products implements OnInit, AfterViewInit {
   }
 
   // ============================================
-  // FILE UPLOAD
+  // ADMIN: FILE UPLOAD
   // ============================================
 
   onFileChange(event: any): void {
@@ -718,7 +1293,7 @@ export class Products implements OnInit, AfterViewInit {
   }
 
   // ============================================
-  // TAGS MANAGEMENT
+  // ADMIN: TAGS MANAGEMENT
   // ============================================
 
   addTag(tag: string): void {
@@ -735,7 +1310,7 @@ export class Products implements OnInit, AfterViewInit {
   }
 
   // ============================================
-  // FORM VALIDATION
+  // ADMIN: FORM VALIDATION
   // ============================================
 
   validateForm(): boolean {
@@ -769,7 +1344,7 @@ export class Products implements OnInit, AfterViewInit {
   }
 
   // ============================================
-  // PREPARE DATA FOR API
+  // ADMIN: PREPARE DATA FOR API
   // ============================================
 
   private prepareDataForApi(): any {
@@ -827,7 +1402,6 @@ export class Products implements OnInit, AfterViewInit {
       tags: this.product.tags
     };
 
-    // Handle product_images (if any new files)
     const newImages = this.product.product_images.filter(img => img instanceof File);
     if (newImages.length > 0) {
       data.product_images = newImages;
@@ -837,10 +1411,15 @@ export class Products implements OnInit, AfterViewInit {
   }
 
   // ============================================
-  // SAVE OPERATIONS (WITH API)
+  // ADMIN: SAVE OPERATIONS
   // ============================================
 
   onSave(): void {
+    if (this.isWarehouseManager) {
+      this.snackBar.open('Warehouse Managers cannot create or edit global products', 'Close', { duration: 3000 });
+      return;
+    }
+    
     if (!this.validateForm()) {
       return;
     }
@@ -916,6 +1495,11 @@ export class Products implements OnInit, AfterViewInit {
   }
 
   onSaveAndAddNew(): void {
+    if (this.isWarehouseManager) {
+      this.snackBar.open('Warehouse Managers cannot create products', 'Close', { duration: 3000 });
+      return;
+    }
+    
     if (!this.validateForm()) {
       return;
     }
@@ -958,7 +1542,7 @@ export class Products implements OnInit, AfterViewInit {
   }
 
   // ============================================
-  // UTILITY METHODS
+  // ADMIN: UTILITY METHODS
   // ============================================
 
   resetForm(): void {
@@ -991,25 +1575,18 @@ export class Products implements OnInit, AfterViewInit {
     return image as string;
   }
 
-  getStatusClass(status: string): string {
-    return status === 'active' ? 'status-active' : 'status-inactive';
-  }
-
-  // ✅ Fixed: Handle null/undefined properly
   getCategoryName(id: number | null | undefined): string {
     if (!id) return 'None';
-    const category = this.categories.find(c => c.category_id === id);
+    const category = this.categoriesData.find(c => c.category_id === id);
     return category ? category.category_name : 'Unknown';
   }
 
-  // ✅ Fixed: Handle null/undefined properly
   getSubCategoryName(id: number | null | undefined): string {
     if (!id) return 'None';
     const subCategory = this.subCategories.find(s => s.category_id === id);
     return subCategory ? subCategory.category_name : 'Unknown';
   }
 
-  // ✅ Fixed: Handle null/undefined properly
   getSupplierName(id: number | null | undefined): string {
     if (!id) return 'None';
     const supplier = this.suppliers.find(s => s.supplier_id === id);
@@ -1033,14 +1610,12 @@ export class Products implements OnInit, AfterViewInit {
   }
 
   // ============================================
-  // LOAD SUB-CATEGORIES BY CATEGORY
+  // ADMIN: LOAD SUB-CATEGORIES BY CATEGORY
   // ============================================
 
-  // ✅ Fixed: Load sub-categories only when category is selected
   onCategoryChange(): void {
     if (this.product.category_id) {
       this.subCategoriesLoading = true;
-      // Reset sub-category selection
       this.product.sub_category_id = null;
       this.cdr.detectChanges();
       
@@ -1049,7 +1624,6 @@ export class Products implements OnInit, AfterViewInit {
           this.subCategoriesLoading = false;
           if (res.status && res.data) {
             this.subCategories = res.data;
-            console.log('✅ Sub-categories loaded for category:', this.product.category_id);
             this.cdr.detectChanges();
           } else {
             this.subCategories = [];
@@ -1069,5 +1643,25 @@ export class Products implements OnInit, AfterViewInit {
       this.product.sub_category_id = null;
       this.cdr.detectChanges();
     }
+  }
+
+  // ============================================
+  // REFRESH
+  // ============================================
+  
+  refresh(): void {
+    if (this.isWarehouseManager) {
+      this.loadWarehouseProducts();
+    } else {
+      this.loadProducts();
+    }
+  }
+
+  // ============================================
+  // NAVIGATION
+  // ============================================
+  
+  goBack(): void {
+    this.router.navigate(['/home']);
   }
 }

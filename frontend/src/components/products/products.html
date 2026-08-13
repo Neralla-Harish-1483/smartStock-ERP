@@ -3,9 +3,275 @@
   <div class="product-card">
     
     <!-- ==========================================
-         VIEW: LIST
+         VIEW: LIST (Role 5 - Warehouse Manager)
          ========================================== -->
-    <ng-container *ngIf="viewMode === 'list'">
+    <ng-container *ngIf="viewMode === 'list' && isWarehouseManager">
+      <!-- Page Header -->
+      <div class="page-header list-header">
+        <div class="header-left">
+          <div>
+            <h1>Product Management</h1>
+            <p class="breadcrumb">Manage products in your warehouse</p>
+          </div>
+        </div>
+        <div class="header-right">
+          <button mat-raised-button (click)="openAddProductsModal()" class="action-btn">
+            <mat-icon>add</mat-icon>
+            Add Products
+          </button>
+          <button mat-stroked-button (click)="refresh()" class="action-btn">
+            <mat-icon>refresh</mat-icon>
+          </button>
+        </div>
+      </div>
+
+      <!-- Stats Cards -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-icon" style="background: #ebf5ff; color: #3b82f6;">
+            <mat-icon>inventory_2</mat-icon>
+          </div>
+          <div class="stat-info">
+            <span class="stat-value">{{ stats.total }}</span>
+            <span class="stat-label">Total Products</span>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon" style="background: #dcfce7; color: #22c55e;">
+            <mat-icon>check_circle</mat-icon>
+          </div>
+          <div class="stat-info">
+            <span class="stat-value">{{ stats.active }}</span>
+            <span class="stat-label">Active</span>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon" style="background: #fee2e2; color: #ef4444;">
+            <mat-icon>cancel</mat-icon>
+          </div>
+          <div class="stat-info">
+            <span class="stat-value">{{ stats.inactive }}</span>
+            <span class="stat-label">Inactive</span>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon" style="background: #fef3c7; color: #f59e0b;">
+            <mat-icon>warning</mat-icon>
+          </div>
+          <div class="stat-info">
+            <span class="stat-value">{{ stats.lowStock }}</span>
+            <span class="stat-label">Low Stock</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filters -->
+      <div class="filters-section">
+        <div class="filters-row">
+          <div class="search-box">
+            <mat-icon>search</mat-icon>
+            <input
+              type="text"
+              [(ngModel)]="searchQuery"
+              (ngModelChange)="applyFilters()"
+              placeholder="Search products by name, SKU, brand..."
+              class="search-input"
+            />
+          </div>
+          <div class="filter-group">
+            <select
+              [(ngModel)]="selectedStatus"
+              (ngModelChange)="applyFilters()"
+              class="filter-select"
+            >
+              <option value="all">All Status</option>
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+            </select>
+            <select
+              [(ngModel)]="selectedBrand"
+              (ngModelChange)="applyFilters()"
+              class="filter-select"
+              *ngIf="brands.length > 0"
+            >
+              <option value="all">All Brands</option>
+              <option *ngFor="let brand of brands" [value]="brand">{{ brand }}</option>
+            </select>
+            <select
+              [(ngModel)]="selectedCategory"
+              (ngModelChange)="applyFilters()"
+              class="filter-select"
+              *ngIf="categories.length > 0"
+            >
+              <option value="all">All Categories</option>
+              <option *ngFor="let category of categories" [value]="category">{{ category }}</option>
+            </select>
+            <button class="clear-btn" (click)="clearFilters()" *ngIf="searchQuery || selectedStatus !== 'all' || selectedBrand !== 'all' || selectedCategory !== 'all'">
+              <mat-icon>close</mat-icon>
+              Clear
+            </button>
+          </div>
+        </div>
+        <div class="stats-info">
+          <span>Showing {{ displayedData?.length || 0 }} of {{ totalItems || 0 }} products</span>
+          <span class="selected-info" *ngIf="getSelectedCount() > 0">
+            | {{ getSelectedCount() }} selected
+          </span>
+        </div>
+      </div>
+
+      <!-- Bulk Actions -->
+      <div class="bulk-actions" *ngIf="getSelectedCount() > 0">
+        <span class="selected-count">{{ getSelectedCount() }} products selected</span>
+        <button mat-raised-button color="warn" class="action-btn" (click)="openDeactivateModal()">
+          <mat-icon>block</mat-icon>
+          Deactivate Selected
+        </button>
+      </div>
+
+      <!-- Table -->
+      <div class="table-container">
+        <div class="table-wrapper">
+          <table mat-table [dataSource]="displayedData" matSort class="product-table">
+            
+            <!-- Select Column -->
+            <ng-container matColumnDef="select">
+              <th mat-header-cell *matHeaderCellDef>
+                <mat-checkbox 
+                  [checked]="selectAll" 
+                  (change)="toggleSelectAll()"
+                  color="primary"
+                ></mat-checkbox>
+              </th>
+              <td mat-cell *matCellDef="let product">
+                <mat-checkbox 
+                  [checked]="isSelected(product)" 
+                  (change)="toggleSelect(product)"
+                  [disabled]="!product.is_active"
+                  color="primary"
+                ></mat-checkbox>
+              </td>
+            </ng-container>
+
+            <!-- S.No Column -->
+            <ng-container matColumnDef="sno">
+              <th mat-header-cell *matHeaderCellDef mat-sort-header>#</th>
+              <td mat-cell *matCellDef="let product; let i = index">
+                {{ (paginator ? paginator.pageIndex * paginator.pageSize : 0) + i + 1 }}
+              </td>
+            </ng-container>
+
+            <!-- Product Name Column -->
+            <ng-container matColumnDef="product_name">
+              <th mat-header-cell *matHeaderCellDef mat-sort-header>Product Name</th>
+              <td mat-cell *matCellDef="let product" class="product-name-cell">
+                <div class="product-name-wrapper">
+                  <span class="product-name">{{ product.product_name || '' }}</span>
+                  <span class="product-code">{{ product.product_code }}</span>
+                </div>
+              </td>
+            </ng-container>
+
+            <!-- SKU Column -->
+            <ng-container matColumnDef="sku">
+              <th mat-header-cell *matHeaderCellDef mat-sort-header>SKU</th>
+              <td mat-cell *matCellDef="let product">
+                <span class="sku-badge">{{ product.sku || '' }}</span>
+              </td>
+            </ng-container>
+
+            <!-- Brand Column -->
+            <ng-container matColumnDef="brand">
+              <th mat-header-cell *matHeaderCellDef mat-sort-header>Brand</th>
+              <td mat-cell *matCellDef="let product">{{ product.brand || 'N/A' }}</td>
+            </ng-container>
+
+            <!-- Category Column -->
+            <ng-container matColumnDef="category_name">
+              <th mat-header-cell *matHeaderCellDef mat-sort-header>Category</th>
+              <td mat-cell *matCellDef="let product">{{ product.category_name || 'N/A' }}</td>
+            </ng-container>
+
+            <!-- Stock Column -->
+            <ng-container matColumnDef="stock">
+              <th mat-header-cell *matHeaderCellDef mat-sort-header>Stock</th>
+              <td mat-cell *matCellDef="let product">
+                <span class="stock-count" [class.low-stock]="product.stock_quantity <= (product.reorder_level || 0)">
+                  {{ product.stock_quantity || 0 }}
+                </span>
+                <span class="reorder-hint" *ngIf="product.reorder_level">
+                  (Min: {{ product.reorder_level }})
+                </span>
+              </td>
+            </ng-container>
+
+            <!-- Status Column -->
+            <ng-container matColumnDef="status">
+              <th mat-header-cell *matHeaderCellDef mat-sort-header>Status</th>
+              <td mat-cell *matCellDef="let product">
+                <span class="status-badge" [class]="getStatusClass(product)">
+                  {{ getStatusLabel(product) }}
+                </span>
+              </td>
+            </ng-container>
+
+            <!-- Actions Column -->
+            <ng-container matColumnDef="actions">
+              <th mat-header-cell *matHeaderCellDef class="actions-header">Actions</th>
+              <td mat-cell *matCellDef="let product" class="actions-cell">
+                <button mat-icon-button class="action-icon view" (click)="viewProduct(product)" matTooltip="View Product">
+                  <mat-icon>visibility</mat-icon>
+                </button>
+                <button mat-icon-button class="action-icon" 
+                        [class.toggle-on]="product.is_active" 
+                        [class.toggle-off]="!product.is_active"
+                        (click)="toggleProductStatus(product)" 
+                        [matTooltip]="product.is_active ? 'Deactivate' : 'Activate'">
+                  <mat-icon>{{ product.is_active ? 'toggle_on' : 'toggle_off' }}</mat-icon>
+                </button>
+              </td>
+            </ng-container>
+
+            <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+            <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
+          </table>
+
+          <!-- Loading State -->
+          <div *ngIf="isLoading" class="loading-overlay">
+            <mat-spinner diameter="40"></mat-spinner>
+            <span>Loading products...</span>
+          </div>
+
+          <!-- Empty State -->
+          <div *ngIf="!isLoading && displayedData?.length === 0" class="empty-state">
+            <mat-icon>inventory_2</mat-icon>
+            <p>No products found in this warehouse</p>
+            <span>Click "Add Products" to assign products to your warehouse</span>
+            <button mat-raised-button color="primary" (click)="openAddProductsModal()" class="empty-action-btn">
+              <mat-icon>add</mat-icon>
+              Add Products
+            </button>
+          </div>
+        </div>
+
+        <!-- Paginator -->
+        <mat-paginator
+          [length]="totalItems || 0"
+          [pageSize]="pageSize"
+          [pageSizeOptions]="pageSizeOptions"
+          showFirstLastButtons
+          (page)="updateDisplayedData()"
+          aria-label="Select page of products"
+          class="custom-paginator"
+        >
+        </mat-paginator>
+      </div>
+    </ng-container>
+
+    <!-- ==========================================
+         VIEW: LIST (Admin - Global Products)
+         ========================================== -->
+    <ng-container *ngIf="viewMode === 'list' && !isWarehouseManager">
       <!-- Page Header -->
       <div class="page-header list-header">
         <div class="header-left">
@@ -166,7 +432,7 @@
           </div>
         </div>
 
-        <!-- ✅ Paginator -->
+        <!-- Paginator -->
         <mat-paginator
           [length]="totalItems || 0"
           [pageSize]="pageSize"
@@ -181,9 +447,9 @@
     </ng-container>
 
     <!-- ==========================================
-         VIEW: ADD / EDIT
+         VIEW: ADD / EDIT (Admin Only)
          ========================================== -->
-    <ng-container *ngIf="viewMode === 'add' || viewMode === 'edit'">
+    <ng-container *ngIf="(viewMode === 'add' || viewMode === 'edit') && !isWarehouseManager">
       <!-- Page Header -->
       <div class="page-header">
         <div class="header-left">
@@ -267,7 +533,7 @@
                 <mat-label>Category</mat-label>
                 <mat-select [(ngModel)]="product.category_id" required (selectionChange)="onCategoryChange()">
                   <mat-option [value]="null">None</mat-option>
-                  <mat-option *ngFor="let category of categories" [value]="category.category_id">
+                  <mat-option *ngFor="let category of categoriesData" [value]="category.category_id">
                     {{ category.category_name }}
                   </mat-option>
                 </mat-select>
@@ -342,7 +608,6 @@
           </mat-card-content>
         </mat-card>
 
-        <!-- REST OF THE FORM SECTIONS (Sections 2-8 remain the same) -->
         <!-- SECTION 2: PRODUCT SPECIFICATIONS -->
         <mat-card class="form-section-card">
           <mat-card-header>
@@ -354,7 +619,6 @@
           </mat-card-header>
           <mat-card-content *ngIf="sectionsExpanded.specifications">
             <div class="form-grid">
-              <!-- Unit, Weight, Weight Unit -->
               <mat-form-field appearance="outline" class="grid-col">
                 <mat-label>Unit of Measure</mat-label>
                 <mat-select [(ngModel)]="product.unit">
@@ -383,7 +647,6 @@
                 <mat-icon matPrefix>straighten</mat-icon>
               </mat-form-field>
 
-              <!-- Length, Width, Height -->
               <mat-form-field appearance="outline" class="grid-col">
                 <mat-label>Length (cm)</mat-label>
                 <input matInput type="number" [(ngModel)]="product.length" placeholder="Enter length" min="0" step="0.1" />
@@ -402,7 +665,6 @@
                 <mat-icon matPrefix>straighten</mat-icon>
               </mat-form-field>
 
-              <!-- Color, Size, Manufacturer -->
               <mat-form-field appearance="outline" class="grid-col">
                 <mat-label>Color</mat-label>
                 <input matInput [(ngModel)]="product.color" placeholder="Enter color" />
@@ -430,7 +692,6 @@
                 <mat-icon matPrefix>factory</mat-icon>
               </mat-form-field>
 
-              <!-- Country of Origin - Full Width -->
               <mat-form-field appearance="outline" class="full-width">
                 <mat-label>Country of Origin</mat-label>
                 <mat-select [(ngModel)]="product.country_of_origin">
@@ -461,7 +722,6 @@
           </mat-card-header>
           <mat-card-content *ngIf="sectionsExpanded.inventorySettings">
             <div class="form-grid">
-              <!-- Opening Stock, Minimum Stock, Maximum Stock -->
               <mat-form-field appearance="outline" class="grid-col">
                 <mat-label>Opening Stock</mat-label>
                 <input matInput type="number" [(ngModel)]="product.opening_stock" placeholder="Enter opening stock" min="0" />
@@ -483,7 +743,6 @@
                 <mat-hint>Highest stock level allowed</mat-hint>
               </mat-form-field>
 
-              <!-- Reorder Level, Reorder Quantity -->
               <mat-form-field appearance="outline" class="grid-col">
                 <mat-label>Reorder Level</mat-label>
                 <input matInput type="number" [(ngModel)]="product.reorder_level" placeholder="Enter reorder level" min="0" />
@@ -498,7 +757,6 @@
                 <mat-hint>Quantity to reorder</mat-hint>
               </mat-form-field>
 
-              <!-- Checkboxes - Full Width -->
               <div class="full-width">
                 <div class="checkbox-grid">
                   <mat-checkbox [(ngModel)]="product.barcode_required" color="primary">
@@ -533,7 +791,6 @@
           </mat-card-header>
           <mat-card-content *ngIf="sectionsExpanded.pricingInfo">
             <div class="form-grid">
-              <!-- Purchase Price, Selling Price, MRP -->
               <mat-form-field appearance="outline" class="grid-col">
                 <mat-label>Purchase Price</mat-label>
                 <input matInput type="number" [(ngModel)]="product.purchase_price" placeholder="Enter purchase price" min="0" step="0.01" />
@@ -555,7 +812,6 @@
                 <mat-hint>Maximum Retail Price</mat-hint>
               </mat-form-field>
 
-              <!-- Discount, Currency -->
               <mat-form-field appearance="outline" class="grid-col">
                 <mat-label>Discount (%)</mat-label>
                 <input matInput type="number" [(ngModel)]="product.discount_percentage" placeholder="Enter discount %" min="0" max="100" step="0.1" (change)="calculateDiscount()" />
@@ -595,7 +851,6 @@
           </mat-card-header>
           <mat-card-content *ngIf="sectionsExpanded.taxInfo">
             <div class="form-grid">
-              <!-- GST Applicable, GST Percentage -->
               <mat-form-field appearance="outline" class="grid-col">
                 <mat-label>GST Applicable</mat-label>
                 <mat-select [(ngModel)]="product.gst_applicable">
@@ -616,7 +871,6 @@
                 <mat-hint>Required when GST is applicable</mat-hint>
               </mat-form-field>
 
-              <!-- HSN Code, Tax Inclusive -->
               <mat-form-field appearance="outline" class="grid-col">
                 <mat-label>HSN Code</mat-label>
                 <input matInput [(ngModel)]="product.hsn_code" placeholder="Enter HSN code" />
@@ -645,7 +899,6 @@
           </mat-card-header>
           <mat-card-content *ngIf="sectionsExpanded.supplierInfo">
             <div class="form-grid">
-              <!-- Supplier, Supplier Product Code, Lead Time -->
               <mat-form-field appearance="outline" class="grid-col">
                 <mat-label>Supplier</mat-label>
                 <mat-select [(ngModel)]="product.supplier_id">
@@ -719,7 +972,6 @@
           </mat-card-header>
           <mat-card-content *ngIf="sectionsExpanded.additionalInfo">
             <div class="form-grid">
-              <!-- Search Keywords, Display Order -->
               <mat-form-field appearance="outline" class="grid-col">
                 <mat-label>Search Keywords</mat-label>
                 <input matInput [(ngModel)]="product.search_keywords" placeholder="Enter search keywords" />
@@ -734,14 +986,12 @@
                 <mat-hint>Lower number appears first</mat-hint>
               </mat-form-field>
 
-              <!-- Remarks - Full Width -->
               <mat-form-field appearance="outline" class="full-width">
                 <mat-label>Remarks</mat-label>
                 <textarea matInput [(ngModel)]="product.remarks" placeholder="Enter additional remarks..." rows="2"></textarea>
                 <mat-icon matPrefix>comment</mat-icon>
               </mat-form-field>
 
-              <!-- Tags - Full Width -->
               <div class="full-width">
                 <label class="field-label">Tags</label>
                 <div class="tags-container">
@@ -818,6 +1068,137 @@
         </mat-card>
       </div>
     </ng-container>
+
+    <!-- ==========================================
+         ADD PRODUCTS MODAL (Role 5)
+         ========================================== -->
+    <div class="modal-overlay" *ngIf="showAddModal" (click)="closeAddModal()">
+      <div class="modal-content" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+          <h2>
+            <mat-icon>add</mat-icon>
+            Add Products to {{ warehouse?.warehouse_name || 'Warehouse' }}
+          </h2>
+          <button class="close-btn" (click)="closeAddModal()">
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+
+        <div class="modal-body">
+          <!-- Search & Filters -->
+          <div class="add-modal-filters">
+            <div class="search-box">
+              <mat-icon>search</mat-icon>
+              <input
+                type="text"
+                [(ngModel)]="addModalSearch"
+                (ngModelChange)="filterAvailableProducts()"
+                placeholder="Search by name, SKU, barcode..."
+                class="search-input"
+              />
+            </div>
+            <select [(ngModel)]="addModalBrand" (ngModelChange)="filterAvailableProducts()" class="filter-select" *ngIf="brands.length > 0">
+              <option value="all">All Brands</option>
+              <option *ngFor="let brand of brands" [value]="brand">{{ brand }}</option>
+            </select>
+            <select [(ngModel)]="addModalCategory" (ngModelChange)="filterAvailableProducts()" class="filter-select" *ngIf="categories.length > 0">
+              <option value="all">All Categories</option>
+              <option *ngFor="let category of categories" [value]="category">{{ category }}</option>
+            </select>
+          </div>
+
+          <!-- Available Products List -->
+          <div class="available-products-list">
+            <div class="list-header">
+              <label class="select-all-label">
+                <mat-checkbox 
+                  [checked]="selectAllAvailable" 
+                  (change)="toggleSelectAllAvailable()"
+                  color="primary"
+                ></mat-checkbox>
+                Select All
+              </label>
+              <span class="count">{{ filteredAvailableProducts.length }} products available</span>
+            </div>
+
+            <div class="product-items">
+              <div class="product-item" *ngFor="let product of filteredAvailableProducts">
+                <label class="product-checkbox">
+                  <mat-checkbox 
+                    [checked]="isAvailableSelected(product)" 
+                    (change)="toggleSelectAvailable(product)"
+                    color="primary"
+                  ></mat-checkbox>
+                  <div class="product-info">
+                    <span class="product-name">{{ product.product_name }}</span>
+                    <span class="product-sku">SKU: {{ product.sku }}</span>
+                    <span class="product-brand">{{ product.brand || 'N/A' }}</span>
+                    <span class="product-category">{{ product.category_name }}</span>
+                    <span class="product-price">{{ product.currency || '₹' }}{{ product.selling_price?.toFixed(2) || '0.00' }}</span>
+                  </div>
+                </label>
+              </div>
+              <div *ngIf="filteredAvailableProducts.length === 0" class="empty-state-small">
+                <mat-icon>check_circle</mat-icon>
+                <p>All products are already assigned to this warehouse</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <span class="selection-count" *ngIf="selectedAvailableProducts.size > 0">
+            {{ selectedAvailableProducts.size }} products selected
+          </span>
+          <button mat-stroked-button (click)="closeAddModal()">Cancel</button>
+          <button mat-raised-button color="primary" (click)="addSelectedProducts()" [disabled]="selectedAvailableProducts.size === 0 || isAddingProducts">
+            <mat-icon>{{ isAddingProducts ? 'hourglass_empty' : 'add' }}</mat-icon>
+            {{ isAddingProducts ? 'Adding...' : 'Add Selected Products' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==========================================
+         DEACTIVATE CONFIRMATION MODAL (Role 5)
+         ========================================== -->
+    <div class="modal-overlay" *ngIf="showDeactivateModal" (click)="closeDeactivateModal()">
+      <div class="modal-content confirm-modal" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+          <h2>
+            <mat-icon color="warn">warning</mat-icon>
+            Deactivate Products?
+          </h2>
+          <button class="close-btn" (click)="closeDeactivateModal()">
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+
+        <div class="modal-body">
+          <div class="confirm-icon warning-icon">
+            <mat-icon>warning</mat-icon>
+          </div>
+          <h3>Are you sure you want to deactivate {{ productsToDeactivate.length }} selected products?</h3>
+          <p>These products will no longer be available in this warehouse.</p>
+          
+          <div class="product-list-confirm" *ngIf="productsToDeactivate.length > 0">
+            <div class="product-item-confirm" *ngFor="let product of productsToDeactivate">
+              <mat-icon>inventory_2</mat-icon>
+              <span>{{ product.product_name }}</span>
+              <span class="sku">({{ product.sku }})</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button mat-stroked-button (click)="closeDeactivateModal()">Cancel</button>
+          <button mat-raised-button color="warn" (click)="confirmDeactivate()" [disabled]="isDeactivating">
+            <mat-icon>{{ isDeactivating ? 'hourglass_empty' : 'block' }}</mat-icon>
+            {{ isDeactivating ? 'Processing...' : 'Deactivate' }}
+          </button>
+        </div>
+      </div>
+    </div>
     
   </div>
 </div>
