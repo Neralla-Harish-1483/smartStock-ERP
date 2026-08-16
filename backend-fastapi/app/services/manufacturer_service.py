@@ -105,6 +105,9 @@ def get_all_manufacturers(db: Session):
             "message": str(e)
         }
 
+
+
+
 def get_manu_based_on_id(manufacturer_id: int, db: Session):
 
     try:
@@ -958,4 +961,18 @@ def delete_manufacturer(
         return {
             "status": False,
             "message": str(e)
+        }
+
+def get_all_manufacturers_for_approvals(db: Session):
+
+    manufacturers = (db.query(TManufacturers).filter(TManufacturers.is_deleted == False).all())
+    try:
+        return {
+            "status" : True,
+            "data" : manufacturers
+        }
+    except Exception as e:
+        return {
+            "status" : False,
+            "message" : str(e)
         }

@@ -47,4 +47,7 @@ export class ManufacturerServices{
     deleteManufacturer(payload:any){
         return this.api.put("/deletemanufacturer",payload)
     }
+    getallforapprovals(){
+        return this.api.get("/getall")
+    }
 }

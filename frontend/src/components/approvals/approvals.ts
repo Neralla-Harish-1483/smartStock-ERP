@@ -7,6 +7,7 @@ import { GetLoginFromTokenService } from '../../services/auth.service';
 import { StoreService } from '../../services/stores/store_service';
 import { WarehouseService } from '../../services/warehouses/warehouses';
 import { ApprovalService } from '../../services/approvals/approvals';
+import { ManufacturerServices } from '../../services/manufacturer/manufacturer';
 
 export interface TimelineEvent {
   date: string;
@@ -18,13 +19,16 @@ export interface TimelineEvent {
 export interface ApprovalRequest {
   request_id: number;
   request_number: string;
-  request_type: 'warehouse' | 'store' | 'supplier';
+  request_type: 'warehouse' | 'store' | 'supplier' | 'manufacturer';
   warehouse_name?: string;
   store_name?: string;
   supplier_name?: string;
+  manufacturer_name?: string;
+  manufacturer_type?: string;
   warehouse_id?: number;
   store_id?: number;
   supplier_id?: number;
+  manufacturer_id?: number;
   requested_by: string;
   requested_by_id: number;
   requested_date: string;
@@ -44,6 +48,8 @@ export interface ApprovalRequest {
   state?: string;
   country?: string;
   justification?: string;
+  business_name?: string;
+  website?: string;
   // Store Request Specific Fields
   expected_opening_date?: string;
   operating_hours?: string;
@@ -52,7 +58,6 @@ export interface ApprovalRequest {
   longitude?: string;
   // Supplier Request Specific Fields
   supplier_type?: string;
-  business_name?: string;
   gst_number?: string;
   pan_number?: string;
   bank_name?: string;
@@ -92,7 +97,7 @@ export class Approvals implements OnInit {
   isActionLoading: boolean = false;
   searchTerm: string = '';
   filterType: string = 'all';
-  filterStatus: string = 'all';
+  filterStatus: string = 'Submitted';
   filterWarehouse: string = 'all';
   filterRequestedBy: string = 'all';
   dateFrom: string = '';
@@ -113,6 +118,7 @@ export class Approvals implements OnInit {
   warehouseCount: number = 0;
   storeCount: number = 0;
   supplierCount: number = 0;
+  manufacturerCount: number = 0;
   
   // Pagination
   pageSize: number = 10;
@@ -189,6 +195,7 @@ export class Approvals implements OnInit {
     private storeService: StoreService,
     private warehouseService: WarehouseService,
     private approvalService: ApprovalService,
+    private manufacturerService: ManufacturerServices,
   ) {
     this.initConfirmRemarksForm();
     this.Math = Math;
@@ -206,60 +213,78 @@ export class Approvals implements OnInit {
     });
   }
 
- loadRequests(): void {
-  this.isLoading = true;
-  const currentUser = this.authService.currentUser();
-  const userId = currentUser?.userid;
-  
-  // If userId is undefined, don't make the API calls
-  if (!userId) {
-    this.snackBar.open('User not authenticated', 'Close', { duration: 3000 });
-    this.isLoading = false;
-    return;
-  }
-  
-  // Load Store Requests
-  this.storeService.storerequest(userId).subscribe({
-    next: (storeRes: any) => {
-      let storeRequests: ApprovalRequest[] = [];
-      let supplierRequests: ApprovalRequest[] = [];
-      
-      if (storeRes.status && storeRes.data) {
-        storeRequests = this.mapStoreRequests(storeRes.data);
-      }
-      
-      // Load Supplier Requests using warehouseService
-      this.warehouseService.getSupplierRequests(userId).subscribe({
-        next: (supplierRes: any) => {
-          if (supplierRes.status && supplierRes.data) {
-            supplierRequests = this.mapSupplierRequests(supplierRes.data);
-          }
-          
-          // Merge all requests
-          this.requests = [...storeRequests, ...supplierRequests];
-          this.updateStats();
-          this.applyFilters();
-          this.isLoading = false;
-          this.cdr.detectChanges();
-        },
-        error: (error) => {
-          console.error('Error loading supplier requests:', error);
-          // Still show store requests if supplier fails
-          this.requests = [...storeRequests];
-          this.updateStats();
-          this.applyFilters();
-          this.isLoading = false;
-          this.cdr.detectChanges();
-        }
-      });
-    },
-    error: (error) => {
-      console.error('Error loading store requests:', error);
-      this.snackBar.open('Error loading requests', 'Close', { duration: 3000 });
+  loadRequests(): void {
+    this.isLoading = true;
+    const currentUser = this.authService.currentUser();
+    const userId = currentUser?.userid;
+    
+    if (!userId) {
+      this.snackBar.open('User not authenticated', 'Close', { duration: 3000 });
       this.isLoading = false;
+      return;
     }
-  });
-}
+    
+    // Load Store Requests
+    this.storeService.storerequest(userId).subscribe({
+      next: (storeRes: any) => {
+        let storeRequests: ApprovalRequest[] = [];
+        let supplierRequests: ApprovalRequest[] = [];
+        let manufacturerRequests: ApprovalRequest[] = [];
+        
+        if (storeRes.status && storeRes.data) {
+          storeRequests = this.mapStoreRequests(storeRes.data);
+        }
+        
+        // Load Supplier Requests
+        this.warehouseService.getSupplierRequests(userId).subscribe({
+          next: (supplierRes: any) => {
+            if (supplierRes.status && supplierRes.data) {
+              supplierRequests = this.mapSupplierRequests(supplierRes.data);
+            }
+            
+            // Load Manufacturer Requests
+            this.manufacturerService.getallforapprovals().subscribe({
+              next: (manufacturerRes: any) => {
+                if (manufacturerRes.status && manufacturerRes.data) {
+                  manufacturerRequests = this.mapManufacturerRequests(manufacturerRes.data);
+                }
+                
+                // Merge all requests
+                this.requests = [...storeRequests, ...supplierRequests, ...manufacturerRequests];
+                this.updateStats();
+                this.applyFilters();
+                this.isLoading = false;
+                this.cdr.detectChanges();
+              },
+              error: (error) => {
+                console.error('Error loading manufacturer requests:', error);
+                // Still show other requests if manufacturer fails
+                this.requests = [...storeRequests, ...supplierRequests];
+                this.updateStats();
+                this.applyFilters();
+                this.isLoading = false;
+                this.cdr.detectChanges();
+              }
+            });
+          },
+          error: (error) => {
+            console.error('Error loading supplier requests:', error);
+            // Still show store requests if supplier fails
+            this.requests = [...storeRequests];
+            this.updateStats();
+            this.applyFilters();
+            this.isLoading = false;
+            this.cdr.detectChanges();
+          }
+        });
+      },
+      error: (error) => {
+        console.error('Error loading store requests:', error);
+        this.snackBar.open('Error loading requests', 'Close', { duration: 3000 });
+        this.isLoading = false;
+      }
+    });
+  }
 
   mapStoreRequests(apiData: any[]): ApprovalRequest[] {
     return apiData.map((item: any) => {
@@ -389,11 +414,63 @@ export class Approvals implements OnInit {
     });
   }
 
+  mapManufacturerRequests(apiData: any[]): ApprovalRequest[] {
+    return apiData.map((item: any) => {
+      const status = this.statusMap[item.request_status] || 'Draft';
+      const createdDate = new Date(item.created_date);
+      const today = new Date();
+      const daysWaiting = Math.floor((today.getTime() - createdDate.getTime()) / (1000 * 60 * 60 * 24));
+      
+      let priority: 'Normal' | 'High' | 'Critical' = 'Normal';
+      if (daysWaiting > 5) priority = 'Critical';
+      else if (daysWaiting > 3) priority = 'High';
+      
+      const timeline: TimelineEvent[] = [
+        {
+          date: item.created_date,
+          status: status,
+          description: `Manufacturer request created by ${item.contact_person || 'User'}`,
+          user: item.requested_by ? `User ${item.requested_by}` : 'System'
+        }
+      ];
+
+      return {
+        request_id: item.manufacturer_id,
+        request_number: item.manufacturer_code || `MFG-${String(item.manufacturer_id).padStart(6, '0')}`,
+        request_type: 'manufacturer',
+        manufacturer_name: item.manufacturer_name || 'New Manufacturer',
+        manufacturer_type: item.manufacturer_type,
+        manufacturer_id: item.manufacturer_id,
+        requested_by: item.contact_person || 'Unknown',
+        requested_by_id: item.requested_by || item.created_by || 0,
+        requested_date: item.created_date,
+        status: status,
+        priority: priority,
+        days_waiting: daysWaiting,
+        remarks: item.admin_remarks || item.remarks || undefined,
+        timeline: timeline,
+        contact_person: item.contact_person,
+        contact_number: item.contact_number,
+        pincode: item.pincode,
+        email: item.email,
+        address_line1: item.address,
+        address_line2: item.area,
+        city: item.city,
+        state: item.state,
+        country: item.country,
+        business_name: item.business_name,
+        website: item.website,
+        justification: item.description || item.justification,
+        gst_number: item.gst_number,
+        pan_number: item.pan_number
+      };
+    });
+  }
+
   loadWarehouses(): void {
     const currentUser = this.authService.currentUser();
     const userId = currentUser?.userid;
     
-    // Only call if userId exists
     if (userId) {
       this.warehouseService.getWarehouseDetails(userId).subscribe({
         next: (res: any) => {
@@ -429,6 +506,7 @@ export class Approvals implements OnInit {
     this.warehouseCount = this.requests.filter(r => r.request_type === 'warehouse').length;
     this.storeCount = this.requests.filter(r => r.request_type === 'store').length;
     this.supplierCount = this.requests.filter(r => r.request_type === 'supplier').length;
+    this.manufacturerCount = this.requests.filter(r => r.request_type === 'manufacturer').length;
     
     const today = new Date().toDateString();
     
@@ -463,6 +541,8 @@ export class Approvals implements OnInit {
       filtered = filtered.filter(r => r.request_type === 'store');
     } else if (this.activeTab === 'supplier') {
       filtered = filtered.filter(r => r.request_type === 'supplier');
+    } else if (this.activeTab === 'manufacturer') {
+      filtered = filtered.filter(r => r.request_type === 'manufacturer');
     }
     
     // Search filter
@@ -473,6 +553,7 @@ export class Approvals implements OnInit {
         (r.store_name && r.store_name.toLowerCase().includes(term)) ||
         (r.warehouse_name && r.warehouse_name.toLowerCase().includes(term)) ||
         (r.supplier_name && r.supplier_name.toLowerCase().includes(term)) ||
+        (r.manufacturer_name && r.manufacturer_name.toLowerCase().includes(term)) ||
         r.requested_by.toLowerCase().includes(term) ||
         (r.contact_person && r.contact_person.toLowerCase().includes(term)) ||
         (r.city && r.city.toLowerCase().includes(term))
@@ -536,7 +617,7 @@ export class Approvals implements OnInit {
   resetFilters(): void {
     this.searchTerm = '';
     this.filterType = 'all';
-    this.filterStatus = 'all';
+    this.filterStatus = 'Submitted';
     this.filterWarehouse = 'all';
     this.filterRequestedBy = 'all';
     this.dateFrom = '';
@@ -572,7 +653,31 @@ export class Approvals implements OnInit {
     this.cdr.detectChanges();
   }
 
+  getDrawerIcon(): string {
+    if (!this.selectedRequest) return 'info';
+    const icons: { [key: string]: string } = {
+      'warehouse': 'warehouse',
+      'store': 'storefront',
+      'supplier': 'local_shipping',
+      'manufacturer': 'factory'
+    };
+    return icons[this.selectedRequest.request_type] || 'info';
+  }
+
+  getDrawerTitle(): string {
+    if (!this.selectedRequest) return '';
+    const titles: { [key: string]: string } = {
+      'warehouse': 'Warehouse',
+      'store': 'Store',
+      'supplier': 'Supplier',
+      'manufacturer': 'Manufacturer'
+    };
+    return titles[this.selectedRequest.request_type] || '';
+  }
+
   openConfirmModal(request: ApprovalRequest, action: 'approve' | 'reject' | 'info'): void {
+    console.log("request: ",request);
+    
     this.confirmRequest = request;
     this.confirmActionType = action;
     this.confirmRemarksForm.reset();
@@ -630,7 +735,6 @@ export class Approvals implements OnInit {
         return;
     }
 
-    // Use non-null assertion since we already checked confirmRequest is not null
     const request = this.confirmRequest!;
 
     const payload = {
@@ -645,12 +749,23 @@ export class Approvals implements OnInit {
       modified_date: new Date().toISOString()
     };
 
+    const manufacturerpayload = {
+      manufacturer_id : request.manufacturer_id,
+      modified_by : this.authService.currentUser()?.userid,
+      request_status : requestStatus,
+      action_type : this.confirmActionType,
+      remarks : remarks,
+      request_type : request.request_type
+    }
+
     // Call different APIs based on request type
     let apiCall;
     if (request.request_type === 'store') {
       apiCall = this.approvalService.storeApproval(payload);
     } else if (request.request_type === 'supplier') {
       apiCall = this.approvalService.supplierApproval(payload);
+    } else if (request.request_type === 'manufacturer') {
+      apiCall = this.approvalService.manufacturerApproval(manufacturerpayload);
     } else {
       apiCall = this.approvalService.warehouseApproval(payload);
     }
@@ -658,7 +773,6 @@ export class Approvals implements OnInit {
     apiCall.subscribe({
       next: (res: any) => {
         if (res.status) {
-          // Update the confirmRequest
           if (this.confirmRequest) {
             this.confirmRequest.status = newStatus;
             this.confirmRequest.remarks = remarks;
@@ -723,15 +837,6 @@ export class Approvals implements OnInit {
     return this.statusIcons[status] || 'pending';
   }
 
-  getPriorityColor(priority: string): string {
-    const colors = {
-      'Normal': '#22c55e',
-      'High': '#f59e0b',
-      'Critical': '#ef4444'
-    };
-    return colors[priority as keyof typeof colors] || '#94a3b8';
-  }
-
   getPriorityBadgeClass(priority: string): string {
     return `priority-${priority.toLowerCase()}`;
   }
@@ -765,7 +870,8 @@ export class Approvals implements OnInit {
     const types: { [key: string]: string } = {
       'warehouse': 'Warehouse',
       'store': 'Store',
-      'supplier': 'Supplier'
+      'supplier': 'Supplier',
+      'manufacturer': 'Manufacturer'
     };
     return types[type] || type;
   }
@@ -775,8 +881,10 @@ export class Approvals implements OnInit {
       return request.warehouse_name || 'New Warehouse';
     } else if (request.request_type === 'store') {
       return request.store_name || 'New Store';
-    } else {
+    } else if (request.request_type === 'supplier') {
       return request.supplier_name || 'New Supplier';
+    } else {
+      return request.manufacturer_name || 'New Manufacturer';
     }
   }
 

@@ -7,6 +7,9 @@ import { HttpClient } from "@angular/common/http";
 })
 
 export class ApprovalService{
+    manufacturerApproval(payload: any) {
+      return this.api.put("/manufacturerapprove",payload)
+    }
     constructor(private api:ApiService){}
     
     storeApproval(payload: any){

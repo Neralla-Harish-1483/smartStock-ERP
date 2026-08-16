@@ -4,7 +4,8 @@ from app.env import get_db
 
 
 from app.models.manufacturerModels.manufacturer_models import (ManufacturerCreateResponse,ManufacturerUpdateResponse,ManufacturerDeleteResponse)
-from app.services.manufacturer_service import (get_all_manufacturers,get_manu_based_on_id,get_all_manufacturer_types,create_manufacturer,update_manufacturer,delete_manufacturer)
+from app.services.manufacturer_service import (get_all_manufacturers,get_manu_based_on_id,get_all_manufacturer_types,create_manufacturer
+,update_manufacturer,delete_manufacturer,get_all_manufacturers_for_approvals)
 from app.services.general import (get_all_countries,get_all_states,get_all_tax_registration_type,get_all_industry_types,get_all_capacity_units)
 
 router = APIRouter()
@@ -42,3 +43,6 @@ def updatemanufacturer(request: ManufacturerUpdateResponse,db: Session = Depends
 @router.put("/deletemanufacturer")
 def deletemanufacturer(request: ManufacturerDeleteResponse,db: Session = Depends(get_db)):
     return delete_manufacturer(request,db)
+@router.get("/getall")
+def getallmanuafacturersforapprovals(db: Session = Depends(get_db)):
+    return get_all_manufacturers_for_approvals(db)

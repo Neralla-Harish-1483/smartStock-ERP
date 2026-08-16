@@ -7,7 +7,7 @@
         <span class="material-icons">fact_check</span>
         Approval Management
       </h1>
-      <p class="subtitle">Manage all Warehouse and Store onboarding requests</p>
+      <p class="subtitle">Manage all Warehouse, Store, Supplier and Manufacturer onboarding requests</p>
     </div>
     <div class="header-right">
       <button class="btn btn-outline" (click)="exportExcel()">
@@ -78,15 +78,18 @@
     <button class="tab-btn" [class.active]="activeTab === 'all'" (click)="setActiveTab('all')">
       All Requests <span class="tab-count">{{ allCount }}</span>
     </button>
+    <button class="tab-btn" [class.active]="activeTab === 'manufacturer'" (click)="setActiveTab('manufacturer')">
+      <span class="material-icons">factory</span> Manufacturer <span class="tab-count">{{ manufacturerCount }}</span>
+    </button>
     <button class="tab-btn" [class.active]="activeTab === 'warehouse'" (click)="setActiveTab('warehouse')">
       <span class="material-icons">warehouse</span> Warehouse <span class="tab-count">{{ warehouseCount }}</span>
+    </button>
+    <button class="tab-btn" [class.active]="activeTab === 'supplier'" (click)="setActiveTab('supplier')">
+      <span class="material-icons">local_shipping</span> Supplier <span class="tab-count">{{ supplierCount }}</span>
     </button>
     <button class="tab-btn" [class.active]="activeTab === 'store'" (click)="setActiveTab('store')">
       <span class="material-icons">storefront</span> Store <span class="tab-count">{{ storeCount }}</span>
     </button>
-     <button class="tab-btn" [class.active]="activeTab === 'supplier'" (click)="setActiveTab('supplier')">
-    <span class="material-icons">local_shipping</span> Supplier <span class="tab-count">{{ supplierCount }}</span>
-  </button>
   </div>
 
   <!-- Filters -->
@@ -105,9 +108,11 @@
         <option value="all">Request Type</option>
         <option value="warehouse">Warehouse</option>
         <option value="store">Store</option>
+        <option value="supplier">Supplier</option>
+        <option value="manufacturer">Manufacturer</option>
       </select>
       <select [(ngModel)]="filterStatus" (change)="applyFilters()">
-        <option value="all">Status</option>
+        <option value="submitted">Status</option>
         <option *ngFor="let status of statusStats | keyvalue" [value]="status.key">
           {{ status.key }}
         </option>
@@ -162,7 +167,10 @@
           <tr *ngFor="let request of displayedRequests">
             <td class="request-number">{{ request.request_number }}</td>
             <td>
-              <span class="type-badge" [class.warehouse]="request.request_type === 'warehouse'" [class.store]="request.request_type === 'store'">
+              <span class="type-badge" [class.warehouse]="request.request_type === 'warehouse'" 
+                    [class.store]="request.request_type === 'store'"
+                    [class.supplier]="request.request_type === 'supplier'"
+                    [class.manufacturer]="request.request_type === 'manufacturer'">
                 {{ getRequestTypeLabel(request.request_type) }}
               </span>
             </td>
@@ -241,15 +249,14 @@
 <div class="drawer" [class.open]="showDrawer">
   <div class="drawer-header">
     <h2>
-      <span class="material-icons">storefront</span>
-      Store Request Details
+      <span class="material-icons">{{ getDrawerIcon() }}</span>
+      {{ getDrawerTitle() }} Request Details
     </h2>
     <button class="close-btn" (click)="closeDrawer()">
       <span class="material-icons">close</span>
     </button>
   </div>
 
-  <!-- REMOVED ALL OPTIONAL CHAIN OPERATORS INSIDE *ngIf="selectedRequest" -->
   <div class="drawer-body" *ngIf="selectedRequest">
     <div class="drawer-grid">
       <!-- Left Column -->
@@ -266,8 +273,35 @@
           <span class="request-number">{{ selectedRequest.request_number || 'N/A' }}</span>
         </div>
 
+        <!-- Information Section based on type -->
+        <div class="detail-section" *ngIf="selectedRequest.request_type === 'manufacturer'">
+          <h4><span class="material-icons">factory</span> Manufacturer Information</h4>
+          <div class="detail-grid">
+            <div class="detail-item">
+              <label>Manufacturer Name</label>
+              <span>{{ selectedRequest.manufacturer_name || 'N/A' }}</span>
+            </div>
+            <div class="detail-item">
+              <label>Manufacturer Type</label>
+              <span>{{ selectedRequest.manufacturer_type || 'N/A' }}</span>
+            </div>
+            <div class="detail-item">
+              <label>Request Type</label>
+              <span>{{ getRequestTypeLabel(selectedRequest.request_type || 'manufacturer') }}</span>
+            </div>
+            <div class="detail-item">
+              <label>Business Name</label>
+              <span>{{ selectedRequest.business_name || 'N/A' }}</span>
+            </div>
+            <div class="detail-item full-width">
+              <label>Website</label>
+              <span>{{ selectedRequest.website || 'N/A' }}</span>
+            </div>
+          </div>
+        </div>
+
         <!-- Store Information -->
-        <div class="detail-section">
+        <div class="detail-section" *ngIf="selectedRequest.request_type === 'store'">
           <h4><span class="material-icons">store</span> Store Information</h4>
           <div class="detail-grid">
             <div class="detail-item">
@@ -289,6 +323,33 @@
             <div class="detail-item full-width">
               <label>Operating Hours</label>
               <span>{{ selectedRequest.operating_hours || 'N/A' }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Supplier Information -->
+        <div class="detail-section" *ngIf="selectedRequest.request_type === 'supplier'">
+          <h4><span class="material-icons">local_shipping</span> Supplier Information</h4>
+          <div class="detail-grid">
+            <div class="detail-item">
+              <label>Supplier Name</label>
+              <span>{{ selectedRequest.supplier_name || 'N/A' }}</span>
+            </div>
+            <div class="detail-item">
+              <label>Supplier Type</label>
+              <span>{{ selectedRequest.supplier_type || 'N/A' }}</span>
+            </div>
+            <div class="detail-item">
+              <label>Business Name</label>
+              <span>{{ selectedRequest.business_name || 'N/A' }}</span>
+            </div>
+            <div class="detail-item">
+              <label>GST Number</label>
+              <span>{{ selectedRequest.gst_number || 'N/A' }}</span>
+            </div>
+            <div class="detail-item">
+              <label>PAN Number</label>
+              <span>{{ selectedRequest.pan_number || 'N/A' }}</span>
             </div>
           </div>
         </div>
@@ -364,14 +425,6 @@
         <div class="detail-section">
           <h4><span class="material-icons">info</span> Additional Information</h4>
           <div class="detail-grid">
-            <div class="detail-item">
-              <label>Warehouse ID</label>
-              <span>{{ selectedRequest.warehouse_id || 'N/A' }}</span>
-            </div>
-            <div class="detail-item">
-              <label>Store ID</label>
-              <span>{{ selectedRequest.store_id || 'Not Assigned' }}</span>
-            </div>
             <div class="detail-item">
               <label>Requested By ID</label>
               <span>{{ selectedRequest.requested_by_id || 'N/A' }}</span>
@@ -468,12 +521,11 @@
            [class.info-icon]="confirmActionType === 'info'">
         <span class="material-icons">{{ getConfirmIcon() }}</span>
       </div>
-      <h3>Are you sure you want to {{ confirmActionType === 'approve' ? 'approve' : (confirmActionType === 'reject' ? 'reject' : 'request more information for') }} this store request?</h3>
+      <h3>Are you sure you want to {{ confirmActionType === 'approve' ? 'approve' : (confirmActionType === 'reject' ? 'reject' : 'request more information for') }} this {{ getRequestTypeLabel(confirmRequest?.request_type || '') }} request?</h3>
       
       <div class="request-summary" *ngIf="confirmRequest">
         <p><strong>Request Number:</strong> {{ confirmRequest.request_number }}</p>
-        <p><strong>Store Name:</strong> {{ confirmRequest.store_name || 'N/A' }}</p>
-        <p><strong>Store Type:</strong> {{ confirmRequest.store_type || 'N/A' }}</p>
+        <p><strong>{{ getRequestTypeLabel(confirmRequest.request_type) }} Name:</strong> {{ getRequestTitle(confirmRequest) }}</p>
         <p><strong>Contact Person:</strong> {{ confirmRequest.contact_person || confirmRequest.requested_by || 'N/A' }}</p>
         <p><strong>City:</strong> {{ confirmRequest.city || 'N/A' }}</p>
       </div>
@@ -497,10 +549,10 @@
       </form>
 
       <p class="confirm-note" *ngIf="confirmActionType === 'approve'">
-        <span class="material-icons">info</span> This will send the store details to the onboarding process.
+        <span class="material-icons">info</span> This will send the details to the onboarding process.
       </p>
       <p class="confirm-note" *ngIf="confirmActionType === 'reject'">
-        <span class="material-icons">warning</span> This action will reject this store request and cannot be undone.
+        <span class="material-icons">warning</span> This action will reject this request and cannot be undone.
       </p>
       <p class="confirm-note" *ngIf="confirmActionType === 'info'">
         <span class="material-icons">info</span> This will mark the request as "Need More Information" and notify the requester.
