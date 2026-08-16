@@ -1,49 +1,96 @@
 from sqlalchemy.orm import Session
 from datetime import datetime 
-
-from app.databasemodels.manufacturer import (TManufacturers,TBrands)
-
+from sqlalchemy.exc import IntegrityError
+from app.models.manufacturerModels.manufacturer_models import (ManufacturerCreateResponse,ManufacturerUpdateResponse,ManufacturerDeleteResponse)
+from app.databasemodels.manufacturer import (TManufacturers,TBrands,TManufacturerTypes,TManufacturerHistory)
+from app.databasemodels.general import (TTaxRegistrationTypes,TIndustryTypes,TCapacityUnits,TStates,TCountries)
+from app.db_models import (TApprovalStatus)
 def get_all_manufacturers(db: Session):
 
     try:
 
-        data = (
-            db.query(TManufacturers, TBrands)
-            .outerjoin(
-                TBrands,
-                TBrands.manufacturer_id == TManufacturers.manufacturer_id
-            )
-            .filter(
-                TManufacturers.is_deleted == False,
-                TBrands.is_deleted == False
-            )
-            .all()
-        )
+        data = (db.query(TManufacturers,TBrands,TManufacturerTypes)
+            .outerjoin(TBrands,
+                TBrands.manufacturer_id == TManufacturers.manufacturer_id)
+            .outerjoin(TManufacturerTypes,
+                TManufacturerTypes.manufacturer_type_id == TManufacturers.manufacturer_type_id)
+            .filter(TManufacturers.is_deleted == False,TBrands.is_deleted == False).all())
 
         manufacturers = {}
 
-        for manufacturer, brand in data:
+        for manufacturer, brand, manufacturer_type in data:
+
+            # Get approval status for this manufacturer
+            approval_status = (
+                db.query(TApprovalStatus)
+                .filter(
+                    TApprovalStatus.approval_status_id ==
+                    manufacturer.request_status
+                )
+                .first()
+            )
 
             if manufacturer.manufacturer_id not in manufacturers:
 
                 manufacturers[manufacturer.manufacturer_id] = {
-                    "manufacturer_id": manufacturer.manufacturer_id,
-                    "manufacturer_code": manufacturer.manufacturer_code,
-                    "manufacturer_name": manufacturer.manufacturer_name,
-                    "manufacturer_type": manufacturer.manufacturer_type,
-                    "business_name": manufacturer.business_name,
-                    "contact_person": manufacturer.contact_person,
-                    "status": manufacturer.status,
+
+                    "manufacturer_id":
+                        manufacturer.manufacturer_id,
+
+                    "manufacturer_code":
+                        manufacturer.manufacturer_code,
+
+                    "manufacturer_name":
+                        manufacturer.manufacturer_name,
+
+                    "manufacturer_type_id":
+                        manufacturer.manufacturer_type_id,
+
+                    "manufacturer_type":
+                        manufacturer_type.manufacturer_type_name
+                        if manufacturer_type
+                        else None,
+
+                    "business_name":
+                        manufacturer.business_name,
+
+                    "contact_person":
+                        manufacturer.contact_person,
+
+                    "status":
+                        approval_status.approval_name
+                        if approval_status
+                        else None,
+
                     "brands": []
                 }
 
-            if brand:
+            if brand and not brand.is_deleted:
 
                 manufacturers[
                     manufacturer.manufacturer_id
                 ]["brands"].append({
-                    "manufacturer_brand_id": brand.manufacturer_brand_id,
-                    "brand_name": brand.brand_name,
+
+                    "manufacturer_brand_id":
+                        brand.manufacturer_brand_id,
+
+                    "brand_name":
+                        brand.brand_name,
+
+                    "brand_code":
+                        brand.brand_code,
+
+                    "description":
+                        brand.description,
+
+                    "logo_path":
+                        brand.logo_path,
+
+                    "website":
+                        brand.website,
+
+                    "is_active":
+                        brand.is_active
                 })
 
         return {
@@ -70,6 +117,13 @@ def get_manu_based_on_id(manufacturer_id: int, db: Session):
             )
             .first()
         )
+        tax_registration_type = (db.query(TTaxRegistrationTypes).filter(TTaxRegistrationTypes.tax_registration_type_id == TManufacturers.tax_registration_type_id).first())
+        industry_type = (db.query(TIndustryTypes).filter(TIndustryTypes.industry_type_id == TManufacturers.industry_type_id).first())
+        manufacturer_type = (db.query(TManufacturerTypes).filter(TManufacturerTypes.manufacturer_type_id == manufacturer.manufacturer_type_id).first())
+        capacity_unit = (db.query(TCapacityUnits).filter(TCapacityUnits.capacity_unit_id == TManufacturers.capacity_unit_id).first())
+        states = (db.query(TStates).filter(TStates.state_id == TManufacturers.state_id).first())
+        countries = (db.query(TCountries).filter(TCountries.country_id == TManufacturers.country_id).first())
+        status = (db.query(TApprovalStatus).filter(TApprovalStatus.approval_status_id == TManufacturers.request_status).first())
 
         if not manufacturer:
             return {
@@ -86,6 +140,7 @@ def get_manu_based_on_id(manufacturer_id: int, db: Session):
             .all()
         )
 
+
         return {
             "status": True,
             "data": {
@@ -93,7 +148,8 @@ def get_manu_based_on_id(manufacturer_id: int, db: Session):
                 "manufacturer_id": manufacturer.manufacturer_id,
                 "manufacturer_code": manufacturer.manufacturer_code,
                 "manufacturer_name": manufacturer.manufacturer_name,
-                "manufacturer_type": manufacturer.manufacturer_type,
+                "manufacturer_type_id": manufacturer.manufacturer_type_id,
+                "manufacturer_type" : manufacturer_type.manufacturer_type_name,
                 "business_name": manufacturer.business_name,
                 "description": manufacturer.description,
                 "website": manufacturer.website,
@@ -110,30 +166,30 @@ def get_manu_based_on_id(manufacturer_id: int, db: Session):
                 "landmark": manufacturer.landmark,
                 "city": manufacturer.city,
                 "district": manufacturer.district,
-                "state": manufacturer.state,
-                "country": manufacturer.country,
+                "state": states.state_name,
+                "country": countries.country_name,
                 "pincode": manufacturer.pincode,
 
                 # Legal / Tax Details
                 "gst_number": manufacturer.gst_number,
                 "pan_number": manufacturer.pan_number,
-                "tax_registration_type": manufacturer.tax_registration_type,
+                "tax_registration_type": tax_registration_type.tax_registration_name,
                 "business_registration_number": (
                     manufacturer.business_registration_number
                 ),
 
                 # Manufacturing Details
-                "industry_type": manufacturer.industry_type,
+                "industry_type": industry_type.industry_name,
                 "manufacturing_capability": (
                     manufacturer.manufacturing_capability
                 ),
                 "production_capacity": (
                     manufacturer.production_capacity
                 ),
-                "capacity_unit": manufacturer.capacity_unit,
+                "capacity_unit": capacity_unit.capacity_unit_name,
 
                 # Status
-                "status": manufacturer.status,
+                "status": status.approval_name,
 
                 # Audit
                 "created_by": manufacturer.created_by,
@@ -155,7 +211,9 @@ def get_manu_based_on_id(manufacturer_id: int, db: Session):
                         "created_by": brand.created_by,
                         "created_date": brand.created_date,
                         "modified_by": brand.modified_by,
-                        "modified_date": brand.modified_date
+                        "modified_date": brand.modified_date,
+                        "category_id" : brand.category_id,
+                        "sub_category_id" : brand.sub_category_id
                     }
                     for brand in brands
                 ]
@@ -163,6 +221,739 @@ def get_manu_based_on_id(manufacturer_id: int, db: Session):
         }
 
     except Exception as e:
+
+        return {
+            "status": False,
+            "message": str(e)
+        }
+
+def get_all_manufacturer_types(db: Session):
+    try:
+        types = (db.query(TManufacturerTypes).filter(TManufacturerTypes.is_deleted == False).all())
+
+        return {
+            "status" : True,
+            "data" : [
+                {
+                "manufacturer_type_id"  :  t.manufacturer_type_id,
+                "manufacturer_type_name" : t.manufacturer_type_name
+            }
+            for t in types
+            ]
+
+        }
+    except Exception as e:
+        return {
+            "status" : False,
+            "message" : str(e)
+        }
+
+def create_manufacturer(request: ManufacturerCreateResponse, db: Session):
+    print("Create Manufacturer is calling")
+
+    try:
+        # Check if manufacturer already exists
+        existing_manufacturer = (
+            db.query(TManufacturers)
+            .filter(
+                TManufacturers.manufacturer_name == request.manufacturer_name,
+                TManufacturers.is_deleted == False
+            )
+            .first()
+        )
+
+        if existing_manufacturer:
+            return {
+                "status": False,
+                "message": "Manufacturer name already exists."
+            }
+
+        # Generate manufacturer code
+        last_manufacturer = (
+            db.query(TManufacturers)
+            .order_by(TManufacturers.manufacturer_id.desc())
+            .first()
+        )
+
+        if last_manufacturer:
+            manufacturer_next_id = last_manufacturer.manufacturer_id + 1
+        else:
+            manufacturer_next_id = 1
+
+        new_manufacturer_code = f"MFG-{manufacturer_next_id:05d}"
+
+        # Create manufacturer
+        new_manufacturer = TManufacturers(
+            # Basic Details
+            manufacturer_code=new_manufacturer_code,
+            manufacturer_name=request.manufacturer_name,
+            manufacturer_type_id=request.manufacturer_type_id,
+            business_name=request.business_name,
+            description=request.description,
+            website=request.website,
+
+            # Contact Details
+            contact_person=request.contact_person,
+            contact_number=request.contact_number,
+            alternate_contact=request.alternate_contact,
+            email=request.email,
+
+            # Address Details
+            address=request.address,
+            area=request.area,
+            landmark=request.landmark,
+            city=request.city,
+            district=request.district,
+            pincode=request.pincode,
+
+            # Country / State
+            state_id=request.state_id,
+            country_id=request.country_id,
+
+            # Legal / Tax
+            gst_number=request.gst_number,
+            pan_number=request.pan_number,
+            tax_registration_type_id=request.tax_registration_type_id,
+            business_registration_number=request.business_registration_number,
+
+            # Configuration / Master IDs
+            industry_type_id=request.industry_type_id,
+            capacity_unit_id=request.capacity_unit_id,
+
+            # Manufacturing Details
+            manufacturing_capability=request.manufacturing_capability,
+            production_capacity=request.production_capacity,
+
+            # Approval Status
+            request_status=2,  # Submitted
+
+            # Audit
+            created_by=request.created_by,
+            created_date=datetime.now(),
+            modified_by=None,
+            modified_date=None,
+            is_deleted=False
+        )
+
+        db.add(new_manufacturer)
+        db.flush()  # Get the manufacturer_id
+
+        # ============================================================
+        # PROCESS BRANDS - LOOP THROUGH THE BRANDS LIST
+        # ============================================================
+        created_brands = []
+        
+        # Get the last brand ID for code generation
+        last_brand = (
+            db.query(TBrands)
+            .order_by(TBrands.manufacturer_brand_id.desc())
+            .first()
+        )
+        
+        brand_counter = last_brand.manufacturer_brand_id + 1 if last_brand else 1
+        
+        manufacturer_prefix = request.manufacturer_name[:3].upper()
+        
+        # Loop through each brand in the brands list
+        for brand_data in request.brands:
+            new_brand_code = f"BRD-{manufacturer_prefix}-{brand_counter:02d}"
+            
+            new_brand = TBrands(
+                brand_code=new_brand_code,
+                manufacturer_id=new_manufacturer.manufacturer_id,
+                brand_name=brand_data.brand_name,
+                category_id = brand_data.category_id,
+                sub_category_id= brand_data.sub_category_id,
+                description=brand_data.description,
+                website = request.website,
+                is_active=brand_data.status,
+                is_deleted=False,
+                created_by=request.created_by,
+                created_date=datetime.now(),
+                modified_by=None,
+                modified_date=None
+            )
+            
+            db.add(new_brand)
+            db.flush()
+            
+            created_brands.append({
+                "brand_id": new_brand.manufacturer_brand_id,
+                "brand_code": new_brand.brand_code,
+                "brand_name": new_brand.brand_name
+            })
+            
+            brand_counter += 1
+
+        # Create history record
+        history = TManufacturerHistory(
+            manufacturer_id=new_manufacturer.manufacturer_id,
+            request_status=2,
+            action="REQUEST_SUBMITTED",
+            remarks="Manufacturer onboarding request submitted successfully.",
+            action_by=request.created_by,
+            action_date=datetime.now(),
+            created_by=request.created_by,
+            created_date=datetime.now(),
+            is_deleted=False
+        )
+
+        db.add(history)
+        db.commit()
+        db.refresh(new_manufacturer)
+
+        return {
+            "status": True,
+            "message": "Manufacturer created successfully.",
+            "data": {
+                "manufacturer_id": new_manufacturer.manufacturer_id,
+                "manufacturer_code": new_manufacturer.manufacturer_code,
+                "manufacturer_name": new_manufacturer.manufacturer_name,
+                "brands": created_brands,
+                "request_status": new_manufacturer.request_status
+            }
+        }
+
+    except Exception as e:
+        db.rollback()
+        print(f"Error: {str(e)}")
+        return {
+            "status": False,
+            "message": str(e)
+        }
+
+def update_manufacturer(request: ManufacturerUpdateResponse, db: Session):
+    print("Update manufacturer is calling")
+    print(f"Manufacturer ID: {request.manufacturer_id}")
+
+    try:
+        # Check if manufacturer exists
+        existing_manufacturer = (
+            db.query(TManufacturers)
+            .filter(
+                TManufacturers.manufacturer_id == request.manufacturer_id,
+                TManufacturers.is_deleted == False
+            )
+            .first()
+        )
+
+        if not existing_manufacturer:
+            return {
+                "status": False,
+                "message": "Manufacturer not found."
+            }
+
+        # Check if manufacturer name already exists (excluding current record)
+        existing_name_check = (
+            db.query(TManufacturers)
+            .filter(
+                TManufacturers.manufacturer_name == request.manufacturer_name,
+                TManufacturers.manufacturer_id != request.manufacturer_id,
+                TManufacturers.is_deleted == False
+            )
+            .first()
+        )
+
+        if existing_name_check:
+            return {
+                "status": False,
+                "message": "Manufacturer name already exists."
+            }
+
+        # ============================================================
+        # CHECK FOR DUPLICATE BRAND NAMES WITHIN REQUEST
+        # ============================================================
+        brand_names_in_request = [brand.brand_name.lower() for brand in request.brands]
+        if len(brand_names_in_request) != len(set(brand_names_in_request)):
+            return {
+                "status": False,
+                "message": "Duplicate brand names found within the request. Please use unique brand names."
+            }
+
+        # Update manufacturer details
+        existing_manufacturer.manufacturer_name = request.manufacturer_name
+        existing_manufacturer.manufacturer_type_id = request.manufacturer_type_id
+        existing_manufacturer.business_name = request.business_name
+        existing_manufacturer.description = request.description
+        existing_manufacturer.website = request.website
+        
+        # Contact Details
+        existing_manufacturer.contact_person = request.contact_person
+        existing_manufacturer.contact_number = request.contact_number
+        existing_manufacturer.alternate_contact = request.alternate_contact
+        existing_manufacturer.email = request.email
+        
+        # Address Details
+        existing_manufacturer.address = request.address
+        existing_manufacturer.area = request.area
+        existing_manufacturer.landmark = request.landmark
+        existing_manufacturer.city = request.city
+        existing_manufacturer.district = request.district
+        existing_manufacturer.state_id = request.state_id
+        existing_manufacturer.country_id = request.country_id
+        existing_manufacturer.pincode = request.pincode
+        
+        # Legal & Tax
+        existing_manufacturer.gst_number = request.gst_number
+        existing_manufacturer.pan_number = request.pan_number
+        existing_manufacturer.tax_registration_type_id = request.tax_registration_type_id
+        existing_manufacturer.business_registration_number = request.business_registration_number
+        
+        # Manufacturing
+        existing_manufacturer.industry_type_id = request.industry_type_id
+        existing_manufacturer.manufacturing_capability = request.manufacturing_capability
+        existing_manufacturer.production_capacity = request.production_capacity
+        existing_manufacturer.capacity_unit_id = request.capacity_unit_id
+        
+        # Update status
+        existing_manufacturer.request_status = 2  # Submitted
+        
+        # Audit - Update modified fields
+        existing_manufacturer.modified_by = request.created_by
+        existing_manufacturer.modified_date = datetime.now()
+
+        db.flush()
+
+        # ============================================================
+        # PROCESS BRANDS - UPDATE EXISTING OR CREATE NEW
+        # ============================================================
+        
+        # Get existing brands for this manufacturer
+        existing_brands = (
+            db.query(TBrands)
+            .filter(
+                TBrands.manufacturer_id == request.manufacturer_id,
+                TBrands.is_deleted == False
+            )
+            .all()
+        )
+        
+        # Create a map of existing brand names (lowercase) to brand objects
+        existing_brand_map = {brand.brand_name.lower(): brand for brand in existing_brands}
+        
+        # Track which brand names are being kept
+        brand_names_to_keep = set()
+        
+        # Get the last brand ID for code generation (if we need to create new ones)
+        last_brand = (
+            db.query(TBrands)
+            .order_by(TBrands.manufacturer_brand_id.desc())
+            .first()
+        )
+        brand_counter = last_brand.manufacturer_brand_id + 1 if last_brand else 1
+        manufacturer_prefix = request.manufacturer_name[:3].upper()
+        
+        updated_brands = []
+        
+        # Process each brand from the request
+        for brand_data in request.brands:
+            brand_name_lower = brand_data.brand_name.lower()
+            
+            if brand_name_lower in existing_brand_map:
+                # UPDATE existing brand
+                existing_brand = existing_brand_map[brand_name_lower]
+                existing_brand.description = brand_data.description
+                existing_brand.category_id = brand_data.category_id
+                existing_brand.sub_category_id = brand_data.sub_category_id
+                existing_brand.is_active = brand_data.status
+                existing_brand.website = request.website
+                existing_brand.modified_by = request.created_by
+                existing_brand.modified_date = datetime.now()
+                
+                brand_names_to_keep.add(brand_name_lower)
+                
+                updated_brands.append({
+                    "brand_id": existing_brand.manufacturer_brand_id,
+                    "brand_code": existing_brand.brand_code,
+                    "brand_name": existing_brand.brand_name,
+                    "action": "updated"
+                })
+            else:
+                # CREATE new brand
+                new_brand_code = f"BRD-{manufacturer_prefix}-{brand_counter:02d}"
+                
+                new_brand = TBrands(
+                    brand_code=new_brand_code,
+                    manufacturer_id=request.manufacturer_id,
+                    brand_name=brand_data.brand_name,
+                    category_id=brand_data.category_id,
+                    sub_category_id=brand_data.sub_category_id,
+                    description=brand_data.description,
+                    website=request.website,
+                    is_active=brand_data.status,
+                    is_deleted=False,
+                    created_by=existing_manufacturer.created_by,  # Keep original creator
+                    created_date=datetime.now(),
+                    modified_by=request.created_by,
+                    modified_date=datetime.now()
+                )
+                
+                db.add(new_brand)
+                db.flush()
+                
+                brand_names_to_keep.add(brand_name_lower)
+                brand_counter += 1
+                
+                updated_brands.append({
+                    "brand_id": new_brand.manufacturer_brand_id,
+                    "brand_code": new_brand.brand_code,
+                    "brand_name": new_brand.brand_name,
+                    "action": "created"
+                })
+
+        # Soft delete brands that are NOT in the request
+        for brand in existing_brands:
+            if brand.brand_name.lower() not in brand_names_to_keep:
+                brand.is_deleted = True
+                brand.modified_by = request.created_by
+                brand.modified_date = datetime.now()
+                
+                updated_brands.append({
+                    "brand_id": brand.manufacturer_brand_id,
+                    "brand_code": brand.brand_code,
+                    "brand_name": brand.brand_name,
+                    "action": "deleted"
+                })
+
+        # Create history record for update
+        history = TManufacturerHistory(
+            manufacturer_id=request.manufacturer_id,
+            request_status=2,
+            action="MANUFACTURER_UPDATED",
+            remarks="Manufacturer details updated and resubmitted for approval.",
+            action_by=request.created_by,
+            action_date=datetime.now(),
+            created_by=request.created_by,
+            created_date=datetime.now(),
+            is_deleted=False
+        )
+
+        db.add(history)
+        db.commit()
+        db.refresh(existing_manufacturer)
+
+        # Get final list of active brands
+        final_brands = (
+            db.query(TBrands)
+            .filter(
+                TBrands.manufacturer_id == request.manufacturer_id,
+                TBrands.is_deleted == False
+            )
+            .all()
+        )
+
+        return {
+            "status": True,
+            "message": "Manufacturer updated successfully.",
+            "data": {
+                "manufacturer_id": existing_manufacturer.manufacturer_id,
+                "manufacturer_code": existing_manufacturer.manufacturer_code,
+                "manufacturer_name": existing_manufacturer.manufacturer_name,
+                "brands": [
+                    {
+                        "brand_id": brand.manufacturer_brand_id,
+                        "brand_code": brand.brand_code,
+                        "brand_name": brand.brand_name
+                    }
+                    for brand in final_brands
+                ],
+                "request_status": existing_manufacturer.request_status,
+                "modified_by": existing_manufacturer.modified_by,
+                "modified_date": existing_manufacturer.modified_date
+            }
+        }
+
+    except IntegrityError as e:
+        db.rollback()
+        if "uq_manufacturer_brand_name" in str(e):
+            return {
+                "status": False,
+                "message": "A brand with this name already exists for this manufacturer. Please use a unique brand name."
+            }
+        return {
+            "status": False,
+            "message": f"Database integrity error: {str(e)}"
+        }
+    except Exception as e:
+        db.rollback()
+        print(f"Error: {str(e)}")
+        return {
+            "status": False,
+            "message": str(e)
+        }
+    print("Update manufacturer is calling")
+    print(f"Manufacturer ID: {request.manufacturer_id}")
+
+    try:
+        # Check if manufacturer exists
+        existing_manufacturer = (
+            db.query(TManufacturers)
+            .filter(
+                TManufacturers.manufacturer_id == request.manufacturer_id,
+                TManufacturers.is_deleted == False
+            )
+            .first()
+        )
+
+        if not existing_manufacturer:
+            return {
+                "status": False,
+                "message": "Manufacturer not found."
+            }
+
+        # Check if manufacturer name already exists (excluding current record)
+        existing_name_check = (
+            db.query(TManufacturers)
+            .filter(
+                TManufacturers.manufacturer_name == request.manufacturer_name,
+                TManufacturers.manufacturer_id != request.manufacturer_id,
+                TManufacturers.is_deleted == False
+            )
+            .first()
+        )
+
+        if existing_name_check:
+            return {
+                "status": False,
+                "message": "Manufacturer name already exists."
+            }
+
+        # Update manufacturer details
+        existing_manufacturer.manufacturer_name = request.manufacturer_name
+        existing_manufacturer.manufacturer_type_id = request.manufacturer_type_id
+        existing_manufacturer.business_name = request.business_name
+        existing_manufacturer.description = request.description
+        existing_manufacturer.website = request.website
+        
+        # Contact Details
+        existing_manufacturer.contact_person = request.contact_person
+        existing_manufacturer.contact_number = request.contact_number
+        existing_manufacturer.alternate_contact = request.alternate_contact
+        existing_manufacturer.email = request.email
+        
+        # Address Details
+        existing_manufacturer.address = request.address
+        existing_manufacturer.area = request.area
+        existing_manufacturer.landmark = request.landmark
+        existing_manufacturer.city = request.city
+        existing_manufacturer.district = request.district
+        existing_manufacturer.state_id = request.state_id
+        existing_manufacturer.country_id = request.country_id
+        existing_manufacturer.pincode = request.pincode
+        
+        # Legal & Tax
+        existing_manufacturer.gst_number = request.gst_number
+        existing_manufacturer.pan_number = request.pan_number
+        existing_manufacturer.tax_registration_type_id = request.tax_registration_type_id
+        existing_manufacturer.business_registration_number = request.business_registration_number
+        
+        # Manufacturing
+        existing_manufacturer.industry_type_id = request.industry_type_id
+        existing_manufacturer.manufacturing_capability = request.manufacturing_capability
+        existing_manufacturer.production_capacity = request.production_capacity
+        existing_manufacturer.capacity_unit_id = request.capacity_unit_id
+        
+        # Update status
+        existing_manufacturer.request_status = 2  # Submitted
+        
+        # Audit - Update modified fields
+        existing_manufacturer.modified_by = request.created_by  # Using created_by as the modifier
+        existing_manufacturer.modified_date = datetime.now()
+
+        db.flush()
+
+        # ============================================================
+        # PROCESS BRANDS - Soft delete old and add new ones
+        # ============================================================
+        
+        # Soft delete existing brands
+        db.query(TBrands).filter(
+            TBrands.manufacturer_id == request.manufacturer_id,
+            TBrands.is_deleted == False
+        ).update({
+            "is_deleted": True,
+            "modified_by": request.created_by,
+            "modified_date": datetime.now()
+        })
+
+        # Get the last brand ID for code generation
+        last_brand = (
+            db.query(TBrands)
+            .order_by(TBrands.manufacturer_brand_id.desc())
+            .first()
+        )
+        
+        brand_counter = last_brand.manufacturer_brand_id + 1 if last_brand else 1
+        manufacturer_prefix = request.manufacturer_name[:3].upper()
+        
+        updated_brands = []
+        
+        # Loop through each brand in the brands list
+        for brand_data in request.brands:
+            new_brand_code = f"BRD-{manufacturer_prefix}-{brand_counter:02d}"
+            
+            new_brand = TBrands(
+                brand_code=new_brand_code,
+                manufacturer_id=request.manufacturer_id,
+                brand_name=brand_data.brand_name,
+                category_id=brand_data.category_id,
+                sub_category_id=brand_data.sub_category_id,
+                description=brand_data.description,
+                website=request.website,
+                is_active=brand_data.status,
+                is_deleted=False,
+                created_by=existing_manufacturer.created_by,  # Keep original creator
+                created_date=datetime.now(),
+                modified_by=request.created_by,
+                modified_date=datetime.now()
+            )
+            
+            db.add(new_brand)
+            db.flush()
+            
+            updated_brands.append({
+                "brand_id": new_brand.manufacturer_brand_id,
+                "brand_code": new_brand.brand_code,
+                "brand_name": new_brand.brand_name
+            })
+            
+            brand_counter += 1
+
+        # Create history record for update
+        history = TManufacturerHistory(
+            manufacturer_id=request.manufacturer_id,
+            request_status=2,
+            action="MANUFACTURER_UPDATED",
+            remarks="Manufacturer details updated and resubmitted for approval.",
+            action_by=request.created_by,
+            action_date=datetime.now(),
+            created_by=request.created_by,
+            created_date=datetime.now(),
+            is_deleted=False
+        )
+
+        db.add(history)
+        db.commit()
+        db.refresh(existing_manufacturer)
+
+        # Get updated brands list
+        updated_brands_list = (
+            db.query(TBrands)
+            .filter(
+                TBrands.manufacturer_id == request.manufacturer_id,
+                TBrands.is_deleted == False
+            )
+            .all()
+        )
+
+        return {
+            "status": True,
+            "message": "Manufacturer updated successfully.",
+            "data": {
+                "manufacturer_id": existing_manufacturer.manufacturer_id,
+                "manufacturer_code": existing_manufacturer.manufacturer_code,
+                "manufacturer_name": existing_manufacturer.manufacturer_name,
+                "brands": [
+                    {
+                        "brand_id": brand.manufacturer_brand_id,
+                        "brand_code": brand.brand_code,
+                        "brand_name": brand.brand_name
+                    }
+                    for brand in updated_brands_list
+                ],
+                "request_status": existing_manufacturer.request_status,
+                "modified_by": existing_manufacturer.modified_by,
+                "modified_date": existing_manufacturer.modified_date
+            }
+        }
+
+    except Exception as e:
+        db.rollback()
+        print(f"Error: {str(e)}")
+        return {
+            "status": False,
+            "message": str(e)
+        }
+
+
+def delete_manufacturer(
+    request: ManufacturerDeleteResponse,
+    db: Session
+):
+    try:
+        # ---------------------------------------------------------
+        # 1. Find Manufacturer
+        # ---------------------------------------------------------
+        manufacturer = (
+            db.query(TManufacturers)
+            .filter(
+                TManufacturers.manufacturer_id == request.manufacturer_id,
+                TManufacturers.is_deleted == False
+            )
+            .first()
+        )
+
+        if not manufacturer:
+            return {
+                "status": False,
+                "message": "Manufacturer not found"
+            }
+
+        # ---------------------------------------------------------
+        # 2. Soft Delete Manufacturer
+        # ---------------------------------------------------------
+        manufacturer.is_deleted = True
+        manufacturer.is_active = False
+        manufacturer.modified_by = request.modified_by
+        manufacturer.modified_date = datetime.now()
+
+        # ---------------------------------------------------------
+        # 3. Soft Delete All Brands under Manufacturer
+        # ---------------------------------------------------------
+        brands = (
+            db.query(TBrands)
+            .filter(
+                TBrands.manufacturer_id == request.manufacturer_id,
+                TBrands.is_deleted == False
+            )
+            .all()
+        )
+
+        for brand in brands:
+            brand.is_deleted = True
+            brand.is_active = False
+            brand.modified_by = request.modified_by
+            brand.modified_date = datetime.now()
+
+        # ---------------------------------------------------------
+        # 4. Add Manufacturer History
+        # ---------------------------------------------------------
+        history = TManufacturerHistory(
+            manufacturer_id=manufacturer.manufacturer_id,
+            request_status=manufacturer.request_status,
+            action="MANUFACTURER_DELETED",
+            remarks="Manufacturer and associated brands soft deleted.",
+            action_by=request.modified_by,
+            action_date=datetime.now(),
+            created_by=request.modified_by,
+            created_date=datetime.now(),
+            is_deleted=False
+        )
+
+        db.add(history)
+
+        # ---------------------------------------------------------
+        # 5. Commit
+        # ---------------------------------------------------------
+        db.commit()
+
+        return {
+            "status": True,
+            "message": "Manufacturer and associated brands deleted successfully."
+        }
+
+    except Exception as e:
+        db.rollback()
 
         return {
             "status": False,

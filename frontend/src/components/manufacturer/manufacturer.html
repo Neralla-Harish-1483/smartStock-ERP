@@ -138,7 +138,7 @@
               <td>
                 <div class="brands-cell">
                   <span class="brand-tag" *ngFor="let brand of manufacturer.brands.slice(0, 2)">
-                    {{ brand.brand_name }}
+                    {{ brand.brandName }}
                   </span>
                   <span class="brand-tag more" *ngIf="manufacturer.brands.length > 2">
                     +{{ manufacturer.brands.length - 2 }}
@@ -262,7 +262,7 @@
                 <label>Manufacturer Type <span class="required">*</span></label>
                 <select class="form-control" formControlName="manufacturerType" [disabled]="viewMode === 'view'">
                   <option value="">Select Type</option>
-                  <option *ngFor="let type of manufacturerTypes" [value]="type">{{ type }}</option>
+                  <option *ngFor="let type of manufacturerTypes" [value]="type.manufacturer_type_id">{{ type.manufacturer_type_name }}</option>
                 </select>
                 <div class="error-message" *ngIf="hasFieldError('basicDetails', 'manufacturerType')">
                   {{ getFieldError('basicDetails', 'manufacturerType') }}
@@ -402,13 +402,13 @@
                 <label>State</label>
                 <select class="form-control" formControlName="state" [disabled]="viewMode === 'view'">
                   <option value="">Select State</option>
-                  <option *ngFor="let state of states" [value]="state">{{ state }}</option>
+                  <option *ngFor="let state of states" [value]="state.state_id">{{ state.state_name }}</option>
                 </select>
               </div>
               <div class="form-group">
                 <label>Country</label>
                 <select class="form-control" formControlName="country" [disabled]="viewMode === 'view'">
-                  <option *ngFor="let country of countries" [value]="country">{{ country }}</option>
+                  <option *ngFor="let country of countries" [value]="country.country_id">{{ country.country_name }}</option>
                 </select>
               </div>
             </div>
@@ -466,7 +466,7 @@
                 <label>Tax Registration Type</label>
                 <select class="form-control" formControlName="taxRegistrationType" [disabled]="viewMode === 'view'">
                   <option value="">Select Type</option>
-                  <option *ngFor="let type of taxRegistrationTypes" [value]="type">{{ type }}</option>
+                  <option *ngFor="let type of taxRegistrationTypes" [value]="type.tax_registration_type_id">{{ type.tax_registration_name }}</option>
                 </select>
               </div>
               <div class="form-group">
@@ -497,7 +497,7 @@
                 <label>Industry Type</label>
                 <select class="form-control" formControlName="industryType" [disabled]="viewMode === 'view'">
                   <option value="">Select Industry</option>
-                  <option *ngFor="let type of industryTypes" [value]="type">{{ type }}</option>
+                  <option *ngFor="let type of industryTypes" [value]="type.industry_type_id">{{ type.industry_name }}</option>
                 </select>
               </div>
               <div class="form-group">
@@ -518,7 +518,7 @@
               <div class="form-group">
                 <label>Capacity Unit</label>
                 <select class="form-control" formControlName="capacityUnit" [disabled]="viewMode === 'view'">
-                  <option *ngFor="let unit of capacityUnits" [value]="unit">{{ unit }}</option>
+                  <option *ngFor="let unit of capacityUnits" [value]="unit.capacity_unit_id">{{ unit.capacity_unit_name }}</option>
                 </select>
               </div>
             </div>
@@ -546,50 +546,54 @@
             </button>
           </div>
 
-          <!-- Add Brand Form -->
-          <div *ngIf="showAddBrandForm && viewMode !== 'view'" class="add-brand-form">
-            <h4>Enter Brand Details</h4>
-            <div class="form-row">
-              <div class="form-group">
-                <label>Brand Name <span class="required">*</span></label>
-                <input type="text" class="form-control" #brandName placeholder="Enter brand name">
-              </div>
-              <div class="form-group">
-                <label>Category <span class="required">*</span></label>
-                <select class="form-control" #brandCategory>
-                  <option value="">Select Category</option>
-                  <option *ngFor="let cat of brandCategories" [value]="cat">{{ cat }}</option>
-                </select>
-              </div>
+         <!-- Add Brand Form -->
+        <div *ngIf="showAddBrandForm && viewMode !== 'view'" class="add-brand-form">
+          <h4>Enter Brand Details</h4>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Brand Name <span class="required">*</span></label>
+              <input type="text" class="form-control" #brandNameInput placeholder="Enter brand name">
             </div>
-            <div class="form-row">
-              <div class="form-group">
-                <label>Sub Category <span class="required">*</span></label>
-                <select class="form-control" #brandSubCategory>
-                  <option value="">Select Sub Category</option>
-                  <option *ngFor="let sub of brandSubCategories" [value]="sub">{{ sub }}</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label>Status</label>
-                <select class="form-control" #brandStatus>
-                  <option value="active">Active</option>
-                  <option value="inactive">Inactive</option>
-                </select>
-              </div>
-            </div>
-            <div class="form-row">
-              <div class="form-group full-width">
-                <label>Description</label>
-                <textarea class="form-control" #brandDescription rows="2" placeholder="Enter brand description"></textarea>
-              </div>
-            </div>
-            <div class="form-actions">
-              <button class="btn btn-secondary" (click)="showAddBrandForm = false">Cancel</button>
-              <button class="btn btn-primary" (click)="addNewBrand()">Add Brand</button>
+            <div class="form-group">
+              <label>Category <span class="required">*</span></label>
+              <select class="form-control" #brandCategoryInput (change)="onCategoryChange($event)">
+                <option value="">Select Category</option>
+                <option *ngFor="let cat of brandCategories" [value]="cat.category_id">{{ cat.category_name }}</option>
+              </select>
             </div>
           </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Sub Category <span class="required">*</span></label>
+              <select class="form-control" #brandSubCategoryInput [disabled]="isLoadingSubCategories || !selectedCategoryId">
+                <option value="">Select Sub Category</option>
+                <option *ngFor="let sub of filteredSubCategories" [value]="sub.category_id">{{ sub.category_name }}</option>
+              </select>
+              <div *ngIf="isLoadingSubCategories" class="loading-text">Loading sub categories...</div>
+            </div>
+            <div class="form-group">
+              <label>Status</label>
+              <select class="form-control" #brandStatusInput>
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group full-width">
+              <label>Description</label>
+              <textarea class="form-control" #brandDescriptionInput rows="2" placeholder="Enter brand description"></textarea>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button class="btn btn-secondary" (click)="showAddBrandForm = false">Cancel</button>
+            <button class="btn btn-primary" (click)="addNewBrand(brandNameInput, brandCategoryInput, brandSubCategoryInput, brandDescriptionInput, brandStatusInput)">
+              Add Brand
+            </button>
+          </div>
+        </div>
 
+       
           <!-- Brands List -->
           <div class="brands-list-container" *ngIf="brands.length > 0">
             <h4>Added Brands ({{ brands.length }})</h4>
@@ -610,19 +614,33 @@
                     <td>{{ i + 1 }}</td>
                     <td>
                       <input type="text" class="brand-input" formControlName="brandName" 
-                             [readonly]="viewMode === 'view'" placeholder="Brand name">
+                            [readonly]="viewMode === 'view'" placeholder="Brand name">
                     </td>
                     <td>
-                      <select class="brand-input" formControlName="category" [disabled]="viewMode === 'view'">
+                      <!-- Edit Mode - Show Dropdown with IDs -->
+                      <select *ngIf="viewMode !== 'view'" class="brand-input" formControlName="category">
                         <option value="">Select</option>
-                        <option *ngFor="let cat of brandCategories" [value]="cat">{{ cat }}</option>
+                        <option *ngFor="let cat of brandCategories" [value]="cat.category_id">
+                          {{ cat.category_name }}
+                        </option>
                       </select>
+                      <!-- View Mode - Show Category Name -->
+                      <span *ngIf="viewMode === 'view'" class="display-value">
+                        {{ getCategoryName(brand.get('category')?.value) }}
+                      </span>
                     </td>
                     <td>
-                      <select class="brand-input" formControlName="subCategory" [disabled]="viewMode === 'view'">
+                      <!-- Edit Mode - Show Dropdown with IDs -->
+                      <select *ngIf="viewMode !== 'view'" class="brand-input" formControlName="subCategory">
                         <option value="">Select</option>
-                        <option *ngFor="let sub of brandSubCategories" [value]="sub">{{ sub }}</option>
+                        <option *ngFor="let sub of brandSubCategories" [value]="sub.category_id">
+                          {{ sub.category_name }}
+                        </option>
                       </select>
+                      <!-- View Mode - Show SubCategory Name -->
+                      <span *ngIf="viewMode === 'view'" class="display-value">
+                        {{ getSubCategoryName(brand.get('subCategory')?.value) }}
+                      </span>
                     </td>
                     <td>
                       <span class="status-badge" [class]="getBrandStatusClass(brand.get('status')?.value)">
@@ -789,7 +807,10 @@
               <h4><span class="material-icons">label</span> Brands</h4>
               <div class="review-item" *ngFor="let brand of brands.value; let i = index">
                 <span class="review-label">Brand {{ i + 1 }}:</span>
-                <span class="review-value">{{ brand.brandName }} ({{ brand.category }} - {{ brand.subCategory }})</span>
+                <span class="review-value">
+                  {{ brand.brandName }} 
+                  ({{ getCategoryName(brand.category) }} - {{ getSubCategoryName(brand.subCategory) }})
+                </span>
               </div>
               <div class="review-item" *ngIf="brands.value.length === 0">
                 <span class="review-label">Brands:</span>
@@ -814,9 +835,9 @@
               <span class="material-icons">{{ isLoading ? 'hourglass_empty' : 'save' }}</span>
               {{ isLoading ? 'Saving...' : 'Save Draft' }}
             </button>
-            <button type="button" class="btn btn-submit" (click)="submitManufacturer()" [disabled]="isLoading">
+            <button type="button" class="btn btn-submit" (click)="viewMode === 'create' ? createManufacturerSubmit() : updateManufacturerSubmit()" [disabled]="isLoading">
               <span class="material-icons">{{ isLoading ? 'hourglass_empty' : 'send' }}</span>
-              {{ isLoading ? 'Submitting...' : 'Submit Request' }}
+              {{ isLoading ? 'Submitting...' : (viewMode === 'create' ? 'Submit Request' : 'Update & Submit') }}
             </button>
           </div>
 

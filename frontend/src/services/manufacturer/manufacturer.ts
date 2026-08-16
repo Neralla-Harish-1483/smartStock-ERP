@@ -11,8 +11,40 @@ export class ManufacturerServices{
     getallmanu(){
         return this.api.get("/getmanu")
     }
-    
     getdetailsbyid(manufacturer_id: number){
         return this.api.get(`/getby/${manufacturer_id}`)
+    }
+    getmanufacturertypes(){
+        return this.api.get("/gettypes")
+    }
+    getindustrytypes(){
+        return this.api.get("/getindustrytypes")
+    }
+    getcapacityunits(){
+        return this.api.get("/getcapacityunits")
+    }
+    getcountries(){
+        return this.api.get("/getcountries")
+    }
+    getstates(){
+        return this.api.get("/getstates")
+    }
+    gettaxregistrationtypes(){
+        return this.api.get("/gettaxregistrationtypes")
+    }
+    getbrandcategories(){
+        return this.api.get("/getbrandcategories")
+    }
+    getbrandsubcategories(){
+        return this.api.get('/getbrandsubcategories')
+    }
+    createmanufacturer(payload:any){
+        return this.api.post("/createmanufacturer",payload)
+    }
+    updateManufacturer(payload:any){
+        return this.api.put("/updatemanufacturer",payload)
+    }
+    deleteManufacturer(payload:any){
+        return this.api.put("/deletemanufacturer",payload)
     }
 }
