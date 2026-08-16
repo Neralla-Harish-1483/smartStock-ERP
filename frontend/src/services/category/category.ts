@@ -65,7 +65,7 @@ export class CategoryService {
      * Get sub-categories by parent ID
      */
     getSubCategories(parentId: number): Observable<any> {
-        return this.api.get(`/categories/${parentId}/subcategories`);
+        return this.api.get(`/getsubcat/${parentId}`);
     }
 
     /**

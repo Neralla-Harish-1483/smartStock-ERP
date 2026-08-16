@@ -13,6 +13,7 @@ from app.routes.onboard_routes import router as onboard_router
 from app.routes.products_routes import router as products_router
 from app.routes.suppliers_routes import router as supplier_router
 from app.routes.manufacturer_routes import router as manufacturer_router
+
 app = FastAPI()
 
 app.add_middleware(

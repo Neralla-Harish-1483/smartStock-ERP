@@ -457,3 +457,260 @@ ALTER TABLE t_products
 ADD CONSTRAINT fk_product_brand
 FOREIGN KEY (brand_id)
 REFERENCES t_brands(manufacturer_brand_id);
+
+CREATE TABLE t_manufacturer_types (
+    manufacturer_type_id SERIAL PRIMARY KEY,
+
+    manufacturer_type_code VARCHAR(50) UNIQUE NOT NULL,
+    manufacturer_type_name VARCHAR(100) NOT NULL,
+    manufacturer_type_description TEXT,
+
+    display_order INTEGER,
+
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+
+    created_by INTEGER,
+    created_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    modified_by INTEGER,
+    modified_date TIMESTAMP
+);
+
+INSERT INTO t_manufacturer_types (
+    manufacturer_type_code,
+    manufacturer_type_name,
+    manufacturer_type_description,
+    display_order,
+    is_active,
+    is_deleted,
+    created_by,
+    created_date
+)
+VALUES
+(
+    'FOOD',
+    'Food Manufacturer',
+    'Manufacturers involved in food and FMCG products.',
+    1,
+    TRUE,
+    FALSE,
+    1,
+    CURRENT_TIMESTAMP
+),
+(
+    'BEVERAGE',
+    'Beverage Manufacturer',
+    'Manufacturers involved in beverages and related products.',
+    2,
+    TRUE,
+    FALSE,
+    1,
+    CURRENT_TIMESTAMP
+),
+(
+    'ELECTRONICS',
+    'Electronics Manufacturer',
+    'Manufacturers of electronic and electrical products.',
+    3,
+    TRUE,
+    FALSE,
+    1,
+    CURRENT_TIMESTAMP
+),
+(
+    'PHARMACEUTICAL',
+    'Pharmaceutical Manufacturer',
+    'Manufacturers of medicines and pharmaceutical products.',
+    4,
+    TRUE,
+    FALSE,
+    1,
+    CURRENT_TIMESTAMP
+),
+(
+    'TEXTILE',
+    'Textile Manufacturer',
+    'Manufacturers of textile, garments and fabric products.',
+    5,
+    TRUE,
+    FALSE,
+    1,
+    CURRENT_TIMESTAMP
+),
+(
+    'AUTOMOTIVE',
+    'Automotive Manufacturer',
+    'Manufacturers of automotive products and components.',
+    6,
+    TRUE,
+    FALSE,
+    1,
+    CURRENT_TIMESTAMP
+),
+(
+    'CHEMICAL',
+    'Chemical Manufacturer',
+    'Manufacturers of chemical and industrial products.',
+    7,
+    TRUE,
+    FALSE,
+    1,
+    CURRENT_TIMESTAMP
+),
+(
+    'OTHER',
+    'Other',
+    'Other types of manufacturers.',
+    8,
+    TRUE,
+    FALSE,
+    1,
+    CURRENT_TIMESTAMP
+);
+
+select manufacturer_type_id,* from t_manufacturers
+
+
+ALTER TABLE t_manufacturers
+ADD CONSTRAINT fk_manufacturer_type
+FOREIGN KEY (manufacturer_type_id)
+REFERENCES t_manufacturer_types(manufacturer_type_id);
+
+UPDATE t_manufacturers SET manufacturer_type_id = 3 WHERE manufacturer_id = 3
+
+
+ALTER TABLE t_manufacturers
+ADD COLUMN manufacturer_type_id INTEGER;
+
+
+alter table t_manufacturers
+drop column manufacturer_type
+
+
+UPDATE t_manufacturers m
+SET manufacturer_type_id = mt.manufacturer_type_id
+FROM t_manufacturer_types mt
+WHERE m.manufacturer_type = mt.manufacturer_type_name;
+
+
+ALTER TABLE t_manufacturers
+    ADD COLUMN tax_registration_type_id INTEGER,
+    ADD COLUMN industry_type_id INTEGER,
+    ADD COLUMN capacity_unit_id INTEGER;
+
+
+ALTER TABLE t_manufacturers
+    ADD CONSTRAINT fk_manufacturer_tax_registration
+    FOREIGN KEY (tax_registration_type_id)
+    REFERENCES t_tax_registration_types(tax_registration_type_id);
+
+ALTER TABLE t_manufacturers
+    ADD CONSTRAINT fk_manufacturer_industry
+    FOREIGN KEY (industry_type_id)
+    REFERENCES t_industry_types(industry_type_id);
+
+ALTER TABLE t_manufacturers
+    ADD CONSTRAINT fk_manufacturer_capacity_unit
+    FOREIGN KEY (capacity_unit_id)
+    REFERENCES t_capacity_units(capacity_unit_id);
+
+
+ALTER TABLE t_manufacturers
+DROP COLUMN tax_registration_type;
+
+ALTER TABLE t_manufacturers
+DROP COLUMN industry_type;
+
+ALTER TABLE t_manufacturers
+DROP COLUMN capacity_unit;
+
+CREATE TABLE t_manufacturer_history (
+    manufacturer_history_id SERIAL PRIMARY KEY,
+
+    manufacturer_id INTEGER NOT NULL,
+
+    request_status INTEGER,
+    action VARCHAR(100) NOT NULL,
+    remarks TEXT,
+
+    action_by INTEGER,
+    action_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    created_by INTEGER,
+    created_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+
+    CONSTRAINT fk_manufacturer_history_manufacturer
+        FOREIGN KEY (manufacturer_id)
+        REFERENCES t_manufacturers(manufacturer_id),
+
+    CONSTRAINT fk_manufacturer_history_status
+        FOREIGN KEY (request_status)
+        REFERENCES t_approval_status(approval_status_id)
+);
+
+
+INSERT INTO t_manufacturer_history (
+    manufacturer_id,
+    request_status,
+    action,
+    remarks,
+    action_by,
+    action_date,
+    created_by,
+    created_date,
+    is_deleted
+)
+VALUES
+(
+    1,
+    1,
+    'REQUEST_SUBMITTED',
+    'Manufacturer onboarding request submitted.',
+    5,
+    CURRENT_TIMESTAMP,
+    5,
+    CURRENT_TIMESTAMP,
+    FALSE
+),
+(
+    1,
+    2,
+    'REQUEST_REVIEWED',
+    'Manufacturer request is under admin review.',
+    1,
+    CURRENT_TIMESTAMP,
+    1,
+    CURRENT_TIMESTAMP,
+    FALSE
+),
+(
+    1,
+    3,
+    'REQUEST_APPROVED',
+    'Manufacturer onboarding request approved.',
+    1,
+    CURRENT_TIMESTAMP,
+    1,
+    CURRENT_TIMESTAMP,
+    FALSE
+);
+
+
+alter table t_brands
+add column category_id integer;
+
+alter table t_brands
+add column sub_category_id integer;
+
+alter table t_brands
+add constraint fk_category_id
+foreign key (category_id)
+references t_category(category_id);
+
+alter table t_brands
+add constraint fk_sub_category_id
+foreign key (sub_category_id)
+references t_category(category_id);
