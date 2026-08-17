@@ -16,7 +16,9 @@ def get_all_manufacturers(db: Session):
                 TBrands.manufacturer_id == TManufacturers.manufacturer_id)
             .outerjoin(TManufacturerTypes,
                 TManufacturerTypes.manufacturer_type_id == TManufacturers.manufacturer_type_id)
-            .filter(TManufacturers.is_deleted == False,TBrands.is_deleted == False).all())
+
+            .filter(TManufacturers.is_deleted == False,TBrands.is_deleted == False)
+            .order_by(TManufacturers.manufacturer_id.desc()).all())
 
         manufacturers = {}
 
@@ -1092,7 +1094,8 @@ def manufacturer_onboarding(
             isactive=True,
             is_deleted=False,
             created_by=request.created_by,
-            createddate=datetime.now()
+            createddate=datetime.now(),
+            manufacturer_id = manufacturer.manufacturer_id
         )
 
         db.add(new_user)

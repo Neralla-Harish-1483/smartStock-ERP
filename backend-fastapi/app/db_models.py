@@ -219,7 +219,8 @@ class TUsers(Base):
         Integer,
         ForeignKey("t_users.userid")
     )
-
+    supplier_id = Column(Integer,ForeignKey("t_suppliers.supplier_id"))
+    manufacturer_id = Column(Integer,ForeignKey("t_manufacturers.manufacturer_id"))
     createddate = Column(
         DateTime(timezone=True),
         server_default=func.now()
