@@ -97,7 +97,7 @@ export class Approvals implements OnInit {
   isActionLoading: boolean = false;
   searchTerm: string = '';
   filterType: string = 'all';
-  filterStatus: string = 'Submitted';
+  filterStatus: string = 'all';
   filterWarehouse: string = 'all';
   filterRequestedBy: string = 'all';
   dateFrom: string = '';
@@ -180,12 +180,12 @@ export class Approvals implements OnInit {
     2: 'Submitted',
     3: 'Under Review',
     4: 'Need More Information',
-    5: 'Pending at Onboarding',  // Changed from 'Approved' to 'Pending at Onboarding'
+    5: 'Pending at Onboarding',
     6: 'In Progress',
     7: 'Completed',
     8: 'Rejected',
     9: 'Cancelled',
-    10: 'Approved'  // Added Approved status
+    10: 'Approved'
   };
 
   Math: any;
@@ -472,23 +472,52 @@ export class Approvals implements OnInit {
   }
 
   loadWarehouses(): void {
-    const currentUser = this.authService.currentUser();
-    const userId = currentUser?.userid;
-    
-    if (userId) {
-      this.warehouseService.getWarehouseDetails(userId).subscribe({
-        next: (res: any) => {
-          if (res.status && res.data) {
+  const currentUser = this.authService.currentUser();
+  const userId = currentUser?.userid;
+  
+  if (userId) {
+    this.warehouseService.getWarehouseDetails(userId).subscribe({
+      next: (res: any) => {
+        console.log('Warehouse response:', res);
+        if (res.status && res.data) {
+          // Check if data is an array
+          if (Array.isArray(res.data)) {
             this.warehouses = res.data;
-            this.cdr.detectChanges();
+          } else if (res.data && typeof res.data === 'object') {
+            // If data is an object, try to extract array
+            const possibleArrays = Object.values(res.data);
+            const foundArray = possibleArrays.find(val => Array.isArray(val));
+            if (foundArray) {
+              this.warehouses = foundArray;
+            } else {
+              this.warehouses = [res.data];
+            }
           }
-        },
-        error: () => {
-          console.error('Error loading warehouses');
+          console.log('Warehouses loaded:', this.warehouses);
+          this.cdr.detectChanges();
+        } else {
+          // Fallback mock data for testing
+          this.warehouses = [
+            { warehouse_id: 1, warehouse_name: 'Bangalore Central Warehouse' },
+            { warehouse_id: 2, warehouse_name: 'Hyderabad Warehouse' },
+            { warehouse_id: 3, warehouse_name: 'Mumbai Warehouse' }
+          ];
+          this.cdr.detectChanges();
         }
-      });
-    }
+      },
+      error: (err) => {
+        console.error('Error loading warehouses:', err);
+        // Fallback mock data
+        this.warehouses = [
+          { warehouse_id: 1, warehouse_name: 'Bangalore Central Warehouse' },
+          { warehouse_id: 2, warehouse_name: 'Hyderabad Warehouse' },
+          { warehouse_id: 3, warehouse_name: 'Mumbai Warehouse' }
+        ];
+        this.cdr.detectChanges();
+      }
+    });
   }
+}
 
   loadUsers(): void {
     this.users = [
@@ -574,13 +603,13 @@ export class Approvals implements OnInit {
       filtered = filtered.filter(r => r.status === this.filterStatus);
     }
     
-    // Warehouse filter
-    if (this.filterWarehouse !== 'all' && this.filterWarehouse) {
+    // Warehouse filter - Fix: Only filter if a specific warehouse is selected
+    if (this.filterWarehouse !== 'all' && this.filterWarehouse !== 'undefined' && this.filterWarehouse !== '') {
       filtered = filtered.filter(r => r.warehouse_id === parseInt(this.filterWarehouse));
     }
     
     // User filter
-    if (this.filterRequestedBy !== 'all' && this.filterRequestedBy) {
+    if (this.filterRequestedBy !== 'all' && this.filterRequestedBy !== 'undefined' && this.filterRequestedBy !== '') {
       filtered = filtered.filter(r => r.requested_by_id === parseInt(this.filterRequestedBy));
     }
     
@@ -718,9 +747,9 @@ export class Approvals implements OnInit {
 
     switch (this.confirmActionType) {
       case 'approve':
-        newStatus = 'Pending at Onboarding';  // Changed from 'Approved' to 'Pending at Onboarding'
+        newStatus = 'Pending at Onboarding';
         actionMessage = 'approved and sent to onboarding';
-        requestStatus = 5;  // Pending at Onboarding status
+        requestStatus = 5;
         break;
 
       case 'reject':

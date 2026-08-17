@@ -314,6 +314,7 @@ class TWarehouse(Base):
         ForeignKey("t_users.userid"),
         nullable=True
     )
+    request_status = Column(Integer,ForeignKey("t_approval_status.approval_status_id"))
     users = relationship(
         "TUsers",
         back_populates="warehouse",

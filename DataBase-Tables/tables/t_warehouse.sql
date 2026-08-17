@@ -162,3 +162,12 @@ VALUES
 ('Distribution Center'),
 ('Raw Material Warehouse'),
 ('Finished Goods Warehouse');
+
+
+alter table t_warehouse
+add column request_status integer;
+
+alter table t_warehouse
+add constraint fk_request_status
+foreign key (request_status)
+references t_approval_status(approval_status_id);

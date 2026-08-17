@@ -9,7 +9,7 @@ from app.models.warehouses.models_warehouses import(
 
 from app.services.warehouse_service import (CreateWarehouse,GetWarehouseDetails,GenerateWarehouseUniqueCode
 ,GetWarehouseType,CheckingExistingPincode,DeleteWarehouse,get_warehouse_managers,get_staff_to_warehouse,get_user_not_assigned_wh
-,add_staff_to_warehouse,get_staff_count,toggle_staff_status,delete_staff)
+,add_staff_to_warehouse,get_staff_count,toggle_staff_status,delete_staff,get_warehouse_details_for_approvals)
 
 router = APIRouter()
 
@@ -61,3 +61,6 @@ def toggleStaffStatus(request: StaffStatusResponse,db: Session = Depends(get_db)
 @router.put("/deletestaff")
 def deleteStaff(request: StaffDeleteResponse,db: Session = Depends(get_db)):
     return delete_staff(request,db)
+@router.get("/getwhapprovals")
+def getwarehousesforapprovals(db: Session = Depends(get_db)):
+    return get_warehouse_details_for_approvals(db)

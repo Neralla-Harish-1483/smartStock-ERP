@@ -126,5 +126,8 @@ export class WarehouseService{
     getWarehouseStores(warehouseId: number) {
         return this.api.get(`/warehousestores/${warehouseId}`);
     }
+    getwarehousesforapprovals(){
+        return this.api.get("/getwhapprovals")
+    }
 }
 
