@@ -3,9 +3,9 @@ from sqlalchemy.orm import Session
 from app.env import get_db
 
 
-from app.models.manufacturerModels.manufacturer_models import (ManufacturerCreateResponse,ManufacturerUpdateResponse,ManufacturerDeleteResponse)
+from app.models.manufacturerModels.manufacturer_models import (ManufacturerCreateResponse,ManufacturerUpdateResponse,ManufacturerDeleteResponse,ManufacturerOnboardingRequest)
 from app.services.manufacturer_service import (get_all_manufacturers,get_manu_based_on_id,get_all_manufacturer_types,create_manufacturer
-,update_manufacturer,delete_manufacturer,get_all_manufacturers_for_approvals)
+,update_manufacturer,delete_manufacturer,get_all_manufacturers_for_approvals,manufacturer_onboarding)
 from app.services.general import (get_all_countries,get_all_states,get_all_tax_registration_type,get_all_industry_types,get_all_capacity_units)
 
 router = APIRouter()
@@ -46,3 +46,6 @@ def deletemanufacturer(request: ManufacturerDeleteResponse,db: Session = Depends
 @router.get("/getall")
 def getallmanuafacturersforapprovals(db: Session = Depends(get_db)):
     return get_all_manufacturers_for_approvals(db)
+@router.put("/onboarding")
+def manufactureronboarding(request: ManufacturerOnboardingRequest, db: Session = Depends(get_db)):
+    return manufacturer_onboarding(request,db)

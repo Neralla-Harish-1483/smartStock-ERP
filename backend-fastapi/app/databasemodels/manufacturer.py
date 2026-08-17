@@ -142,6 +142,13 @@ class TManufacturers(Base):
         back_populates="manufacturers",
     )
 
+    # bank details 
+    bank_name = Column(String(300))
+    bank_branch = Column(String(300))
+    account_number = Column(String(300))
+    ifsc_code = Column(String(300))
+    account_holder_name = Column(String(300))
+
 class TBrands(Base):
     __tablename__ = "t_brands"
 

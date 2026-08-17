@@ -32,7 +32,7 @@ export interface ApprovalRequest {
   requested_by: string;
   requested_by_id: number;
   requested_date: string;
-  status: 'Draft' | 'Submitted' | 'Under Review' | 'Need More Information' | 'Approved' | 'In Progress' | 'Completed' | 'Rejected' | 'Cancelled';
+  status: 'Draft' | 'Submitted' | 'Under Review' | 'Need More Information' | 'Pending at Onboarding' | 'Approved' | 'In Progress' | 'Completed' | 'Rejected' | 'Cancelled';
   priority: 'Normal' | 'High' | 'Critical';
   days_waiting: number;
   remarks?: string;
@@ -140,6 +140,7 @@ export class Approvals implements OnInit {
     'Submitted': '#3b82f6',
     'Under Review': '#f59e0b',
     'Need More Information': '#8b5cf6',
+    'Pending at Onboarding': '#8b5cf6',
     'Approved': '#22c55e',
     'In Progress': '#06b6d4',
     'Completed': '#16a34a',
@@ -152,6 +153,7 @@ export class Approvals implements OnInit {
     'Submitted': 'status-submitted',
     'Under Review': 'status-review',
     'Need More Information': 'status-info-needed',
+    'Pending at Onboarding': 'status-pending-onboarding',
     'Approved': 'status-approved',
     'In Progress': 'status-progress',
     'Completed': 'status-completed',
@@ -164,6 +166,7 @@ export class Approvals implements OnInit {
     'Submitted': 'send',
     'Under Review': 'hourglass_top',
     'Need More Information': 'info',
+    'Pending at Onboarding': 'pending_actions',
     'Approved': 'check_circle',
     'In Progress': 'build',
     'Completed': 'done_all',
@@ -177,11 +180,12 @@ export class Approvals implements OnInit {
     2: 'Submitted',
     3: 'Under Review',
     4: 'Need More Information',
-    5: 'Approved',
+    5: 'Pending at Onboarding',  // Changed from 'Approved' to 'Pending at Onboarding'
     6: 'In Progress',
     7: 'Completed',
     8: 'Rejected',
-    9: 'Cancelled'
+    9: 'Cancelled',
+    10: 'Approved'  // Added Approved status
   };
 
   Math: any;
@@ -497,7 +501,7 @@ export class Approvals implements OnInit {
 
   updateStats(): void {
     this.statusStats = {};
-    const statuses = ['Draft', 'Submitted', 'Under Review', 'Need More Information', 'Approved', 'In Progress', 'Completed', 'Rejected', 'Cancelled'];
+    const statuses = ['Draft', 'Submitted', 'Under Review', 'Need More Information', 'Pending at Onboarding', 'Approved', 'In Progress', 'Completed', 'Rejected', 'Cancelled'];
     statuses.forEach(s => {
       this.statusStats[s] = this.requests.filter(r => r.status === s).length;
     });
@@ -714,9 +718,9 @@ export class Approvals implements OnInit {
 
     switch (this.confirmActionType) {
       case 'approve':
-        newStatus = 'Approved';
-        actionMessage = 'approved';
-        requestStatus = 5;
+        newStatus = 'Pending at Onboarding';  // Changed from 'Approved' to 'Pending at Onboarding'
+        actionMessage = 'approved and sent to onboarding';
+        requestStatus = 5;  // Pending at Onboarding status
         break;
 
       case 'reject':
@@ -950,7 +954,7 @@ export class Approvals implements OnInit {
 
   getConfirmButtonText(): string {
     switch (this.confirmActionType) {
-      case 'approve': return 'Approve';
+      case 'approve': return 'Approve & Send to Onboarding';
       case 'reject': return 'Reject';
       case 'info': return 'Send for More Info';
       default: return 'Confirm';

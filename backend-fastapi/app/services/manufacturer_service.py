@@ -1,10 +1,12 @@
 from sqlalchemy.orm import Session
 from datetime import datetime 
 from sqlalchemy.exc import IntegrityError
-from app.models.manufacturerModels.manufacturer_models import (ManufacturerCreateResponse,ManufacturerUpdateResponse,ManufacturerDeleteResponse)
+from app.utils.password import generate_password, hash_password
+from app.utils.mail import (send_manufacturer_credentials)
+from app.models.manufacturerModels.manufacturer_models import (ManufacturerCreateResponse,ManufacturerUpdateResponse,ManufacturerDeleteResponse,ManufacturerOnboardingRequest)
 from app.databasemodels.manufacturer import (TManufacturers,TBrands,TManufacturerTypes,TManufacturerHistory)
 from app.databasemodels.general import (TTaxRegistrationTypes,TIndustryTypes,TCapacityUnits,TStates,TCountries)
-from app.db_models import (TApprovalStatus)
+from app.db_models import (TApprovalStatus,TUsers)
 def get_all_manufacturers(db: Session):
 
     try:
@@ -975,4 +977,183 @@ def get_all_manufacturers_for_approvals(db: Session):
         return {
             "status" : False,
             "message" : str(e)
+        }
+
+def manufacturer_onboarding(
+    request: ManufacturerOnboardingRequest,
+    db: Session
+):
+    print("Manufacturer onboarding is calling")
+    print(f"Manufacturer ID: {request.manufacturer_id}")
+
+    try:
+        # =========================================================
+        # 1. VALIDATE MANUFACTURER
+        # =========================================================
+        manufacturer = (
+            db.query(TManufacturers)
+            .filter(
+                TManufacturers.manufacturer_id == request.manufacturer_id,
+                TManufacturers.is_deleted == False
+            )
+            .first()
+        )
+
+        if not manufacturer:
+            return {
+                "status": False,
+                "message": "Manufacturer not found."
+            }
+
+        # =========================================================
+        # 2. VALIDATE EMAIL
+        # =========================================================
+        if not request.email:
+            return {
+                "status": False,
+                "message": "Manufacturer email is required."
+            }
+
+        # =========================================================
+        # 3. CHECK EXISTING USER
+        # =========================================================
+        existing_user = (
+            db.query(TUsers)
+            .filter(
+                TUsers.username == request.email,
+                TUsers.is_deleted == False
+            )
+            .first()
+        )
+
+        if existing_user:
+            return {
+                "status": False,
+                "message": "User already exists with this email."
+            }
+
+        # =========================================================
+        # 4. GENERATE MANUFACTURER CODE (if not exists)
+        # =========================================================
+        if not manufacturer.manufacturer_code:
+            last_manufacturer = (
+                db.query(TManufacturers)
+                .order_by(TManufacturers.manufacturer_id.desc())
+                .first()
+            )
+            next_id = last_manufacturer.manufacturer_id + 1 if last_manufacturer else 1
+            manufacturer.manufacturer_code = f"MFG-{next_id:05d}"
+
+        # =========================================================
+        # 5. UPDATE MANUFACTURER DETAILS
+        # =========================================================
+    
+        
+        # Banking Details (new fields)
+        manufacturer.bank_name = request.bank_name
+        manufacturer.bank_branch = request.branch_name
+        manufacturer.account_number = request.account_number
+        manufacturer.ifsc_code = request.ifsc_code
+        manufacturer.account_holder_name = request.account_holder_name
+
+        # =========================================================
+        # 6. UPDATE MANUFACTURER STATUS
+        # =========================================================
+        manufacturer.request_status = 10  # Approved & Onboarded
+        manufacturer.is_active = True
+        manufacturer.is_deleted = False
+        
+        # Audit fields
+        manufacturer.modified_by = request.modified_by or request.created_by
+        manufacturer.modified_date = datetime.now()
+
+        db.flush()
+
+        # =========================================================
+        # 8. GENERATE LOGIN CREDENTIALS
+        # =========================================================
+        username = request.email.lower().strip()
+        temporary_password = generate_password(12)
+        password_hash = hash_password(temporary_password)
+
+        # =========================================================
+        # 9. CREATE MANUFACTURER USER
+        # =========================================================
+        # You need to define the manufacturer role ID
+        MANUFACTURER_ROLE_ID = 19  # Update this with your actual role ID
+
+        new_user = TUsers(
+            username=request.email,
+            password=password_hash,
+            role_id=MANUFACTURER_ROLE_ID,
+            firstname=request.contact_person or request.manufacturer_name,
+            lastname='',
+            mobilenumber=request.contact_number,
+            isactive=True,
+            is_deleted=False,
+            created_by=request.created_by,
+            createddate=datetime.now()
+        )
+
+        db.add(new_user)
+        db.flush()
+
+        # =========================================================
+        # 10. CREATE HISTORY RECORD
+        # =========================================================
+        history = TManufacturerHistory(
+            manufacturer_id=manufacturer.manufacturer_id,
+            request_status=10,
+            action="MANUFACTURER_ONBOARDED",
+            remarks="Manufacturer onboarded successfully. User credentials sent.",
+            action_by=request.modified_by or request.created_by,
+            action_date=datetime.now(),
+            created_by=request.created_by,
+            created_date=datetime.now(),
+            is_deleted=False
+        )
+
+        db.add(history)
+
+        # =========================================================
+        # 11. SEND EMAIL WITH CREDENTIALS
+        # =========================================================
+        email_sent = send_manufacturer_credentials(
+            email=request.email,
+            username=username,
+            password=temporary_password,
+            manufacturer_name=request.manufacturer_name
+        )
+
+        # =========================================================
+        # 12. COMMIT TRANSACTION
+        # =========================================================
+        db.commit()
+        db.refresh(manufacturer)
+
+        # =========================================================
+        # 13. RETURN SUCCESS RESPONSE
+        # =========================================================
+        return {
+            "status": True,
+            "message": (
+                "Manufacturer onboarded successfully. "
+                "Login credentials have been sent to the registered email."
+            ),
+            "data": {
+                "manufacturer_id": manufacturer.manufacturer_id,
+                "manufacturer_code": manufacturer.manufacturer_code,
+                "manufacturer_name": manufacturer.manufacturer_name,
+                "request_status": manufacturer.request_status,
+                "username": username,
+                "email_sent": email_sent
+            }
+        }
+
+    except Exception as e:
+        db.rollback()
+        print(f"Error in manufacturer onboarding: {str(e)}")
+        return {
+            "status": False,
+            "message": str(e)
         }

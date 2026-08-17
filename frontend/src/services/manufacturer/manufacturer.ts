@@ -50,4 +50,7 @@ export class ManufacturerServices{
     getallforapprovals(){
         return this.api.get("/getall")
     }
+    manufacturerOnboarding(payload:any){
+        return this.api.put("/onboarding",payload)
+    }
 }

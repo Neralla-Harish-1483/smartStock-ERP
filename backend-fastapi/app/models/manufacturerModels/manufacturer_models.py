@@ -99,3 +99,22 @@ class ManufacturerDeleteResponse(BaseModel):
     manufacturer_id : int 
     modified_by : int 
     
+class ManufacturerOnboardingRequest(BaseModel):
+    # Banking Details
+    bank_name: str
+    branch_name: str  # If your backend uses 'branch_name'
+    account_number: str
+    ifsc_code: str
+    account_holder_name: str
+    email: str
+    contact_person : str
+    contact_number : int
+    created_by: int
+    # Manufacturer Identification (read-only)
+    manufacturer_id: Optional[int] = None
+    manufacturer_code: Optional[str] = None
+    manufacturer_name : str
+    
+    # Audit
+    modified_by: int
+    modified_date: str

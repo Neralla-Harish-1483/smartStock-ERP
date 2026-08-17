@@ -714,3 +714,19 @@ alter table t_brands
 add constraint fk_sub_category_id
 foreign key (sub_category_id)
 references t_category(category_id);
+
+
+ALTER TABLE t_manufacturers
+ADD COLUMN bank_name VARCHAR(300);
+
+ALTER TABLE t_manufacturers
+ADD COLUMN bank_branch VARCHAR(300);
+
+ALTER TABLE t_manufacturers
+ADD COLUMN account_number VARCHAR(300);
+
+ALTER TABLE t_manufacturers
+ADD COLUMN ifsc_code VARCHAR(50);
+
+ALTER TABLE t_manufacturers
+ADD COLUMN account_holder_name VARCHAR(300);
