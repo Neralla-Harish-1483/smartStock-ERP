@@ -1,0 +1,148 @@
+Add-Content -Path "airflow_complete_log.txt" -Value @"
+=========================================================
+SMARTSTOCK ERP - APACHE AIRFLOW + POSTGRESQL SETUP LOG
+=========================================================
+
+DATE: August 18, 2026
+USER: ganesh
+PROJECT: smartStock-ERP
+
+---------------------------------------------------------
+1. WSL INSTALLATION & UBUNTU SETUP
+---------------------------------------------------------
+Command (in Windows PowerShell Admin):
+wsl --install -d Ubuntu
+
+(After restart, opened Ubuntu terminal)
+
+Create default user:
+Username: ganesh
+Password: [User created successfully]
+
+---------------------------------------------------------
+2. SYSTEM PACKAGE UPDATES (Inside WSL Ubuntu)
+---------------------------------------------------------
+sudo apt update
+sudo apt upgrade -y
+
+---------------------------------------------------------
+3. INSTALL PYTHON & PIP
+---------------------------------------------------------
+sudo apt install python3 python3-pip -y
+pip3 install --upgrade pip
+
+---------------------------------------------------------
+4. INSTALL APACHE AIRFLOW (Bypassing external managed error)
+---------------------------------------------------------
+pip3 install apache-airflow[postgres] --break-system-packages
+
+---------------------------------------------------------
+5. INSTALL POSTGRES PROVIDER (For Airflow connection)
+---------------------------------------------------------
+pip install apache-airflow-providers-postgres --break-system-packages
+
+---------------------------------------------------------
+6. INITIALIZE AIRFLOW DATABASE (First attempt used 'init', but newer versions use 'migrate')
+---------------------------------------------------------
+export AIRFLOW_HOME=$(pwd)/airflow_home
+python3 -m airflow db migrate
+
+---------------------------------------------------------
+7. CREATE AIRFLOW ADMIN USER (Via new command structure)
+---------------------------------------------------------
+(Note: 'users' command was deprecated, so used 'standalone' to generate password)
+python3 -m airflow standalone
+(PASSWORD GENERATED: nnu3VaGs2VctKpGx)
+
+---------------------------------------------------------
+8. INSTALL POSTGRESQL LOCALLY (Inside WSL)
+---------------------------------------------------------
+sudo apt install postgresql postgresql-contrib -y
+sudo service postgresql start
+
+---------------------------------------------------------
+9. CREATE POSTGRES DATABASE & USER
+---------------------------------------------------------
+sudo -u postgres psql
+CREATE DATABASE smartstock_erp;
+CREATE USER airflow_user WITH PASSWORD 'airflow_pass';
+GRANT ALL PRIVILEGES ON DATABASE smartstock_erp TO airflow_user;
+\q
+
+---------------------------------------------------------
+10. FIX PERMISSIONS (To resolve "permission denied")
+---------------------------------------------------------
+sudo -u postgres psql -d smartstock_erp -c "GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO postgres;"
+sudo -u postgres psql -d smartstock_erp -c "ALTER ROLE postgres SET search_path TO public, pg_catalog;"
+
+---------------------------------------------------------
+11. RESET POSTGRES PASSWORD (To resolve "password authentication failed")
+---------------------------------------------------------
+sudo -u postgres psql -c "ALTER USER postgres WITH PASSWORD 'postgres';"
+
+---------------------------------------------------------
+12. IMPORT ALL DATABASE TABLES FROM SQL FILES
+---------------------------------------------------------
+for file in ./DataBase-Tables/tables/*.sql; do
+    echo "Importing $file..."
+    sudo -u postgres psql -d smartstock_erp -f "$file"
+done
+
+---------------------------------------------------------
+13. AIRFLOW CONNECTION SETUP (UI Details)
+---------------------------------------------------------
+Connection ID: your_airflow_db_connection
+Type: Postgres
+Host: localhost
+Schema: smartstock_erp
+Login: postgres
+Password: postgres
+Port: 5432
+
+---------------------------------------------------------
+14. FIX JSON LOADS ERROR (Removed json.loads() because Postgres returns a list)
+---------------------------------------------------------
+Modified DAG code to accept products directly as a list.
+
+---------------------------------------------------------
+15. FIX DATABASE LOCK ERROR (Deleting corrupted SQLite files)
+---------------------------------------------------------
+rm -f ~/airflow_home/airflow.db
+rm -f ~/airflow_home/airflow.db-shm
+rm -f ~/airflow_home/airflow.db-wal
+python3 -m airflow db migrate
+
+---------------------------------------------------------
+16. FINAL DAG CODE (With Auto-Supplier Linking)
+---------------------------------------------------------
+Replaced DAG with auto-link logic.
+Restarted scheduler.
+
+---------------------------------------------------------
+17. TEST INSERT (To trigger the DAG)
+---------------------------------------------------------
+sudo -u postgres psql -d smartstock_erp <<EOF
+INSERT INTO t_product_requests (request_number, request_type, warehouse_id, store_id, supplier_id, requested_by, products, request_reason, request_status, created_by)
+VALUES (
+    'PRQ-FINAL-VICTORY-003',
+    'STORE',
+    1,
+    1,
+    1,
+    1,
+    '[{"product_name": "Final Victory Product", "requested_quantity": 50, "category": "Snacks", "brand": "Victory", "unit": "Box"}]'::jsonb,
+    'This is the final victory request',
+    1,
+    1
+);
+EOF
+
+---------------------------------------------------------
+18. SUCCESSFUL DAG RUN LOG (Product ID 13 Created)
+---------------------------------------------------------
+INFO: New product created with ID 13
+INFO: Auto-linked Supplier 1 to Product 13
+INFO: Request 8 completed successfully.
+
+---------------------------------------------------------
+19
