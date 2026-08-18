@@ -52,7 +52,8 @@ def CreateWarehouse(request: WarehouseResponse, db: Session):
             is_active=request.is_active,
 
             created_by=request.created_by,          
-            modified_by=request.modified_by          
+            modified_by=request.modified_by,
+            request_status = 5          
         )
 
         db.add(warehouse)
@@ -560,4 +561,20 @@ def delete_staff(request: StaffDeleteResponse,db:Session):
         return {
             "status": False,
             "message": str(e)
+        }
+
+def get_warehouse_details_for_approvals(db:Session):
+    try:
+        warehouses = (
+            db.query(TWarehouse)
+            .filter(TWarehouse.is_deleted == False,TWarehouse.request_status == 5)
+        )
+        return {
+            "status" : True,
+            "data" : warehouses
+        }
+    except Exception as e:
+        return {
+            "status" : False,
+            "message" : str(e)
         }

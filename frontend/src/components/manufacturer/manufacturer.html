@@ -1,1 +1,853 @@
-<p>manufacturer works!</p>
+<div class="manufacturer-container">
+  <!-- Header -->
+  <div class="page-header">
+    <div class="header-left">
+      <h1>
+        <span class="material-icons">factory</span>
+        Manufacturer Management
+      </h1>
+      <p class="subtitle">Manage manufacturers, brands, and product variants</p>
+    </div>
+    <div class="header-right">
+      <button class="btn btn-outline" (click)="loadManufacturers()" [disabled]="isLoading">
+        <span class="material-icons">{{ isLoading ? 'hourglass_empty' : 'refresh' }}</span>
+        {{ isLoading ? 'Loading...' : 'Refresh' }}
+      </button>
+      <button class="btn btn-primary" (click)="createManufacturer()" *ngIf="viewMode === 'list'">
+        <span class="material-icons">add</span> New Manufacturer
+      </button>
+    </div>
+  </div>
+
+  <!-- Loading State -->
+  <div *ngIf="isLoading" class="loading-state">
+    <span class="material-icons spinning">refresh</span>
+    <p>Loading manufacturers...</p>
+  </div>
+
+  <!-- Error Message -->
+  <div *ngIf="errorMessage" class="error-state">
+    <span class="material-icons">error_outline</span>
+    <p>{{ errorMessage }}</p>
+    <button class="btn btn-primary" (click)="loadManufacturers()">Retry</button>
+  </div>
+
+  <!-- LIST VIEW -->
+  <div *ngIf="viewMode === 'list' && !isLoading && !errorMessage">
+    <!-- Quick Metrics -->
+    <div class="quick-metrics">
+      <div class="metric-card">
+        <div class="metric-icon total">
+          <span class="material-icons">business</span>
+        </div>
+        <div class="metric-info">
+          <span class="metric-value">{{ totalManufacturers }}</span>
+          <span class="metric-label">Total Manufacturers</span>
+        </div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-icon approved">
+          <span class="material-icons">check_circle</span>
+        </div>
+        <div class="metric-info">
+          <span class="metric-value">{{ activeManufacturers }}</span>
+          <span class="metric-label">Active</span>
+        </div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-icon pending">
+          <span class="material-icons">hourglass_empty</span>
+        </div>
+        <div class="metric-info">
+          <span class="metric-value">{{ pendingManufacturers }}</span>
+          <span class="metric-label">Pending Approval</span>
+        </div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-icon draft">
+          <span class="material-icons">edit_note</span>
+        </div>
+        <div class="metric-info">
+          <span class="metric-value">{{ draftManufacturers }}</span>
+          <span class="metric-label">Drafts</span>
+        </div>
+      </div>
+    </div>
+
+  <!-- Status Stats -->
+  <div class="status-stats" *ngIf="manufacturers && manufacturers.length > 0">
+    <div class="stat-card" *ngFor="let item of statusStats | keyvalue" (click)="searchTerm = item.key.toString()">
+      <div class="stat-dot" [style.background]="getStatusColor(item.key.toString())"></div>
+      <div class="stat-content">
+        <span class="stat-value">{{ item.value }}</span>
+        <span class="stat-label">{{ item.key.toString() | titlecase }}</span>
+      </div>
+    </div>
+  </div>
+
+    <!-- Filters -->
+    <div class="filters-section">
+      <div class="filters-row">
+        <div class="search-box">
+          <span class="material-icons">search</span>
+          <input 
+            type="text" 
+            placeholder="Search by manufacturer name, type, or business name..." 
+            [(ngModel)]="searchTerm"
+          >
+        </div>
+        <button class="reset-btn" (click)="searchTerm = ''">
+          <span class="material-icons">restart_alt</span> Reset
+        </button>
+      </div>
+    </div>
+
+    <!-- Manufacturer Grid -->
+    <div class="table-container">
+      <div class="table-wrapper">
+        <table class="manufacturer-table">
+          <thead>
+            <tr>
+              <th>Code</th>
+              <th>Manufacturer</th>
+              <th>Type</th>
+              <th>Business Name</th>
+              <th>Contact</th>
+              <th>Status</th>
+              <th>Brands</th>
+              <th class="actions-header">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let manufacturer of filteredManufacturers">
+              <td class="id-cell">{{ manufacturer.manufacturerCode }}</td>
+              <td class="name-cell">
+                <strong>{{ manufacturer.basicDetails.manufacturerName }}</strong>
+              </td>
+              <td>
+                <span class="type-badge">{{ manufacturer.basicDetails.manufacturerType }}</span>
+              </td>
+              <td>{{ manufacturer.basicDetails.businessName || 'N/A' }}</td>
+              <td>{{ manufacturer.contact.contactPerson }}</td>
+              <td>
+                <span class="status-badge" [class]="getStatusClass(manufacturer.status)">
+                  <span class="material-icons status-icon">{{ getStatusIcon(manufacturer.status) }}</span>
+                  {{ getStatusBadge(manufacturer.status) }}
+                </span>
+              </td>
+              <td>
+                <div class="brands-cell">
+                  <span class="brand-tag" *ngFor="let brand of manufacturer.brands.slice(0, 2)">
+                    {{ brand.brandName }}
+                  </span>
+                  <span class="brand-tag more" *ngIf="manufacturer.brands.length > 2">
+                    +{{ manufacturer.brands.length - 2 }}
+                  </span>
+                </div>
+              </td>
+              <td class="actions-cell">
+                <button class="btn-icon btn-icon-view" (click)="viewManufacturer(manufacturer)" title="View">
+                  <span class="material-icons">visibility</span>
+                </button>
+                <button class="btn-icon btn-icon-edit" (click)="editManufacturer(manufacturer)" title="Edit">
+                  <span class="material-icons">edit</span>
+                </button>
+                <button class="btn-icon btn-icon-delete" (click)="deleteManufacturer(manufacturer.id)" title="Delete">
+                  <span class="material-icons">delete</span>
+                </button>
+              </td>
+            </tr>
+            <tr *ngIf="filteredManufacturers.length === 0">
+              <td colspan="8" class="empty-cell">
+                <span class="material-icons">factory</span>
+                <p>No manufacturers found</p>
+                <span>Try adjusting your filters or create a new manufacturer</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- CREATE/EDIT/VIEW FORM -->
+  <div *ngIf="viewMode !== 'list'" class="form-view">
+    <div class="form-header">
+      <div class="form-title">
+        <h2>
+          <span class="material-icons">
+            {{ viewMode === 'create' ? 'add_business' : viewMode === 'edit' ? 'edit' : 'visibility' }}
+          </span>
+          {{ viewMode === 'create' ? 'Create New Manufacturer' : 
+              viewMode === 'edit' ? 'Edit Manufacturer' : 'View Manufacturer' }}
+        </h2>
+        <span *ngIf="selectedManufacturer" class="form-id">Code: {{ selectedManufacturer.manufacturerCode }}</span>
+      </div>
+      <div class="form-actions-header">
+        <button class="btn btn-secondary" (click)="cancelForm()">
+          <span class="material-icons">close</span> Close
+        </button>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs-container">
+      <div class="tabs">
+        <button 
+          class="tab-btn" 
+          [class.active]="activeTab === 1"
+          (click)="goToTab(1)">
+          <span class="material-icons">info</span> Basic Details
+        </button>
+        <button 
+          class="tab-btn" 
+          [class.active]="activeTab === 2"
+          (click)="goToTab(2)">
+          <span class="material-icons">contact_mail</span> Contact
+        </button>
+        <button 
+          class="tab-btn" 
+          [class.active]="activeTab === 3"
+          (click)="goToTab(3)">
+          <span class="material-icons">location_on</span> Address
+        </button>
+        <button 
+          class="tab-btn" 
+          [class.active]="activeTab === 4"
+          (click)="goToTab(4)">
+          <span class="material-icons">gavel</span> Legal & Tax
+        </button>
+        <button 
+          class="tab-btn" 
+          [class.active]="activeTab === 5"
+          (click)="goToTab(5)">
+          <span class="material-icons">precision_manufacturing</span> Manufacturing
+        </button>
+        <button 
+          class="tab-btn" 
+          [class.active]="activeTab === 6"
+          (click)="goToTab(6)">
+          <span class="material-icons">label</span> Brands
+        </button>
+        <button 
+          class="tab-btn" 
+          [class.active]="activeTab === 7"
+          (click)="goToTab(7)">
+          <span class="material-icons">description</span> Documents
+        </button>
+        <button 
+          class="tab-btn" 
+          [class.active]="activeTab === 8"
+          (click)="goToTab(8)">
+          <span class="material-icons">fact_check</span> Review & Submit
+        </button>
+      </div>
+
+      <form [formGroup]="manufacturerForm" class="tab-content">
+        <!-- Tab 1: Basic Details -->
+        <div *ngIf="activeTab === 1" class="tab-panel">
+          <h3>Basic Details</h3>
+          <div formGroupName="basicDetails">
+            <div class="form-row">
+              <div class="form-group">
+                <label>Manufacturer Name <span class="required">*</span></label>
+                <input type="text" class="form-control" formControlName="manufacturerName" 
+                       [placeholder]="viewMode === 'view' ? '' : 'Enter manufacturer name'"
+                       [readonly]="viewMode === 'view'">
+                <div class="error-message" *ngIf="hasFieldError('basicDetails', 'manufacturerName')">
+                  {{ getFieldError('basicDetails', 'manufacturerName') }}
+                </div>
+              </div>
+              <div class="form-group">
+                <label>Manufacturer Type <span class="required">*</span></label>
+                <select class="form-control" formControlName="manufacturerType" [disabled]="viewMode === 'view'">
+                  <option value="">Select Type</option>
+                  <option *ngFor="let type of manufacturerTypes" [value]="type.manufacturer_type_id">{{ type.manufacturer_type_name }}</option>
+                </select>
+                <div class="error-message" *ngIf="hasFieldError('basicDetails', 'manufacturerType')">
+                  {{ getFieldError('basicDetails', 'manufacturerType') }}
+                </div>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label>Business Name</label>
+                <input type="text" class="form-control" formControlName="businessName" 
+                       [placeholder]="viewMode === 'view' ? '' : 'Enter business name'"
+                       [readonly]="viewMode === 'view'">
+              </div>
+              <div class="form-group">
+                <label>Website</label>
+                <input type="text" class="form-control" formControlName="website" 
+                       [placeholder]="viewMode === 'view' ? '' : 'Enter website URL'"
+                       [readonly]="viewMode === 'view'">
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group full-width">
+                <label>Description</label>
+                <textarea class="form-control" formControlName="description" rows="3" 
+                          [placeholder]="viewMode === 'view' ? '' : 'Enter description'"
+                          [readonly]="viewMode === 'view'"></textarea>
+              </div>
+            </div>
+          </div>
+
+          <div class="tab-nav">
+            <button type="button" class="btn btn-next" (click)="goToTab(2)">Next <span class="material-icons">chevron_right</span></button>
+          </div>
+        </div>
+
+        <!-- Tab 2: Contact -->
+        <div *ngIf="activeTab === 2" class="tab-panel">
+          <h3>Contact Information</h3>
+          <div formGroupName="contact">
+            <div class="form-row">
+              <div class="form-group">
+                <label>Contact Person <span class="required">*</span></label>
+                <input type="text" class="form-control" formControlName="contactPerson" 
+                       [placeholder]="viewMode === 'view' ? '' : 'Enter contact person name'"
+                       [readonly]="viewMode === 'view'">
+                <div class="error-message" *ngIf="hasFieldError('contact', 'contactPerson')">
+                  {{ getFieldError('contact', 'contactPerson') }}
+                </div>
+              </div>
+              <div class="form-group">
+                <label>Contact Number <span class="required">*</span></label>
+                <input type="text" class="form-control" formControlName="contactNumber" 
+                       [placeholder]="viewMode === 'view' ? '' : 'Enter 10-digit number'"
+                       [readonly]="viewMode === 'view'">
+                <div class="error-message" *ngIf="hasFieldError('contact', 'contactNumber')">
+                  {{ getFieldError('contact', 'contactNumber') }}
+                </div>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label>Alternate Contact</label>
+                <input type="text" class="form-control" formControlName="alternateContact" 
+                       [placeholder]="viewMode === 'view' ? '' : 'Enter alternate number'"
+                       [readonly]="viewMode === 'view'">
+              </div>
+              <div class="form-group">
+                <label>Email <span class="required">*</span></label>
+                <input type="email" class="form-control" formControlName="email" 
+                       [placeholder]="viewMode === 'view' ? '' : 'Enter email address'"
+                       [readonly]="viewMode === 'view'">
+                <div class="error-message" *ngIf="hasFieldError('contact', 'email')">
+                  {{ getFieldError('contact', 'email') }}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="tab-nav">
+            <button type="button" class="btn btn-prev" (click)="goToTab(1)">
+              <span class="material-icons">chevron_left</span> Previous
+            </button>
+            <button type="button" class="btn btn-next" (click)="goToTab(3)">
+              Next <span class="material-icons">chevron_right</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Tab 3: Address -->
+        <div *ngIf="activeTab === 3" class="tab-panel">
+          <h3>Address Details</h3>
+          <div formGroupName="address">
+            <div class="form-row">
+              <div class="form-group full-width">
+                <label>Address</label>
+                <textarea class="form-control" formControlName="address" rows="2" 
+                          [placeholder]="viewMode === 'view' ? '' : 'Enter address'"
+                          [readonly]="viewMode === 'view'"></textarea>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label>Area</label>
+                <input type="text" class="form-control" formControlName="area" 
+                       [placeholder]="viewMode === 'view' ? '' : 'Enter area'"
+                       [readonly]="viewMode === 'view'">
+              </div>
+              <div class="form-group">
+                <label>Landmark</label>
+                <input type="text" class="form-control" formControlName="landmark" 
+                       [placeholder]="viewMode === 'view' ? '' : 'Enter landmark'"
+                       [readonly]="viewMode === 'view'">
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label>City</label>
+                <input type="text" class="form-control" formControlName="city" 
+                       [placeholder]="viewMode === 'view' ? '' : 'Enter city'"
+                       [readonly]="viewMode === 'view'">
+              </div>
+              <div class="form-group">
+                <label>District</label>
+                <input type="text" class="form-control" formControlName="district" 
+                       [placeholder]="viewMode === 'view' ? '' : 'Enter district'"
+                       [readonly]="viewMode === 'view'">
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label>State</label>
+                <select class="form-control" formControlName="state" [disabled]="viewMode === 'view'">
+                  <option value="">Select State</option>
+                  <option *ngFor="let state of states" [value]="state.state_id">{{ state.state_name }}</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Country</label>
+                <select class="form-control" formControlName="country" [disabled]="viewMode === 'view'">
+                  <option *ngFor="let country of countries" [value]="country.country_id">{{ country.country_name }}</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label>Pincode</label>
+                <input type="text" class="form-control" formControlName="pincode" 
+                       [placeholder]="viewMode === 'view' ? '' : 'Enter 6-digit pincode'"
+                       [readonly]="viewMode === 'view'">
+                <div class="error-message" *ngIf="hasFieldError('address', 'pincode')">
+                  {{ getFieldError('address', 'pincode') }}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="tab-nav">
+            <button type="button" class="btn btn-prev" (click)="goToTab(2)">
+              <span class="material-icons">chevron_left</span> Previous
+            </button>
+            <button type="button" class="btn btn-next" (click)="goToTab(4)">
+              Next <span class="material-icons">chevron_right</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Tab 4: Legal & Tax -->
+        <div *ngIf="activeTab === 4" class="tab-panel">
+          <h3>Legal & Tax Details</h3>
+          <div formGroupName="legalTax">
+            <div class="form-row">
+              <div class="form-group">
+                <label>GST Number</label>
+                <input type="text" class="form-control" formControlName="gstNumber" 
+                       [placeholder]="viewMode === 'view' ? '' : 'Enter GST number'"
+                       [readonly]="viewMode === 'view'">
+                <div class="error-message" *ngIf="hasFieldError('legalTax', 'gstNumber')">
+                  {{ getFieldError('legalTax', 'gstNumber') }}
+                </div>
+              </div>
+              <div class="form-group">
+                <label>PAN Number</label>
+                <input type="text" class="form-control" formControlName="panNumber" 
+                       [placeholder]="viewMode === 'view' ? '' : 'Enter PAN number'"
+                       [readonly]="viewMode === 'view'">
+                <div class="error-message" *ngIf="hasFieldError('legalTax', 'panNumber')">
+                  {{ getFieldError('legalTax', 'panNumber') }}
+                </div>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label>Tax Registration Type</label>
+                <select class="form-control" formControlName="taxRegistrationType" [disabled]="viewMode === 'view'">
+                  <option value="">Select Type</option>
+                  <option *ngFor="let type of taxRegistrationTypes" [value]="type.tax_registration_type_id">{{ type.tax_registration_name }}</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Business Registration Number</label>
+                <input type="text" class="form-control" formControlName="businessRegistrationNumber" 
+                       [placeholder]="viewMode === 'view' ? '' : 'Enter registration number'"
+                       [readonly]="viewMode === 'view'">
+              </div>
+            </div>
+          </div>
+
+          <div class="tab-nav">
+            <button type="button" class="btn btn-prev" (click)="goToTab(3)">
+              <span class="material-icons">chevron_left</span> Previous
+            </button>
+            <button type="button" class="btn btn-next" (click)="goToTab(5)">
+              Next <span class="material-icons">chevron_right</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Tab 5: Manufacturing -->
+        <div *ngIf="activeTab === 5" class="tab-panel">
+          <h3>Manufacturing Details</h3>
+          <div formGroupName="manufacturing">
+            <div class="form-row">
+              <div class="form-group">
+                <label>Industry Type</label>
+                <select class="form-control" formControlName="industryType" [disabled]="viewMode === 'view'">
+                  <option value="">Select Industry</option>
+                  <option *ngFor="let type of industryTypes" [value]="type.industry_type_id">{{ type.industry_name }}</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Manufacturing Capability</label>
+                <input type="text" class="form-control" formControlName="manufacturingCapability" 
+                       [placeholder]="viewMode === 'view' ? '' : 'Enter capability'"
+                       [readonly]="viewMode === 'view'">
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label>Production Capacity</label>
+                <input type="number" class="form-control" formControlName="productionCapacity" 
+                       [placeholder]="viewMode === 'view' ? '' : 'Enter capacity'"
+                       [readonly]="viewMode === 'view'">
+              </div>
+              <div class="form-group">
+                <label>Capacity Unit</label>
+                <select class="form-control" formControlName="capacityUnit" [disabled]="viewMode === 'view'">
+                  <option *ngFor="let unit of capacityUnits" [value]="unit.capacity_unit_id">{{ unit.capacity_unit_name }}</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="tab-nav">
+            <button type="button" class="btn btn-prev" (click)="goToTab(4)">
+              <span class="material-icons">chevron_left</span> Previous
+            </button>
+            <button type="button" class="btn btn-next" (click)="goToTab(6)">
+              Next <span class="material-icons">chevron_right</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Tab 6: Brands -->
+        <div *ngIf="activeTab === 6" class="tab-panel">
+          <h3>Brand Management</h3>
+          
+          <!-- Add Brand Button -->
+          <div *ngIf="viewMode !== 'view'" class="brand-actions">
+            <button class="btn btn-primary" (click)="showAddBrandForm = !showAddBrandForm">
+              <span class="material-icons">{{ showAddBrandForm ? 'close' : 'add' }}</span>
+              {{ showAddBrandForm ? 'Cancel' : 'Add New Brand' }}
+            </button>
+          </div>
+
+         <!-- Add Brand Form -->
+        <div *ngIf="showAddBrandForm && viewMode !== 'view'" class="add-brand-form">
+          <h4>Enter Brand Details</h4>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Brand Name <span class="required">*</span></label>
+              <input type="text" class="form-control" #brandNameInput placeholder="Enter brand name">
+            </div>
+            <div class="form-group">
+              <label>Category <span class="required">*</span></label>
+              <select class="form-control" #brandCategoryInput (change)="onCategoryChange($event)">
+                <option value="">Select Category</option>
+                <option *ngFor="let cat of brandCategories" [value]="cat.category_id">{{ cat.category_name }}</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Sub Category <span class="required">*</span></label>
+              <select class="form-control" #brandSubCategoryInput [disabled]="isLoadingSubCategories || !selectedCategoryId">
+                <option value="">Select Sub Category</option>
+                <option *ngFor="let sub of filteredSubCategories" [value]="sub.category_id">{{ sub.category_name }}</option>
+              </select>
+              <div *ngIf="isLoadingSubCategories" class="loading-text">Loading sub categories...</div>
+            </div>
+            <div class="form-group">
+              <label>Status</label>
+              <select class="form-control" #brandStatusInput>
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group full-width">
+              <label>Description</label>
+              <textarea class="form-control" #brandDescriptionInput rows="2" placeholder="Enter brand description"></textarea>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button class="btn btn-secondary" (click)="showAddBrandForm = false">Cancel</button>
+            <button class="btn btn-primary" (click)="addNewBrand(brandNameInput, brandCategoryInput, brandSubCategoryInput, brandDescriptionInput, brandStatusInput)">
+              Add Brand
+            </button>
+          </div>
+        </div>
+
+       
+          <!-- Brands List -->
+          <div class="brands-list-container" *ngIf="brands.length > 0">
+            <h4>Added Brands ({{ brands.length }})</h4>
+            <div class="brands-table-wrap">
+              <table class="brands-table">
+                <thead>
+                  <tr>
+                    <th style="width: 30px;">#</th>
+                    <th>Brand Name</th>
+                    <th>Category</th>
+                    <th>Sub Category</th>
+                    <th>Status</th>
+                    <th style="width: 80px;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let brand of brands.controls; let i = index" [formGroup]="getBrandGroup(i)">
+                    <td>{{ i + 1 }}</td>
+                    <td>
+                      <input type="text" class="brand-input" formControlName="brandName" 
+                            [readonly]="viewMode === 'view'" placeholder="Brand name">
+                    </td>
+                    <td>
+                      <!-- Edit Mode - Show Dropdown with IDs -->
+                      <select *ngIf="viewMode !== 'view'" class="brand-input" formControlName="category">
+                        <option value="">Select</option>
+                        <option *ngFor="let cat of brandCategories" [value]="cat.category_id">
+                          {{ cat.category_name }}
+                        </option>
+                      </select>
+                      <!-- View Mode - Show Category Name -->
+                      <span *ngIf="viewMode === 'view'" class="display-value">
+                        {{ getCategoryName(brand.get('category')?.value) }}
+                      </span>
+                    </td>
+                    <td>
+                      <!-- Edit Mode - Show Dropdown with IDs -->
+                      <select *ngIf="viewMode !== 'view'" class="brand-input" formControlName="subCategory">
+                        <option value="">Select</option>
+                        <option *ngFor="let sub of brandSubCategories" [value]="sub.category_id">
+                          {{ sub.category_name }}
+                        </option>
+                      </select>
+                      <!-- View Mode - Show SubCategory Name -->
+                      <span *ngIf="viewMode === 'view'" class="display-value">
+                        {{ getSubCategoryName(brand.get('subCategory')?.value) }}
+                      </span>
+                    </td>
+                    <td>
+                      <span class="status-badge" [class]="getBrandStatusClass(brand.get('status')?.value)">
+                        {{ brand.get('status')?.value }}
+                      </span>
+                    </td>
+                    <td>
+                      <div class="brand-actions-cell">
+                        <button *ngIf="viewMode !== 'view'" type="button" class="btn-icon btn-icon-edit" 
+                                (click)="toggleBrandStatus(i)" title="Toggle Status">
+                          <span class="material-icons">sync</span>
+                        </button>
+                        <button *ngIf="viewMode !== 'view'" type="button" class="btn-icon btn-icon-delete" 
+                                (click)="removeBrand(i)" title="Remove Brand">
+                          <span class="material-icons">delete</span>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div *ngIf="brands.length === 0" class="empty-brands">
+            <span class="material-icons">label_off</span>
+            <p>No brands added yet</p>
+            <span>Click "Add New Brand" to add your first brand</span>
+          </div>
+
+          <div class="tab-nav">
+            <button type="button" class="btn btn-prev" (click)="goToTab(5)">
+              <span class="material-icons">chevron_left</span> Previous
+            </button>
+            <button type="button" class="btn btn-next" (click)="goToTab(7)">
+              Next <span class="material-icons">chevron_right</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Tab 7: Documents -->
+        <div *ngIf="activeTab === 7" class="tab-panel">
+          <h3>Document Upload</h3>
+          
+          <div class="document-grid">
+            <div class="document-item" *ngFor="let doc of documentTypes">
+              <div class="doc-header">
+                <span class="material-icons doc-icon">description</span>
+                <span class="doc-name">{{ doc | titlecase }}</span>
+                <span class="doc-required">*</span>
+              </div>
+              
+              <div *ngIf="isDocumentUploaded(doc)" class="doc-uploaded">
+                <span class="doc-filename">✅ {{ manufacturerForm.get('documents')?.get(doc)?.value }}</span>
+                <button *ngIf="viewMode !== 'view'" type="button" class="btn-remove-doc" (click)="removeDocument(doc)">
+                  <span class="material-icons">delete</span> Remove
+                </button>
+              </div>
+              
+              <div *ngIf="!isDocumentUploaded(doc)" class="doc-upload-area">
+                <input 
+                  type="file" 
+                  [id]="doc" 
+                  (change)="uploadDocument(doc, $event)"
+                  [disabled]="viewMode === 'view'"
+                  accept=".pdf,.doc,.docx"
+                >
+                <label [for]="doc" class="upload-label" *ngIf="viewMode !== 'view'">
+                  <span class="material-icons">upload_file</span> Choose File
+                </label>
+                <p *ngIf="viewMode === 'view'" class="doc-empty">No file uploaded</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="tab-nav">
+            <button type="button" class="btn btn-prev" (click)="goToTab(6)">
+              <span class="material-icons">chevron_left</span> Previous
+            </button>
+            <button type="button" class="btn btn-next" (click)="goToTab(8)">
+              Next <span class="material-icons">chevron_right</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Tab 8: Review & Submit -->
+        <div *ngIf="activeTab === 8" class="tab-panel">
+          <h3>Review & Submit</h3>
+          
+          <div class="review-grid">
+            <div class="review-section">
+              <h4><span class="material-icons">info</span> Basic Details</h4>
+              <div class="review-item">
+                <span class="review-label">Manufacturer Name:</span>
+                <span class="review-value">{{ manufacturerForm.get('basicDetails.manufacturerName')?.value }}</span>
+              </div>
+              <div class="review-item">
+                <span class="review-label">Manufacturer Type:</span>
+                <span class="review-value">{{ manufacturerForm.get('basicDetails.manufacturerType')?.value }}</span>
+              </div>
+              <div class="review-item">
+                <span class="review-label">Business Name:</span>
+                <span class="review-value">{{ manufacturerForm.get('basicDetails.businessName')?.value || 'N/A' }}</span>
+              </div>
+            </div>
+
+            <div class="review-section">
+              <h4><span class="material-icons">contact_mail</span> Contact</h4>
+              <div class="review-item">
+                <span class="review-label">Contact Person:</span>
+                <span class="review-value">{{ manufacturerForm.get('contact.contactPerson')?.value }}</span>
+              </div>
+              <div class="review-item">
+                <span class="review-label">Contact Number:</span>
+                <span class="review-value">{{ manufacturerForm.get('contact.contactNumber')?.value }}</span>
+              </div>
+              <div class="review-item">
+                <span class="review-label">Email:</span>
+                <span class="review-value">{{ manufacturerForm.get('contact.email')?.value }}</span>
+              </div>
+            </div>
+
+            <div class="review-section">
+              <h4><span class="material-icons">location_on</span> Address</h4>
+              <div class="review-item">
+                <span class="review-label">Address:</span>
+                <span class="review-value">{{ manufacturerForm.get('address.address')?.value || 'N/A' }}</span>
+              </div>
+              <div class="review-item">
+                <span class="review-label">City:</span>
+                <span class="review-value">{{ manufacturerForm.get('address.city')?.value || 'N/A' }}</span>
+              </div>
+              <div class="review-item">
+                <span class="review-label">State:</span>
+                <span class="review-value">{{ manufacturerForm.get('address.state')?.value || 'N/A' }}</span>
+              </div>
+            </div>
+
+            <div class="review-section">
+              <h4><span class="material-icons">gavel</span> Legal & Tax</h4>
+              <div class="review-item">
+                <span class="review-label">GST Number:</span>
+                <span class="review-value">{{ manufacturerForm.get('legalTax.gstNumber')?.value || 'N/A' }}</span>
+              </div>
+              <div class="review-item">
+                <span class="review-label">PAN Number:</span>
+                <span class="review-value">{{ manufacturerForm.get('legalTax.panNumber')?.value || 'N/A' }}</span>
+              </div>
+            </div>
+
+            <div class="review-section">
+              <h4><span class="material-icons">precision_manufacturing</span> Manufacturing</h4>
+              <div class="review-item">
+                <span class="review-label">Industry Type:</span>
+                <span class="review-value">{{ manufacturerForm.get('manufacturing.industryType')?.value || 'N/A' }}</span>
+              </div>
+              <div class="review-item">
+                <span class="review-label">Production Capacity:</span>
+                <span class="review-value">{{ manufacturerForm.get('manufacturing.productionCapacity')?.value || 0 }} {{ manufacturerForm.get('manufacturing.capacityUnit')?.value }}</span>
+              </div>
+            </div>
+
+            <div class="review-section">
+              <h4><span class="material-icons">label</span> Brands</h4>
+              <div class="review-item" *ngFor="let brand of brands.value; let i = index">
+                <span class="review-label">Brand {{ i + 1 }}:</span>
+                <span class="review-value">
+                  {{ brand.brandName }} 
+                  ({{ getCategoryName(brand.category) }} - {{ getSubCategoryName(brand.subCategory) }})
+                </span>
+              </div>
+              <div class="review-item" *ngIf="brands.value.length === 0">
+                <span class="review-label">Brands:</span>
+                <span class="review-value no-data">No brands added</span>
+              </div>
+            </div>
+
+            <div class="review-section">
+              <h4><span class="material-icons">description</span> Documents</h4>
+              <div class="review-item" *ngFor="let doc of documentTypes">
+                <span class="review-label">{{ doc | titlecase }}:</span>
+                <span class="review-value">
+                  <span *ngIf="isDocumentUploaded(doc)" class="doc-uploaded-text">✅ Uploaded</span>
+                  <span *ngIf="!isDocumentUploaded(doc)" class="doc-missing-text">❌ Missing</span>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="review-actions" *ngIf="viewMode !== 'view'">
+            <button type="button" class="btn btn-secondary" (click)="saveManufacturer()" [disabled]="isLoading">
+              <span class="material-icons">{{ isLoading ? 'hourglass_empty' : 'save' }}</span>
+              {{ isLoading ? 'Saving...' : 'Save Draft' }}
+            </button>
+            <button type="button" class="btn btn-submit" (click)="viewMode === 'create' ? createManufacturerSubmit() : updateManufacturerSubmit()" [disabled]="isLoading">
+              <span class="material-icons">{{ isLoading ? 'hourglass_empty' : 'send' }}</span>
+              {{ isLoading ? 'Submitting...' : (viewMode === 'create' ? 'Submit Request' : 'Update & Submit') }}
+            </button>
+          </div>
+
+          <div class="tab-nav">
+            <button type="button" class="btn btn-prev" (click)="goToTab(7)">
+              <span class="material-icons">chevron_left</span> Previous
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>

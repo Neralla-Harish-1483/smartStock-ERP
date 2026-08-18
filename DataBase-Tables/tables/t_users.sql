@@ -102,3 +102,21 @@ ADD CONSTRAINT fk_t_users_warehouse
 FOREIGN KEY (warehouse_id)
 REFERENCES t_warehouse (warehouse_id);
 
+
+alter table t_users
+add column supplier_id integer;
+
+alter table t_users
+add column manufacturer_id integer;
+
+
+alter table t_users
+add constraint fk_manufacturer_id
+foreign key (manufacturer_id)
+references t_manufacturers(manufacturer_id);
+
+
+alter table t_users
+add constraint fk_supplier_id
+foreign key (supplier_id)
+references t_suppliers(supplier_id);

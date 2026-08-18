@@ -7,6 +7,8 @@ import { GetLoginFromTokenService } from '../../services/auth.service';
 import { StoreService } from '../../services/stores/store_service';
 import { WarehouseService } from '../../services/warehouses/warehouses';
 import { OnboardingService } from '../../services/onboarding/onbaording';
+import { ManufacturerServices } from '../../services/manufacturer/manufacturer';
+import { CategoryService } from '../../services/category/category';
 
 // ============================================
 // INTERFACES
@@ -14,7 +16,7 @@ import { OnboardingService } from '../../services/onboarding/onbaording';
 export interface OnboardingRequest {
   request_id: number;
   request_number: string;
-  request_type: 'STORE' | 'SUPPLIER';
+  request_type: 'STORE' | 'SUPPLIER' | 'MANUFACTURER';
   // Store fields
   store_name?: string | null;
   store_type?: string | null;
@@ -23,12 +25,19 @@ export interface OnboardingRequest {
   supplier_name?: string | null;
   supplier_type?: string | null;
   supplier_id?: number | null;
+  // Manufacturer fields
+  manufacturer_name?: string | null;
+  manufacturer_type?: string | null;
+  manufacturer_id?: number | null;
+  manufacturer_code?: string | null;
   business_name?: string | null;
   gst_number?: string | null;
   pan_number?: string | null;
   bank_name?: string | null;
   account_number?: string | null;
   ifsc_code?: string | null;
+  account_holder_name?: string | null;
+  bank_branch?: string | null;
   payment_terms?: string | null;
   credit_limit?: number | null;
   credit_days?: number | null;
@@ -37,6 +46,11 @@ export interface OnboardingRequest {
   minimum_order_quantity?: number | null;
   estimated_monthly_spend?: number | null;
   expected_products?: string | null;
+  tax_registration_type_id?: number | null;
+  industry_type_id?: number | null;
+  capacity_unit_id?: number | null;
+  production_capacity?: number | null;
+  manufacturing_capability?: string | null;
   // Common fields
   warehouse_id?: number | null;
   status: string;
@@ -64,6 +78,7 @@ export interface OnboardingRequest {
   created_date: string;
   modified_by?: number | null;
   modified_date?: string | null;
+  brands?: any[];
 }
 
 export interface Stats {
@@ -75,6 +90,7 @@ export interface Stats {
   total: number;
   store: number;
   supplier: number;
+  manufacturer: number;
 }
 
 @Component({
@@ -93,7 +109,7 @@ export class Onboarding implements OnInit {
   filteredRequests: OnboardingRequest[] = [];
   
   // Tabs
-  activeTab: string = 'all'; // 'all' | 'store' | 'supplier'
+  activeTab: string = 'all'; // 'all' | 'store' | 'supplier' | 'manufacturer'
   
   // Selected Request
   selectedRequest: OnboardingRequest | null = null;
@@ -125,21 +141,40 @@ export class Onboarding implements OnInit {
     needMoreInfo: 0,
     total: 0,
     store: 0,
-    supplier: 0
+    supplier: 0,
+    manufacturer: 0
   };
+
+  // Brand Management
+  showAddBrandForm: boolean = false;
+  newBrand: any = {
+    brand_name: '',
+    description: '',
+    category_id: null,
+    sub_category_id: null,
+    website: '',
+    is_active: true
+  };
+  brandCategories: any[] = [];
+  brandSubCategories: any[] = [];
+  selectedBrandCategoryId: number | null = null;
+  filteredBrandSubCategories: any[] = [];
 
   // Form Data
   formData: any = {
+    // Basic Info
     storeName: '',
     displayName: '',
     businessType: 'Retail Store',
     storeCode: '',
     description: '',
+    // Contact Details
     ownerName: '',
     ownerEmail: '',
     ownerMobile: '',
     alternateMobile: '',
     username: '',
+    // Address Details
     addressLine1: '',
     addressLine2: '',
     area: '',
@@ -151,11 +186,15 @@ export class Onboarding implements OnInit {
     pincode: '',
     latitude: 0,
     longitude: 0,
+    // Operational Details (Store)
     deliveryRadius: 5,
     openingTime: '09:00 AM',
     closingTime: '09:00 PM',
     weeklyOff: 'none',
     is24x7: false,
+    expectedOpeningDate: '',
+    operatingHours: '',
+    // Delivery & Payment (Store)
     deliveryAvailable: true,
     pickupAvailable: true,
     minimumOrder: 0,
@@ -164,18 +203,23 @@ export class Onboarding implements OnInit {
     gstEnabled: true,
     paymentMethods: ['cash', 'upi'],
     bankAccount: '',
-    expectedOpeningDate: '',
+    // Marketplace Settings (Store)
     visibleToCustomers: true,
     acceptOnlineOrders: true,
     autoAcceptOrders: true,
     returnPolicy: '',
-    // Supplier specific
+    // Supplier Specific Fields
     gstNumber: '',
     panNumber: '',
+    taxRegistrationType: '',
+    businessName: '',
     bankName: '',
+    branchName: '',
     accountNumber: '',
     ifscCode: '',
+    accountHolderName: '',
     paymentTerms: '',
+    currency: 'INR',
     creditLimit: 0,
     creditDays: 0,
     leadTime: 0,
@@ -183,11 +227,54 @@ export class Onboarding implements OnInit {
     minimumOrderQuantity: 0,
     estimatedMonthlySpend: 0,
     expectedProducts: '',
+    businessJustification: '',
+    // Manufacturer Specific Fields
+    manufacturerType: '',
+    manufacturingCapability: '',
+    productionCapacity: 0,
+    capacityUnit: '',
+    industryType: '',
+    businessRegistrationNumber: '',
+    // Agreement
     agreeTerms: false
   };
 
   // Math reference for template
   Math: any = Math;
+
+  // Reference maps for ID to Name conversion
+  private capacityUnitMap: { [key: number]: string } = {
+    1: 'KG/Month',
+    2: 'Tonnes/Month',
+    3: 'Units/Month',
+    4: 'Liters/Month',
+    5: 'Meters/Month'
+  };
+
+  private industryTypeMap: { [key: number]: string } = {
+    1: 'Food & FMCG',
+    2: 'Food & Beverage',
+    3: 'Electronics',
+    4: 'Pharmaceutical',
+    5: 'Textile',
+    6: 'Automotive',
+    7: 'Chemical'
+  };
+
+  private taxRegistrationTypeMap: { [key: number]: string } = {
+    1: 'GST Registered',
+    2: 'GST Unregistered',
+    3: 'Composition Scheme'
+  };
+
+  private manufacturerTypeMap: { [key: number]: string } = {
+    1: 'Food Manufacturer',
+    2: 'Beverage Manufacturer',
+    3: 'Electronics Manufacturer',
+    4: 'Pharmaceutical Manufacturer',
+    5: 'Textile Manufacturer',
+    6: 'Automotive Manufacturer'
+  };
 
   // ============================================
   // CONSTRUCTOR
@@ -199,7 +286,9 @@ export class Onboarding implements OnInit {
     private authService: GetLoginFromTokenService,
     private storeService: StoreService,
     private warehouseService: WarehouseService,
-    private onboardService: OnboardingService
+    private onboardService: OnboardingService,
+    private manufacturerService: ManufacturerServices,
+    private categoryService: CategoryService
   ) {}
 
   // ============================================
@@ -207,6 +296,8 @@ export class Onboarding implements OnInit {
   // ============================================
   ngOnInit(): void {
     this.loadOnboardingRequests();
+    this.loadBrandCategories();
+    this.loadBrandSubCategories();
   }
 
   // ============================================
@@ -244,10 +335,10 @@ export class Onboarding implements OnInit {
   mapApiResponseToRequests(data: any): OnboardingRequest[] {
     const statusMap: { [key: number]: string } = {
       1: 'Draft',
-      2: 'Submitted',
+      2: 'Pending Onboarding',
       3: 'Under Review',
       4: 'Need More Information',
-      5: 'Approved',
+      5: 'Pending Onboarding',
       6: 'In Progress',
       7: 'Completed',
       8: 'Rejected',
@@ -278,7 +369,7 @@ export class Onboarding implements OnInit {
         store_type: item.store_type || null,
         store_id: item.store_id || null,
         warehouse_id: item.warehouse_id || null,
-        status: statusMap[item.request_status] || 'Approved',
+        status: statusMap[item.request_status] || 'Pending Onboarding',
         request_status: item.request_status || 5,
         requested_by: item.requested_by,
         requested_date: item.created_date,
@@ -330,7 +421,7 @@ export class Onboarding implements OnInit {
         estimated_monthly_spend: item.estimated_monthly_spend || null,
         expected_products: item.expected_products || null,
         warehouse_id: item.warehouse_id || null,
-        status: statusMap[item.request_status] || 'Approved',
+        status: statusMap[item.request_status] || 'Pending Onboarding',
         request_status: item.request_status || 5,
         requested_by: item.requested_by,
         requested_date: item.created_date,
@@ -356,6 +447,59 @@ export class Onboarding implements OnInit {
         modified_date: item.modified_date || null
       }));
       allRequests = [...allRequests, ...supplierRequests];
+    }
+
+    // Map Manufacturer Requests
+    if (data.manufacturer_request && Array.isArray(data.manufacturer_request)) {
+      const manufacturerRequests = data.manufacturer_request.map((item: any) => ({
+        request_id: item.manufacturer_id,
+        request_number: item.manufacturer_code || `MFG-${String(item.manufacturer_id).padStart(6, '0')}`,
+        request_type: 'MANUFACTURER' as const,
+        manufacturer_name: item.manufacturer_name || null,
+        manufacturer_type: this.getManufacturerTypeName(item.manufacturer_type_id),
+        manufacturer_id: item.manufacturer_id || null,
+        manufacturer_code: item.manufacturer_code || null,
+        business_name: item.business_name || null,
+        gst_number: item.gst_number || null,
+        pan_number: item.pan_number || null,
+        bank_name: item.bank_name || null,
+        account_number: item.account_number || null,
+        ifsc_code: item.ifsc_code || null,
+        account_holder_name: item.account_holder_name || null,
+        bank_branch: item.bank_branch || null,
+        tax_registration_type_id: item.tax_registration_type_id || null,
+        industry_type_id: item.industry_type_id || null,
+        capacity_unit_id: item.capacity_unit_id || null,
+        production_capacity: item.production_capacity || null,
+        manufacturing_capability: item.manufacturing_capability || null,
+        warehouse_id: item.warehouse_id || null,
+        status: statusMap[item.request_status] || 'Pending Onboarding',
+        request_status: item.request_status || 5,
+        requested_by: item.requested_by || item.created_by,
+        requested_date: item.created_date,
+        expected_opening_date: null,
+        progress: progressMap[item.request_status] || 60,
+        contact_person: item.contact_person || '',
+        contact_number: item.contact_number || '',
+        email: item.email || '',
+        address_line1: item.address || '',
+        address_line2: item.area || null,
+        city: item.city || '',
+        state: item.state || '',
+        country: item.country || 'India',
+        pincode: item.pincode || '',
+        latitude: null,
+        longitude: null,
+        operating_hours: null,
+        justification: item.description || null,
+        admin_remarks: item.admin_remarks || null,
+        created_by: item.created_by,
+        created_date: item.created_date,
+        modified_by: item.modified_by || null,
+        modified_date: item.modified_date || null,
+        brands: item.brands || []
+      }));
+      allRequests = [...allRequests, ...manufacturerRequests];
     }
 
     return allRequests;
@@ -401,7 +545,7 @@ export class Onboarding implements OnInit {
         supplier_type: 'Supplier',
         business_name: 'Sree Vinayak Suppliers',
         warehouse_id: 8,
-        status: 'Approved',
+        status: 'Pending Onboarding',
         request_status: 5,
         requested_by: 4,
         requested_date: '2026-08-12T21:22:38',
@@ -422,12 +566,258 @@ export class Onboarding implements OnInit {
         admin_remarks: null,
         created_by: 4,
         created_date: '2026-08-12T21:22:38'
+      },
+      {
+        request_id: 15,
+        request_number: 'MFG-00015',
+        request_type: 'MANUFACTURER',
+        manufacturer_name: 'Parle Products Private Limited',
+        manufacturer_type: 'Food Manufacturer',
+        business_name: 'Parle',
+        warehouse_id: 8,
+        status: 'Pending Onboarding',
+        request_status: 5,
+        requested_by: 2,
+        requested_date: '2026-08-16T12:29:44.922650',
+        progress: 60,
+        contact_person: 'Amit Patel',
+        contact_number: '9876543233',
+        email: 'amit.patel@parle.com',
+        address_line1: '789, Vile Parle Industrial Estate',
+        address_line2: 'Vile Parle',
+        city: 'Mumbai',
+        state: 'Maharashtra',
+        country: 'India',
+        pincode: '400099',
+        latitude: null,
+        longitude: null,
+        operating_hours: null,
+        justification: 'India\'s largest biscuit manufacturer with iconic brands like Parle-G, Monaco, and Krackjack.',
+        admin_remarks: null,
+        created_by: 2,
+        created_date: '2026-08-16T12:29:44.922650',
+        brands: [
+          {
+            manufacturer_brand_id: 15,
+            brand_name: 'Monaco',
+            brand_code: 'BRD-PAR-15',
+            description: 'Classic salted cracker biscuit',
+            category_id: 5,
+            sub_category_id: 14,
+            is_active: true
+          },
+          {
+            manufacturer_brand_id: 14,
+            brand_name: 'Parle-G',
+            brand_code: 'BRD-PAR-14',
+            description: 'India\'s most loved glucose biscuit',
+            category_id: 5,
+            sub_category_id: 14,
+            is_active: true
+          }
+        ]
       }
     ];
     this.updateStats();
     this.applyFilters();
     this.isLoading = false;
     this.cdr.detectChanges();
+  }
+
+  // ============================================
+  // BRAND MANAGEMENT
+  // ============================================
+  
+  loadBrandCategories(): void {
+    this.categoryService.getCategories().subscribe({
+      next: (res: any) => {
+        if (res.status && res.data) {
+          this.brandCategories = res.data;
+        }
+        this.cdr.detectChanges();
+      },
+      error: () => {
+        // Fallback to static data
+        this.brandCategories = [
+          { category_id: 1, category_name: 'Snacks' },
+          { category_id: 2, category_name: 'Beverages' },
+          { category_id: 3, category_name: 'Dairy' },
+          { category_id: 4, category_name: 'Bakery' },
+          { category_id: 5, category_name: 'Confectionery' }
+        ];
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  loadBrandSubCategories(): void {
+    // Don't call getSubCategories without parentId
+    // Instead, we'll load sub-categories when a category is selected
+    this.brandSubCategories = [];
+    this.filteredBrandSubCategories = [];
+    this.cdr.detectChanges();
+  }
+
+  // Load sub-categories filtered by category ID
+  loadSubCategoriesByCategory(categoryId: number): void {
+    if (!categoryId) {
+      this.filteredBrandSubCategories = [];
+      this.cdr.detectChanges();
+      return;
+    }
+    
+    this.categoryService.getSubCategories(categoryId).subscribe({
+      next: (res: any) => {
+        if (res.status && res.data) {
+          this.brandSubCategories = res.data;
+          this.filteredBrandSubCategories = res.data;
+        } else {
+          this.filteredBrandSubCategories = [];
+        }
+        this.cdr.detectChanges();
+      },
+      error: () => {
+        // Fallback: use static data filtered by category
+        const staticData = [
+          { category_id: 1, category_name: 'Potato Chips' },
+          { category_id: 1, category_name: 'Extruded Snacks' },
+          { category_id: 2, category_name: 'Soft Drinks' },
+          { category_id: 2, category_name: 'Juices' },
+          { category_id: 3, category_name: 'Milk' },
+          { category_id: 3, category_name: 'Cheese' },
+          { category_id: 4, category_name: 'Biscuits' },
+          { category_id: 4, category_name: 'Cookies' },
+          { category_id: 5, category_name: 'Chocolates' },
+          { category_id: 5, category_name: 'Candies' }
+        ];
+        this.brandSubCategories = staticData.filter(sub => sub.category_id === categoryId);
+        this.filteredBrandSubCategories = this.brandSubCategories;
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  onBrandCategoryChange(event: any): void {
+    const categoryId = parseInt(event.target.value);
+    this.selectedBrandCategoryId = categoryId;
+    if (categoryId) {
+      this.loadSubCategoriesByCategory(categoryId);
+    } else {
+      this.filteredBrandSubCategories = [];
+    }
+    this.cdr.detectChanges();
+  }
+
+  addBrand(): void {
+    if (!this.newBrand.brand_name) {
+      this.snackBar.open('Brand name is required', 'Close', { duration: 2000 });
+      return;
+    }
+
+    if (this.selectedRequest) {
+      if (!this.selectedRequest.brands) {
+        this.selectedRequest.brands = [];
+      }
+      
+      const tempId = -Date.now();
+      const categoryName = this.getCategoryName(this.newBrand.category_id);
+      const subCategoryName = this.getSubCategoryName(this.newBrand.sub_category_id);
+      
+      this.selectedRequest.brands.push({
+        manufacturer_brand_id: tempId,
+        brand_name: this.newBrand.brand_name,
+        description: this.newBrand.description || '',
+        category_id: this.newBrand.category_id,
+        sub_category_id: this.newBrand.sub_category_id,
+        website: this.newBrand.website || '',
+        is_active: this.newBrand.is_active,
+        brand_code: `BRD-${this.selectedRequest.manufacturer_code || 'TEMP'}-${this.selectedRequest.brands.length + 1}`,
+        is_deleted: false,
+        created_by: this.authService.currentUser()?.userid || 0,
+        created_date: new Date().toISOString(),
+        modified_by: null,
+        modified_date: null,
+        category_name: categoryName,
+        sub_category_name: subCategoryName
+      });
+
+      this.newBrand = {
+        brand_name: '',
+        description: '',
+        category_id: null,
+        sub_category_id: null,
+        website: '',
+        is_active: true
+      };
+      this.showAddBrandForm = false;
+      this.selectedBrandCategoryId = null;
+      this.filteredBrandSubCategories = [];
+      this.cdr.detectChanges();
+      
+      this.snackBar.open('Brand added successfully!', 'Close', { duration: 2000 });
+    }
+  }
+
+  getCategoryName(categoryId: number): string {
+    if (!categoryId) return '';
+    const category = this.brandCategories.find(c => c.category_id === categoryId);
+    return category ? category.category_name : '';
+  }
+
+  getSubCategoryName(subCategoryId: number): string {
+    if (!subCategoryId) return '';
+    const subCategory = this.brandSubCategories.find(s => s.category_id === subCategoryId);
+    return subCategory ? subCategory.category_name : '';
+  }
+
+  removeBrand(brand: any): void {
+    if (this.selectedRequest && this.selectedRequest.brands) {
+      const index = this.selectedRequest.brands.indexOf(brand);
+      if (index > -1) {
+        this.selectedRequest.brands.splice(index, 1);
+        this.cdr.detectChanges();
+        this.snackBar.open('Brand removed', 'Close', { duration: 2000 });
+      }
+    }
+  }
+
+  editBrand(brand: any): void {
+    this.snackBar.open(`Editing brand: ${brand.brand_name}`, 'Close', { duration: 2000 });
+    this.newBrand = {
+      brand_name: brand.brand_name,
+      description: brand.description || '',
+      category_id: brand.category_id,
+      sub_category_id: brand.sub_category_id,
+      website: brand.website || '',
+      is_active: brand.is_active !== undefined ? brand.is_active : true
+    };
+    this.showAddBrandForm = true;
+    if (brand.category_id) {
+      this.selectedBrandCategoryId = brand.category_id;
+      this.loadSubCategoriesByCategory(brand.category_id);
+    }
+    this.removeBrand(brand);
+    this.cdr.detectChanges();
+  }
+
+  // ============================================
+  // HELPER METHODS FOR ID TO NAME CONVERSION
+  // ============================================
+  
+  getCapacityUnitName(id: number | null | undefined): string {
+    return id ? this.capacityUnitMap[id] || '' : '';
+  }
+
+  getIndustryTypeName(id: number | null | undefined): string {
+    return id ? this.industryTypeMap[id] || '' : '';
+  }
+
+  getTaxRegistrationTypeName(id: number | null | undefined): string {
+    return id ? this.taxRegistrationTypeMap[id] || '' : '';
+  }
+
+  getManufacturerTypeName(id: number | null | undefined): string {
+    return id ? this.manufacturerTypeMap[id] || '' : '';
   }
 
   // ============================================
@@ -444,6 +834,7 @@ export class Onboarding implements OnInit {
     this.stats.total = requests.length;
     this.stats.store = requests.filter(r => r.request_type === 'STORE').length;
     this.stats.supplier = requests.filter(r => r.request_type === 'SUPPLIER').length;
+    this.stats.manufacturer = requests.filter(r => r.request_type === 'MANUFACTURER').length;
     this.cdr.detectChanges();
   }
 
@@ -469,6 +860,8 @@ export class Onboarding implements OnInit {
       filtered = filtered.filter(r => r.request_type === 'STORE');
     } else if (this.activeTab === 'supplier') {
       filtered = filtered.filter(r => r.request_type === 'SUPPLIER');
+    } else if (this.activeTab === 'manufacturer') {
+      filtered = filtered.filter(r => r.request_type === 'MANUFACTURER');
     }
     
     // Search filter
@@ -478,6 +871,7 @@ export class Onboarding implements OnInit {
         r.request_number.toLowerCase().includes(term) ||
         (r.store_name && r.store_name.toLowerCase().includes(term)) ||
         (r.supplier_name && r.supplier_name.toLowerCase().includes(term)) ||
+        (r.manufacturer_name && r.manufacturer_name.toLowerCase().includes(term)) ||
         r.contact_person.toLowerCase().includes(term) ||
         r.city.toLowerCase().includes(term)
       );
@@ -505,7 +899,6 @@ export class Onboarding implements OnInit {
     this.filteredRequests = filtered;
     this.totalItems = filtered.length;
     
-    // Reset pagination
     const totalPages = Math.ceil(this.totalItems / this.pageSize);
     if (this.currentPage > totalPages && totalPages > 0) {
       this.currentPage = totalPages;
@@ -529,112 +922,135 @@ export class Onboarding implements OnInit {
   // ============================================
   
   openOnboardingForm(request: OnboardingRequest, viewOnly: boolean = false): void {
-  this.selectedRequest = request;
-  this.showFormView = true;
-  this.isViewOnly = viewOnly;
-  
-  const isStore = request.request_type === 'STORE';
-  const name = isStore ? request.store_name : request.supplier_name;
-  const type = isStore ? request.store_type : request.supplier_type;
-  
-  // Populate form data from the selected request
-  this.formData = {
-    // Basic Info
-    storeName: name || '',
-    displayName: isStore ? request.store_name : request.business_name || name || '',
-    businessType: type || (isStore ? 'Retail Store' : 'Supplier'),
-    storeCode: request.request_number || '',
-    description: request.justification ,
+    this.selectedRequest = request;
+    this.showFormView = true;
+    this.isViewOnly = viewOnly;
     
-    // Contact Details
-    ownerName: request.contact_person || '',
-    ownerEmail: request.email || '',
-    ownerMobile: request.contact_number || '',
-    alternateMobile: '',
-    username: request.email ? request.email.split('@')[0] : '',
+    // Reset brand form
+    this.newBrand = {
+      brand_name: '',
+      description: '',
+      category_id: null,
+      sub_category_id: null,
+      website: '',
+      is_active: true
+    };
+    this.showAddBrandForm = false;
+    this.selectedBrandCategoryId = null;
+    this.filteredBrandSubCategories = [];
     
-    // Address Details
-    addressLine1: request.address_line1 || '',
-    addressLine2: request.address_line2 || '',
-    area: request.city || '',
-    landmark: '',
-    city: request.city || '',
-    district: request.city || '',
-    state: request.state || '',
-    country: request.country || 'India',
-    pincode: request.pincode || '',
-    latitude: request.latitude || 0,
-    longitude: request.longitude || 0,
+    const isStore = request.request_type === 'STORE';
+    const isSupplier = request.request_type === 'SUPPLIER';
+    const isManufacturer = request.request_type === 'MANUFACTURER';
     
-    // Operational Details (Store)
-    deliveryRadius: 5,
-    openingTime: request.operating_hours ? request.operating_hours.split(' - ')[0] : '09:00 AM',
-    closingTime: request.operating_hours ? request.operating_hours.split(' - ')[1] : '09:00 PM',
-    weeklyOff: 'none',
-    is24x7: false,
-    expectedOpeningDate: request.expected_opening_date || '',
-    operatingHours: request.operating_hours || '',
+    const name = isStore ? request.store_name : (isSupplier ? request.supplier_name : request.manufacturer_name);
+    const type = isStore ? request.store_type : (isSupplier ? request.supplier_type : request.manufacturer_type);
     
-    // Delivery & Payment (Store)
-    deliveryAvailable: true,
-    pickupAvailable: true,
-    minimumOrder: 0,
-    deliveryCharge: 0,
-    freeDeliveryAbove: 0,
-    gstEnabled: true,
-    paymentMethods: ['cash', 'upi'],
-    bankAccount: '',
+    this.formData = {
+      // Basic Info
+      storeName: name || '',
+      displayName: isStore ? request.store_name : (isSupplier ? request.business_name : request.business_name) || name || '',
+      businessType: type || (isStore ? 'Retail Store' : isSupplier ? 'Supplier' : 'Manufacturer'),
+      storeCode: request.request_number || '',
+      description: request.justification || '',
+      
+      // Contact Details
+      ownerName: request.contact_person || '',
+      ownerEmail: request.email || '',
+      ownerMobile: request.contact_number || '',
+      alternateMobile: '',
+      username: request.email ? request.email.split('@')[0] : '',
+      
+      // Address Details
+      addressLine1: request.address_line1 || '',
+      addressLine2: request.address_line2 || '',
+      area: request.city || '',
+      landmark: '',
+      city: request.city || '',
+      district: request.city || '',
+      state: request.state || '',
+      country: request.country || 'India',
+      pincode: request.pincode || '',
+      latitude: request.latitude || 0,
+      longitude: request.longitude || 0,
+      
+      // Operational Details (Store)
+      deliveryRadius: 5,
+      openingTime: request.operating_hours ? request.operating_hours.split(' - ')[0] : '09:00 AM',
+      closingTime: request.operating_hours ? request.operating_hours.split(' - ')[1] : '09:00 PM',
+      weeklyOff: 'none',
+      is24x7: false,
+      expectedOpeningDate: request.expected_opening_date || '',
+      operatingHours: request.operating_hours || '',
+      
+      // Delivery & Payment (Store)
+      deliveryAvailable: true,
+      pickupAvailable: true,
+      minimumOrder: 0,
+      deliveryCharge: 0,
+      freeDeliveryAbove: 0,
+      gstEnabled: true,
+      paymentMethods: ['cash', 'upi'],
+      bankAccount: '',
+      
+      // Marketplace Settings (Store)
+      visibleToCustomers: true,
+      acceptOnlineOrders: true,
+      autoAcceptOrders: true,
+      returnPolicy: '',
+      
+      // Supplier Specific Fields
+      gstNumber: request.gst_number || '',
+      panNumber: request.pan_number || '',
+      taxRegistrationType: '',
+      businessName: request.business_name || '',
+      bankName: request.bank_name || '',
+      branchName: '',
+      accountNumber: request.account_number || '',
+      ifscCode: request.ifsc_code || '',
+      accountHolderName: request.contact_person || '',
+      paymentTerms: request.payment_terms || '',
+      currency: 'INR',
+      creditLimit: request.credit_limit || 0,
+      creditDays: request.credit_days || 0,
+      leadTime: request.lead_time || 0,
+      minimumOrderValue: request.minimum_order_value || 0,
+      minimumOrderQuantity: request.minimum_order_quantity || 0,
+      estimatedMonthlySpend: request.estimated_monthly_spend || 0,
+      expectedProducts: request.expected_products || '',
+      businessJustification: request.justification || '',
+      
+      // Manufacturer Specific Fields
+      manufacturerType: request.manufacturer_type || '',
+      manufacturingCapability: request.manufacturing_capability || '',
+      productionCapacity: request.production_capacity || 0,
+      capacityUnit: this.getCapacityUnitName(request.capacity_unit_id),
+      industryType: this.getIndustryTypeName(request.industry_type_id),
+      businessRegistrationNumber: '',
+      
+      // Agreement
+      agreeTerms: false
+    };
     
-    // Marketplace Settings (Store)
-    visibleToCustomers: true,
-    acceptOnlineOrders: true,
-    autoAcceptOrders: true,
-    returnPolicy: '',
-    
-    // Supplier Specific Fields
-    gstNumber: request.gst_number || '',
-    panNumber: request.pan_number || '',
-    taxRegistrationType: '',
-    businessName: request.business_name || '',
-    bankName: request.bank_name || '',
-    branchName: '',
-    accountNumber: request.account_number || '',
-    ifscCode: request.ifsc_code || '',
-    accountHolderName: request.contact_person || '',
-    paymentTerms: request.payment_terms || '',
-    currency: 'INR',
-    creditLimit: request.credit_limit || 0,
-    creditDays: request.credit_days || 0,
-    leadTime: request.lead_time || 0,
-    minimumOrderValue: request.minimum_order_value || 0,
-    minimumOrderQuantity: request.minimum_order_quantity || 0,
-    estimatedMonthlySpend: request.estimated_monthly_spend || 0,
-    expectedProducts: request.expected_products || '',
-    businessJustification: request.justification || '',
-    
-    // Agreement
-    agreeTerms: false
-  };
-  
-  // Extract operating hours if present
-  if (request.operating_hours && request.operating_hours.includes(' - ')) {
-    const parts = request.operating_hours.split(' - ');
-    if (parts.length === 2) {
-      this.formData.openingTime = parts[0].trim();
-      this.formData.closingTime = parts[1].trim();
+    if (request.operating_hours && request.operating_hours.includes(' - ')) {
+      const parts = request.operating_hours.split(' - ');
+      if (parts.length === 2) {
+        this.formData.openingTime = parts[0].trim();
+        this.formData.closingTime = parts[1].trim();
+      }
     }
+    
+    const typeLabel = isStore ? 'Store' : (isSupplier ? 'Supplier' : 'Manufacturer');
+    this.snackBar.open(`Opening ${viewOnly ? 'view mode for' : 'onboarding for'} ${name}`, 'Close', { duration: 2000 });
+    this.cdr.detectChanges();
   }
-  
-  const typeLabel = isStore ? 'Store' : 'Supplier';
-  this.snackBar.open(`Opening ${viewOnly ? 'view mode for' : 'onboarding for'} ${name}`, 'Close', { duration: 2000 });
-  this.cdr.detectChanges();
-}
 
   closeFormView(): void {
     this.showFormView = false;
     this.selectedRequest = null;
     this.isViewOnly = false;
     this.formData = {};
+    this.showAddBrandForm = false;
     this.cdr.detectChanges();
   }
 
@@ -643,28 +1059,40 @@ export class Onboarding implements OnInit {
   // ============================================
   
   submitOnboarding(): void {
-    if (this.isViewOnly) {
+  if (this.isViewOnly) {
+    return;
+  }
+
+  // For manufacturer, only validate banking details
+  if (this.selectedRequest?.request_type === 'MANUFACTURER') {
+    if (!this.formData.bankName || !this.formData.branchName || 
+        !this.formData.accountNumber || !this.formData.ifscCode || 
+        !this.formData.accountHolderName) {
+      this.snackBar.open('Please fill all banking details', 'Close', { duration: 3000 });
       return;
     }
-    
-    // Validate required fields
+  } else {
+    // For Store and Supplier, validate all required fields
     if (!this.formData.storeName || !this.formData.ownerName || !this.formData.ownerMobile || 
         !this.formData.addressLine1 || !this.formData.city || !this.formData.state || !this.formData.pincode) {
       this.snackBar.open('Please fill all required fields', 'Close', { duration: 3000 });
       return;
     }
-    
-    this.isSubmitting = true;
-    this.cdr.detectChanges();
-    
-    const currentUser = this.authService.currentUser();
-    
-    if (this.selectedRequest?.request_type === 'STORE') {
-      this.submitStoreOnboarding(currentUser);
-    } else if (this.selectedRequest?.request_type === 'SUPPLIER') {
-      this.submitSupplierOnboarding(currentUser);
-    }
   }
+
+  this.isSubmitting = true;
+  this.cdr.detectChanges();
+
+  const currentUser = this.authService.currentUser();
+
+  if (this.selectedRequest?.request_type === 'STORE') {
+    this.submitStoreOnboarding(currentUser);
+  } else if (this.selectedRequest?.request_type === 'SUPPLIER') {
+    this.submitSupplierOnboarding(currentUser);
+  } else if (this.selectedRequest?.request_type === 'MANUFACTURER') {
+    this.submitManufacturerOnboarding(currentUser);
+  }
+}
 
   submitStoreOnboarding(currentUser: any): void {
     const payload: any = {
@@ -769,12 +1197,12 @@ export class Onboarding implements OnInit {
       pincode: this.formData.pincode,
       gst_number: this.formData.gstNumber || '',
       pan_number: this.formData.panNumber || '',
-      tax_registration_type: '',
+      tax_registration_type: this.formData.taxRegistrationType || '',
       bank_name: this.formData.bankName || '',
       account_number: this.formData.accountNumber || '',
       ifsc_code: this.formData.ifscCode || '',
-      account_holder_name: this.formData.ownerName || '',
-      branch_name: '',
+      account_holder_name: this.formData.accountHolderName || this.formData.ownerName || '',
+      branch_name: this.formData.branchName || '',
       payment_terms: this.formData.paymentTerms || '',
       credit_limit: this.formData.creditLimit || 0,
       credit_days: this.formData.creditDays || 0,
@@ -784,7 +1212,7 @@ export class Onboarding implements OnInit {
       minimum_order_quantity: this.formData.minimumOrderQuantity || 0,
       expected_products: this.formData.expectedProducts || '',
       estimated_monthly_spend: this.formData.estimatedMonthlySpend || 0,
-      business_justification: this.formData.description || this.formData.expectedProducts || '',
+      business_justification: this.formData.businessJustification || this.formData.description || '',
       remarks: '',
       supplier_request_id: this.selectedRequest?.request_id,
       request_number: this.selectedRequest?.request_number,
@@ -826,6 +1254,62 @@ export class Onboarding implements OnInit {
       }
     });
   }
+
+ submitManufacturerOnboarding(currentUser: any): void {
+  // Only send banking details and audit fields for manufacturer onboarding
+  const payload: any = {
+    // Banking Details - These are the only editable fields
+    bank_name: this.formData.bankName || '',
+    branch_name: this.formData.branchName || '',
+    account_number: this.formData.accountNumber || '',
+    ifsc_code: this.formData.ifscCode || '',
+    account_holder_name: this.formData.accountHolderName || this.formData.ownerName || '',
+    email : this.selectedRequest?.email,
+    contact_person: this.selectedRequest?.contact_person,
+    contact_number : this.selectedRequest?.contact_number,
+    created_by : this.authService.currentUser()?.userid,
+    
+    // Manufacturer identification (read-only, sent for reference)
+    manufacturer_id: this.selectedRequest?.request_id,
+    manufacturer_code: this.selectedRequest?.manufacturer_code,
+    manufacturer_name : this.selectedRequest?.manufacturer_name,
+    
+    // Audit fields
+    modified_by: currentUser?.userid || 0,
+    modified_date: new Date().toISOString()
+  };
+
+  console.log('📋 Manufacturer onboarding payload:', JSON.stringify(payload, null, 2));
+
+  this.manufacturerService.manufacturerOnboarding(payload).subscribe({
+    next: (res: any) => {
+      this.isSubmitting = false;
+      if (res.status) {
+        this.updateRequestStatus('Completed', 7, 100);
+        this.snackBar.open('✅ Manufacturer onboarding completed successfully!', 'Close', {
+          duration: 5000,
+          panelClass: ['success-snackbar']
+        });
+        this.closeFormView();
+      } else {
+        this.snackBar.open(res.message || 'Failed to complete onboarding', 'Close', {
+          duration: 3000,
+          panelClass: ['error-snackbar']
+        });
+      }
+      this.cdr.detectChanges();
+    },
+    error: (error) => {
+      this.isSubmitting = false;
+      console.error('Error completing manufacturer onboarding:', error);
+      this.snackBar.open('Error completing onboarding. Please try again.', 'Close', {
+        duration: 3000,
+        panelClass: ['error-snackbar']
+      });
+      this.cdr.detectChanges();
+    }
+  });
+}
 
   updateRequestStatus(status: string, requestStatus: number, progress: number): void {
     if (this.selectedRequest) {
@@ -890,26 +1374,40 @@ export class Onboarding implements OnInit {
   }
 
   getRequestTypeIcon(type: string): string {
-    return type === 'STORE' ? 'storefront' : 'local_shipping';
+    const icons: { [key: string]: string } = {
+      'STORE': 'storefront',
+      'SUPPLIER': 'local_shipping',
+      'MANUFACTURER': 'factory'
+    };
+    return icons[type] || 'business';
   }
 
   getRequestTypeLabel(type: string): string {
-    return type === 'STORE' ? 'Store' : 'Supplier';
+    const labels: { [key: string]: string } = {
+      'STORE': 'Store',
+      'SUPPLIER': 'Supplier',
+      'MANUFACTURER': 'Manufacturer'
+    };
+    return labels[type] || type;
   }
 
   getRequestName(request: OnboardingRequest): string {
     if (request.request_type === 'STORE') {
       return request.store_name || 'New Store';
-    } else {
+    } else if (request.request_type === 'SUPPLIER') {
       return request.supplier_name || 'New Supplier';
+    } else {
+      return request.manufacturer_name || 'New Manufacturer';
     }
   }
 
   getRequestType(request: OnboardingRequest): string {
     if (request.request_type === 'STORE') {
       return request.store_type || 'Retail Store';
-    } else {
+    } else if (request.request_type === 'SUPPLIER') {
       return request.supplier_type || 'Supplier';
+    } else {
+      return request.manufacturer_type || 'Manufacturer';
     }
   }
 

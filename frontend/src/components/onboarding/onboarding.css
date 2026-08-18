@@ -993,3 +993,214 @@
 .mode-badge .material-icons {
   font-size: 18px;
 }
+.type-badge.manufacturer {
+  background: #fef3c7;
+  color: #d97706;
+}
+
+.type-badge.manufacturer .material-icons {
+  color: #d97706;
+}
+/* Brands Section */
+.brands-list-section {
+  margin-top: 1rem;
+  padding: 1rem;
+  background: #f8fafc;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+}
+
+.brands-list-header {
+  margin-bottom: 1rem;
+  font-weight: 500;
+  color: #0a0a0a;
+}
+
+.brands-count {
+  background: #e2e8f0;
+  padding: 0.2rem 0.8rem;
+  border-radius: 12px;
+  font-size: 0.8rem;
+}
+
+.brands-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 1rem;
+}
+
+.brand-card {
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 1rem;
+  transition: all 0.2s;
+}
+
+.brand-card:hover {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  border-color: #cbd5e1;
+}
+
+.brand-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
+.brand-name {
+  font-weight: 600;
+  font-size: 1rem;
+  color: #0a0a0a;
+}
+
+.brand-status {
+  font-size: 0.7rem;
+  padding: 0.15rem 0.6rem;
+  border-radius: 12px;
+  font-weight: 500;
+}
+
+.brand-status.active {
+  background: #dcfce7;
+  color: #16a34a;
+}
+
+.brand-status.inactive {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.brand-description {
+  color: #475569;
+  font-size: 0.85rem;
+  margin: 0.25rem 0;
+}
+
+.brand-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  color: #64748b;
+  margin: 0.25rem 0;
+}
+
+.brand-code {
+  background: #f1f5f9;
+  padding: 0.1rem 0.5rem;
+  border-radius: 4px;
+}
+
+.brand-category, .brand-subcategory {
+  background: #f1f5f9;
+  padding: 0.1rem 0.5rem;
+  border-radius: 4px;
+}
+
+.brand-website {
+  margin-top: 0.25rem;
+}
+
+.brand-website a {
+  color: #3b82f6;
+  font-size: 0.8rem;
+  text-decoration: none;
+}
+
+.brand-website a:hover {
+  text-decoration: underline;
+}
+
+.brand-card-footer {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid #eef2f9;
+}
+
+.add-brand-section {
+  margin-top: 1rem;
+}
+
+.add-brand-form {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 1rem;
+  margin-top: 0.75rem;
+}
+
+.btn-sm {
+  padding: 0.3rem 0.8rem;
+  font-size: 0.8rem;
+}
+
+.btn-danger {
+  background: #fee2e2;
+  color: #dc2626;
+  border: 1px solid #fca5a5;
+}
+
+.btn-danger:hover {
+  background: #fecaca;
+}
+/* Info Banner */
+.info-banner {
+  background: #dbeafe;
+  border: 1px solid #93c5fd;
+  border-radius: 8px;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #1e40af;
+  margin-bottom: 16px;
+  font-size: 14px;
+}
+
+.info-banner .material-icons {
+  font-size: 24px;
+}
+
+/* Banking Section */
+.banking-section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.edit-indicator {
+  font-size: 12px;
+  color: #16a34a;
+  background: #dcfce7;
+  padding: 2px 10px;
+  border-radius: 12px;
+  font-weight: 500;
+}
+
+/* Required field indicator */
+.required {
+  color: #dc2626;
+  margin-left: 2px;
+}
+
+/* No Brands Message */
+.no-brands-message {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 20px;
+  background: #f8fafc;
+  border: 1px dashed #d1d5db;
+  border-radius: 8px;
+  color: #6b7280;
+  font-size: 14px;
+}
+
+.no-brands-message .material-icons {
+  font-size: 24px;
+  color: #9ca3af;
+}

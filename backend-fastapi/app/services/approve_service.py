@@ -1,8 +1,9 @@
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 from datetime import datetime
-from app.models.approveModels.approve_models import (StatusResponse,SupplierStatusResponse)
+from app.models.approveModels.approve_models import (StatusResponse,SupplierStatusResponse,ManufacturerStatusResponse)
 from app.db_models import TStoreOnboardingRequest,TStoreOnboardingHistory,TSupplierRequest,TSupplierRequestHistory
+from app.databasemodels.manufacturer import TManufacturers,TManufacturerHistory
 
 def request_status_approve(request: StatusResponse, db: Session):
     print("Request Status Approve is calling:", request)
@@ -188,4 +189,94 @@ def supplier_status_approve(
         return {
             "status" : False,
             "message" : str(e)
+        }
+
+
+def manufacturer_status_approve(
+    request: ManufacturerStatusResponse,
+    db: Session
+):
+    try:
+
+        # ---------------------------------------------------------
+        # 1. Get Manufacturer
+        # ---------------------------------------------------------
+        manufacturer = (
+            db.query(TManufacturers)
+            .filter(
+                TManufacturers.manufacturer_id
+                == request.manufacturer_id,
+                TManufacturers.is_deleted == False
+            )
+            .first()
+        )
+
+        if not manufacturer:
+            return {
+                "status": False,
+                "message": "Manufacturer not found"
+            }
+
+        # ---------------------------------------------------------
+        # 2. Update Manufacturer Status
+        # ---------------------------------------------------------
+        manufacturer.request_status = request.request_status
+        manufacturer.modified_by = request.modified_by
+        manufacturer.modified_date = datetime.now()
+
+        # ---------------------------------------------------------
+        # 3. Create Manufacturer History
+        # ---------------------------------------------------------
+        history = TManufacturerHistory(
+
+            manufacturer_id=(
+                request.manufacturer_id
+            ),
+
+            request_status=request.request_status,
+
+            action=request.action_type,
+
+            remarks=request.remarks,
+
+            action_by=request.modified_by,
+
+            action_date=datetime.now(),
+
+            created_by=request.modified_by,
+
+            created_date=datetime.now(),
+
+            is_deleted=False
+        )
+
+        db.add(history)
+
+        # ---------------------------------------------------------
+        # 4. Commit
+        # ---------------------------------------------------------
+        db.commit()
+
+        # ---------------------------------------------------------
+        # 5. Refresh
+        # ---------------------------------------------------------
+        db.refresh(manufacturer)
+
+        return {
+            "status": True,
+            "message": "Manufacturer status updated successfully.",
+            "data": {
+                "manufacturer_id": manufacturer.manufacturer_id,
+                "request_status": manufacturer.request_status,
+                "action": request.action_type
+            }
+        }
+
+    except Exception as e:
+
+        db.rollback()
+
+        return {
+            "status": False,
+            "message": str(e)
         }

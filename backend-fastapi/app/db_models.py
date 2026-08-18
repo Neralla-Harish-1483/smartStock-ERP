@@ -7,6 +7,7 @@ from sqlalchemy.sql import func
 from datetime import datetime
 from sqlalchemy.dialects.postgresql import JSONB
 
+
 class TRoles(Base):
 
     __tablename__ = "t_roles"
@@ -218,7 +219,8 @@ class TUsers(Base):
         Integer,
         ForeignKey("t_users.userid")
     )
-
+    supplier_id = Column(Integer,ForeignKey("t_suppliers.supplier_id"))
+    manufacturer_id = Column(Integer,ForeignKey("t_manufacturers.manufacturer_id"))
     createddate = Column(
         DateTime(timezone=True),
         server_default=func.now()
@@ -312,6 +314,7 @@ class TWarehouse(Base):
         ForeignKey("t_users.userid"),
         nullable=True
     )
+    request_status = Column(Integer,ForeignKey("t_approval_status.approval_status_id"))
     users = relationship(
         "TUsers",
         back_populates="warehouse",
