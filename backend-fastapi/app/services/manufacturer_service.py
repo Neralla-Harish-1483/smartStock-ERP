@@ -1,21 +1,56 @@
 from sqlalchemy.orm import Session
 from datetime import datetime 
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from app.utils.password import generate_password, hash_password
 from app.utils.mail import (send_manufacturer_credentials)
 from app.models.manufacturerModels.manufacturer_models import (ManufacturerCreateResponse,ManufacturerUpdateResponse,ManufacturerDeleteResponse,ManufacturerOnboardingRequest)
-from app.databasemodels.manufacturer import (TManufacturers,TBrands,TManufacturerTypes,TManufacturerHistory)
-from app.databasemodels.general import (TTaxRegistrationTypes,TIndustryTypes,TCapacityUnits,TStates,TCountries)
-from app.db_models import (TApprovalStatus,TUsers)
+from app.databasemodels.manufacturer import (TManufacturers,TBrands,TManufacturerHistory)
+from app.databasemodels.general import (TTaxRegistrationTypes,TIndustryTypes,TCapacityUnits)
+from app.db_models import (TApprovalStatus,TUsers,TMasters,TMasterTypes)
+
+
+def _get_active_manufacturer_type(master_id: int, db: Session):
+    return (
+        db.query(TMasters)
+        .join(TMasterTypes, TMasterTypes.master_type_id == TMasters.master_type_id)
+        .filter(
+            TMasters.master_id == master_id,
+            TMasters.is_active.is_(True),
+            TMasters.is_deleted.is_(False),
+            func.lower(TMasterTypes.master_type_name) == "manufacturer type",
+            TMasterTypes.is_active.is_(True),
+            TMasterTypes.is_deleted.is_(False),
+        )
+        .first()
+    )
+
+
+def _get_active_location_item(master_id: int, master_type_name: str, db: Session):
+    return (
+        db.query(TMasters)
+        .join(TMasterTypes, TMasterTypes.master_type_id == TMasters.master_type_id)
+        .filter(
+            TMasters.master_id == master_id,
+            TMasters.is_active.is_(True),
+            TMasters.is_deleted.is_(False),
+            func.lower(TMasterTypes.master_type_name) == master_type_name.lower(),
+            TMasterTypes.is_active.is_(True),
+            TMasterTypes.is_deleted.is_(False),
+        )
+        .first()
+    )
+
+
 def get_all_manufacturers(db: Session):
 
     try:
 
-        data = (db.query(TManufacturers,TBrands,TManufacturerTypes)
+        data = (db.query(TManufacturers,TBrands,TMasters)
             .outerjoin(TBrands,
                 TBrands.manufacturer_id == TManufacturers.manufacturer_id)
-            .outerjoin(TManufacturerTypes,
-                TManufacturerTypes.manufacturer_type_id == TManufacturers.manufacturer_type_id)
+            .outerjoin(TMasters,
+                TMasters.master_id == TManufacturers.manufacturer_type_id)
 
             .filter(TManufacturers.is_deleted == False,TBrands.is_deleted == False)
             .order_by(TManufacturers.manufacturer_id.desc()).all())
@@ -51,7 +86,7 @@ def get_all_manufacturers(db: Session):
                         manufacturer.manufacturer_type_id,
 
                     "manufacturer_type":
-                        manufacturer_type.manufacturer_type_name
+                        manufacturer_type.master_name
                         if manufacturer_type
                         else None,
 
@@ -124,19 +159,32 @@ def get_manu_based_on_id(manufacturer_id: int, db: Session):
             )
             .first()
         )
-        tax_registration_type = (db.query(TTaxRegistrationTypes).filter(TTaxRegistrationTypes.tax_registration_type_id == TManufacturers.tax_registration_type_id).first())
-        industry_type = (db.query(TIndustryTypes).filter(TIndustryTypes.industry_type_id == TManufacturers.industry_type_id).first())
-        manufacturer_type = (db.query(TManufacturerTypes).filter(TManufacturerTypes.manufacturer_type_id == manufacturer.manufacturer_type_id).first())
-        capacity_unit = (db.query(TCapacityUnits).filter(TCapacityUnits.capacity_unit_id == TManufacturers.capacity_unit_id).first())
-        states = (db.query(TStates).filter(TStates.state_id == TManufacturers.state_id).first())
-        countries = (db.query(TCountries).filter(TCountries.country_id == TManufacturers.country_id).first())
-        status = (db.query(TApprovalStatus).filter(TApprovalStatus.approval_status_id == TManufacturers.request_status).first())
-
         if not manufacturer:
             return {
                 "status": False,
                 "message": "Manufacturer not found"
             }
+
+        state = (
+            db.query(TMasters)
+            .filter(TMasters.master_id == manufacturer.state_id)
+            .first()
+        )
+        country = (
+            db.query(TMasters)
+            .filter(TMasters.master_id == manufacturer.country_id)
+            .first()
+        )
+
+        tax_registration_type = (db.query(TTaxRegistrationTypes).filter(TTaxRegistrationTypes.tax_registration_type_id == TManufacturers.tax_registration_type_id).first())
+        industry_type = (db.query(TIndustryTypes).filter(TIndustryTypes.industry_type_id == TManufacturers.industry_type_id).first())
+        manufacturer_type = (
+            db.query(TMasters)
+            .filter(TMasters.master_id == manufacturer.manufacturer_type_id)
+            .first()
+        )
+        capacity_unit = (db.query(TCapacityUnits).filter(TCapacityUnits.capacity_unit_id == TManufacturers.capacity_unit_id).first())
+        status = (db.query(TApprovalStatus).filter(TApprovalStatus.approval_status_id == TManufacturers.request_status).first())
 
         brands = (
             db.query(TBrands)
@@ -156,7 +204,7 @@ def get_manu_based_on_id(manufacturer_id: int, db: Session):
                 "manufacturer_code": manufacturer.manufacturer_code,
                 "manufacturer_name": manufacturer.manufacturer_name,
                 "manufacturer_type_id": manufacturer.manufacturer_type_id,
-                "manufacturer_type" : manufacturer_type.manufacturer_type_name,
+                "manufacturer_type": manufacturer_type.master_name if manufacturer_type else None,
                 "business_name": manufacturer.business_name,
                 "description": manufacturer.description,
                 "website": manufacturer.website,
@@ -173,8 +221,10 @@ def get_manu_based_on_id(manufacturer_id: int, db: Session):
                 "landmark": manufacturer.landmark,
                 "city": manufacturer.city,
                 "district": manufacturer.district,
-                "state": states.state_name,
-                "country": countries.country_name,
+                "state_id": manufacturer.state_id,
+                "state": state.master_name if state else None,
+                "country_id": manufacturer.country_id,
+                "country": country.master_name if country else None,
                 "pincode": manufacturer.pincode,
 
                 # Legal / Tax Details
@@ -236,14 +286,26 @@ def get_manu_based_on_id(manufacturer_id: int, db: Session):
 
 def get_all_manufacturer_types(db: Session):
     try:
-        types = (db.query(TManufacturerTypes).filter(TManufacturerTypes.is_deleted == False).all())
+        types = (
+            db.query(TMasters)
+            .join(TMasterTypes, TMasterTypes.master_type_id == TMasters.master_type_id)
+            .filter(
+                func.lower(TMasterTypes.master_type_name) == "manufacturer type",
+                TMasterTypes.is_active.is_(True),
+                TMasterTypes.is_deleted.is_(False),
+                TMasters.is_active.is_(True),
+                TMasters.is_deleted.is_(False),
+            )
+            .order_by(TMasters.master_name.asc())
+            .all()
+        )
 
         return {
             "status" : True,
             "data" : [
                 {
-                "manufacturer_type_id"  :  t.manufacturer_type_id,
-                "manufacturer_type_name" : t.manufacturer_type_name
+                "manufacturer_type_id": t.master_id,
+                "manufacturer_type_name": t.master_name,
             }
             for t in types
             ]
@@ -273,6 +335,20 @@ def create_manufacturer(request: ManufacturerCreateResponse, db: Session):
             return {
                 "status": False,
                 "message": "Manufacturer name already exists."
+            }
+
+        if not _get_active_manufacturer_type(request.manufacturer_type_id, db):
+            return {
+                "status": False,
+                "message": "Select an active Manufacturer Type from Master Data."
+            }
+
+        country = _get_active_location_item(request.country_id, "Country", db)
+        state = _get_active_location_item(request.state_id, "State", db)
+        if country is None or state is None or state.parent_master_id != country.master_id:
+            return {
+                "status": False,
+                "message": "Select a State linked to the selected Country in Master Data."
             }
 
         # Generate manufacturer code
@@ -465,6 +541,20 @@ def update_manufacturer(request: ManufacturerUpdateResponse, db: Session):
             return {
                 "status": False,
                 "message": "Manufacturer name already exists."
+            }
+
+        if not _get_active_manufacturer_type(request.manufacturer_type_id, db):
+            return {
+                "status": False,
+                "message": "Select an active Manufacturer Type from Master Data."
+            }
+
+        country = _get_active_location_item(request.country_id, "Country", db)
+        state = _get_active_location_item(request.state_id, "State", db)
+        if country is None or state is None or state.parent_master_id != country.master_id:
+            return {
+                "status": False,
+                "message": "Select a State linked to the selected Country in Master Data."
             }
 
         # ============================================================

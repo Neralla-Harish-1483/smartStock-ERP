@@ -34,7 +34,7 @@ class TManufacturers(Base):
     manufacturer_type_id = Column(
         Integer,
         ForeignKey(
-            "t_manufacturer_types.manufacturer_type_id"
+            "t_masters.master_id"
         ),
         nullable=True,
         index=True,
@@ -56,8 +56,8 @@ class TManufacturers(Base):
     landmark = Column(String(150))
     city = Column(String(100))
     district = Column(String(100))
-    state_id = Column(Integer,ForeignKey("t_states.state_id"))
-    country_id = Column(Integer,ForeignKey("t_countries.country_id"))
+    state_id = Column(Integer, ForeignKey("t_masters.master_id"))
+    country_id = Column(Integer, ForeignKey("t_masters.master_id"))
     pincode = Column(String(20))
 
     # Legal / Tax Details
@@ -123,8 +123,9 @@ class TManufacturers(Base):
     )
 
     manufacturer_type = relationship(
-        "TManufacturerTypes",
+        "TMasters",
         back_populates="manufacturers",
+        foreign_keys=[manufacturer_type_id],
     )
 
     tax_registration_type = relationship(
@@ -301,13 +302,6 @@ class TManufacturerTypes(Base):
         DateTime,
         nullable=True
     )
-
-    # Relationship
-    manufacturers = relationship(
-        "TManufacturers",
-        back_populates="manufacturer_type"
-    )
-
 
 class TManufacturerHistory(Base):
 

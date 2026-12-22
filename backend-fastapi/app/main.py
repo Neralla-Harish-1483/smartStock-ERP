@@ -1,6 +1,11 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
 
+from app import db_models
+from app.databasemodels import general as _general_models
+from app.databasemodels import manufacturer as _manufacturer_models
+from app.env import engine
 from app.routes.login import router as login_router
 from app.routes.warehouses import router as warehouse_router
 from app.routes.category_routes import router as category_router
@@ -13,8 +18,20 @@ from app.routes.onboard_routes import router as onboard_router
 from app.routes.products_routes import router as products_router
 from app.routes.suppliers_routes import router as supplier_router
 from app.routes.manufacturer_routes import router as manufacturer_router
+from app.routes.master_routes import router as master_router
+from app.services.master_service import migrate_manufacturer_types_to_masters
 
 app = FastAPI()
+
+
+@app.on_event("startup")
+def create_database_tables():
+    with engine.begin() as connection:
+        connection.execute(text("CREATE SCHEMA IF NOT EXISTS smartstock"))
+    db_models.Base.metadata.create_all(bind=engine)
+    with engine.begin() as connection:
+        migrate_manufacturer_types_to_masters(connection)
+
 
 app.add_middleware(
     CORSMiddleware,
@@ -36,3 +53,4 @@ app.include_router(onboard_router)
 app.include_router(products_router)
 app.include_router(supplier_router)
 app.include_router(manufacturer_router)
+app.include_router(master_router)

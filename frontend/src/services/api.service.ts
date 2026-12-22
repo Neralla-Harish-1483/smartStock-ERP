@@ -14,20 +14,20 @@ export class ApiService{
 
     constructor(private http:HttpClient){}
 
-    get(url:string){
-        return this.http.get(this.api+url);
+    get<T = Object>(url:string): Observable<T> {
+        return this.http.get<T>(this.api+url);
     }
 
-    post(url:string,data:any){
-        return this.http.post(this.api+url,data);
+    post<T = Object>(url:string,data:any): Observable<T> {
+        return this.http.post<T>(this.api+url,data);
     }
 
-    put(url:string,data:any){
-        return this.http.put(this.api+url,data);
+    put<T = Object>(url:string,data:any): Observable<T> {
+        return this.http.put<T>(this.api+url,data);
     }
 
-    delete(url:string){
-        return this.http.delete(this.api+url);
+    delete<T = Object>(url:string): Observable<T> {
+        return this.http.delete<T>(this.api+url);
     }
 
 }
