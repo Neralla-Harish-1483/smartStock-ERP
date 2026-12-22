@@ -26,8 +26,8 @@ export class ManufacturerServices{
     getcountries(){
         return this.api.get("/getcountries")
     }
-    getstates(){
-        return this.api.get("/getstates")
+    getstates(countryId: number){
+        return this.api.get(`/getstates?country_id=${countryId}`)
     }
     gettaxregistrationtypes(){
         return this.api.get("/gettaxregistrationtypes")

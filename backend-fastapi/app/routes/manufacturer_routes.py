@@ -23,8 +23,8 @@ def getmanufacturertypes(db: Session = Depends(get_db)):
 def getallcountrie(db: Session = Depends(get_db)):
     return get_all_countries(db)
 @router.get("/getstates")
-def getallstates(db:Session = Depends(get_db)):
-    return get_all_states(db)
+def getallstates(country_id: int = Query(gt=0), db: Session = Depends(get_db)):
+    return get_all_states(country_id, db)
 @router.get('/gettaxregistrationtypes')
 def getallregistrationtypes(db: Session = Depends(get_db)):
     return get_all_tax_registration_type(db)

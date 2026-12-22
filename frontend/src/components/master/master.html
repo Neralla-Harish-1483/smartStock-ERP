@@ -1,0 +1,287 @@
+<main class="master-page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Administration</p>
+      <h1><span class="material-icons" aria-hidden="true">tune</span> Master Data</h1>
+      <p class="subtitle">Manage reusable types and the dropdown values linked to each type.</p>
+    </div>
+    <div class="header-actions">
+      <button class="button button-secondary" type="button" (click)="loadMasterTypes()"
+        [disabled]="isLoadingTypes || isLoadingItems">
+        <span class="material-icons" aria-hidden="true">refresh</span>
+        Refresh
+      </button>
+      <button *ngIf="!showTypeDetail" class="button button-primary" type="button" (click)="openCreateMasterType()">
+        <span class="material-icons" aria-hidden="true">add</span>
+        New master type
+      </button>
+    </div>
+  </header>
+
+  <section *ngIf="!showTypeDetail" class="landing-panel">
+    <div class="section-toolbar">
+      <div>
+        <h2>Master types</h2>
+        <p>Choose a type to view its values, or use + to add a dropdown value.</p>
+      </div>
+      <label class="search-field">
+        <span class="material-icons" aria-hidden="true">search</span>
+        <input type="search" aria-label="Search master types" placeholder="Search master types"
+          [(ngModel)]="masterTypeSearchTerm">
+      </label>
+    </div>
+
+    <div *ngIf="isLoadingTypes" class="loading-state" role="status">
+      <span class="material-icons spinning" aria-hidden="true">refresh</span>
+      Loading master types...
+    </div>
+    <div *ngIf="!isLoadingTypes && filteredMasterTypes.length === 0" class="empty-state">
+      <span class="material-icons" aria-hidden="true">category</span>
+      <h3>{{ masterTypeSearchTerm ? 'No matching master types' : 'No master types yet' }}</h3>
+      <p>{{ masterTypeSearchTerm ? 'Try a different search.' : 'Create a master type such as Manufacturer Type to get started.' }}</p>
+      <button *ngIf="!masterTypeSearchTerm" class="button button-primary" type="button" (click)="openCreateMasterType()">
+        <span class="material-icons" aria-hidden="true">add</span>
+        Create first master type
+      </button>
+    </div>
+
+    <div *ngIf="!isLoadingTypes && filteredMasterTypes.length > 0" class="type-grid">
+      <article *ngFor="let type of filteredMasterTypes" class="type-card">
+        <button type="button" class="type-card-main" (click)="openMasterType(type)">
+          <span class="type-icon material-icons" aria-hidden="true">category</span>
+          <span class="type-copy">
+            <strong>{{ type.master_type_name }}</strong>
+            <small>{{ type.master_type_description || 'Dropdown value group' }}</small>
+          </span>
+          <span class="material-icons type-arrow" aria-hidden="true">chevron_right</span>
+        </button>
+        <div class="type-card-actions">
+          <button type="button" class="row-action" [attr.aria-label]="'View ' + type.master_type_name"
+            [title]="'View ' + type.master_type_name" (click)="openViewMasterType(type)">
+            <span class="material-icons" aria-hidden="true">visibility</span>
+          </button>
+          <button type="button" class="row-action" [attr.aria-label]="'Edit ' + type.master_type_name"
+            [title]="'Edit ' + type.master_type_name" (click)="openEditMasterType(type)">
+            <span class="material-icons" aria-hidden="true">edit</span>
+          </button>
+          <button *ngIf="!isProtectedMasterType(type)" type="button" class="row-action row-action-delete"
+            [attr.aria-label]="'Delete ' + type.master_type_name" [title]="'Delete ' + type.master_type_name"
+            [disabled]="isDeleting" (click)="requestDeleteMasterType(type)">
+            <span class="material-icons" aria-hidden="true">delete</span>
+          </button>
+          <button type="button" class="add-value-button" [attr.aria-label]="'Add value to ' + type.master_type_name"
+            [title]="'Add value to ' + type.master_type_name" (click)="openAddMasterItem(type)">
+            <span class="material-icons" aria-hidden="true">add</span>
+          </button>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section *ngIf="showTypeDetail" class="detail-panel">
+    <header class="detail-header">
+      <button class="back-button" type="button" (click)="backToMasterTypes()">
+        <span class="material-icons" aria-hidden="true">arrow_back</span>
+        All master types
+      </button>
+      <div class="detail-title">
+        <p class="eyebrow">Master type</p>
+        <h2>{{ selectedMasterType?.master_type_name }}</h2>
+        <p>{{ selectedMasterType?.master_type_description || 'Manage the dropdown values available for this type.' }}</p>
+      </div>
+      <button class="button button-primary" type="button" (click)="openCreateMasterItem()">
+        <span class="material-icons" aria-hidden="true">add</span>
+        Add dropdown value
+      </button>
+    </header>
+
+    <div class="section-toolbar values-toolbar">
+      <div>
+        <h2>Dropdown values</h2>
+        <p>{{ filteredMasterItems.length }} value{{ filteredMasterItems.length === 1 ? '' : 's' }}</p>
+      </div>
+      <label class="search-field">
+        <span class="material-icons" aria-hidden="true">search</span>
+        <input type="search" aria-label="Search dropdown values" placeholder="Search values"
+          [(ngModel)]="masterItemSearchTerm">
+      </label>
+    </div>
+
+    <div *ngIf="isLoadingItems" class="loading-state" role="status">
+      <span class="material-icons spinning" aria-hidden="true">refresh</span>
+      Loading dropdown values...
+    </div>
+    <div *ngIf="!isLoadingItems && filteredMasterItems.length === 0" class="empty-state">
+      <span class="material-icons" aria-hidden="true">list_alt</span>
+      <h3>{{ masterItemSearchTerm ? 'No matching values' : 'No dropdown values yet' }}</h3>
+      <p>{{ masterItemSearchTerm ? 'Try a different search.' : 'Add values to make them available as dropdown options.' }}</p>
+      <button *ngIf="!masterItemSearchTerm" class="button button-primary" type="button" (click)="openCreateMasterItem()">
+        <span class="material-icons" aria-hidden="true">add</span>
+        Add first value
+      </button>
+    </div>
+
+    <div *ngIf="!isLoadingItems && filteredMasterItems.length > 0" class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th><th>Value</th>
+            <th *ngIf="isStateMasterType">Country</th>
+            <th>Code</th><th>Description</th><th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let item of filteredMasterItems; let i = index">
+            <td>{{ i + 1 }}</td>
+            <td class="item-name">{{ item.master_name }}</td>
+            <td *ngIf="isStateMasterType">
+              {{ getParentMasterName(item.parent_master_id) }}
+            </td>
+            <td><span class="code-badge">{{ item.master_code }}</span></td>
+            <td>{{ item.master_description || '-' }}</td>
+            <td class="row-actions">
+              <button type="button" class="row-action" [attr.aria-label]="'View ' + item.master_name"
+                title="View value" (click)="openViewMasterItem(item)">
+                <span class="material-icons" aria-hidden="true">visibility</span>
+              </button>
+              <button type="button" class="row-action" [attr.aria-label]="'Edit ' + item.master_name"
+                title="Edit value" (click)="openEditMasterItem(item)">
+                <span class="material-icons" aria-hidden="true">edit</span>
+              </button>
+              <button type="button" class="row-action row-action-delete" [attr.aria-label]="'Delete ' + item.master_name"
+                title="Delete value" [disabled]="isDeleting" (click)="requestDeleteMasterItem(item)">
+                <span class="material-icons" aria-hidden="true">delete</span>
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<div *ngIf="showTypeModal" class="modal-backdrop" (click)="onModalBackdropClick($event, 'type')">
+  <section class="master-modal" role="dialog" aria-modal="true" aria-labelledby="type-modal-title"
+    (click)="$event.stopPropagation()">
+    <header class="modal-header">
+      <div>
+        <p class="eyebrow">Master setup</p>
+        <h2 id="type-modal-title">
+          {{ typeModalMode === 'view' ? 'View master type' : (typeModalMode === 'edit' ? 'Edit master type' : 'New master type') }}
+        </h2>
+      </div>
+      <button class="icon-button" type="button" aria-label="Close" (click)="closeTypeModal()" [disabled]="isSavingType">
+        <span class="material-icons" aria-hidden="true">close</span>
+      </button>
+    </header>
+    <form [formGroup]="typeForm" (ngSubmit)="saveMasterType()">
+      <div class="modal-body">
+        <label class="form-field">
+          <span>Type name <b>*</b></span>
+          <input type="text" formControlName="master_type_name" maxlength="100"
+            placeholder="e.g. Manufacturer Type" [readonly]="isTypeNameReadOnly">
+          <small *ngIf="typeForm.get('master_type_name')?.touched && typeForm.get('master_type_name')?.hasError('required')">
+            Enter a master type name.
+          </small>
+        </label>
+        <label class="form-field">
+          <span>Description</span>
+          <textarea formControlName="master_type_description" maxlength="255" rows="3"
+            placeholder="Optional description"></textarea>
+        </label>
+      </div>
+      <footer class="modal-footer">
+        <button class="button button-secondary" type="button" (click)="closeTypeModal()" [disabled]="isSavingType">
+          {{ typeModalMode === 'view' ? 'Close' : 'Cancel' }}
+        </button>
+        <button *ngIf="typeModalMode !== 'view'" class="button button-primary" type="submit"
+          [disabled]="typeForm.invalid || isSavingType">
+          <span class="material-icons" aria-hidden="true">{{ isSavingType ? 'hourglass_top' : 'save' }}</span>
+          {{ isSavingType ? 'Saving...' : (typeModalMode === 'edit' ? 'Save changes' : 'Create master type') }}
+        </button>
+      </footer>
+    </form>
+  </section>
+</div>
+
+<div *ngIf="showItemModal" class="modal-backdrop" (click)="onModalBackdropClick($event, 'item')">
+  <section class="master-modal" role="dialog" aria-modal="true" aria-labelledby="item-modal-title"
+    (click)="$event.stopPropagation()">
+    <header class="modal-header">
+      <div>
+        <p class="eyebrow">{{ selectedMasterType?.master_type_name }}</p>
+        <h2 id="item-modal-title">
+          {{ itemModalMode === 'view' ? 'View dropdown value' : (itemModalMode === 'edit' ? 'Edit dropdown value' : 'Add dropdown value') }}
+        </h2>
+      </div>
+      <button class="icon-button" type="button" aria-label="Close" (click)="closeItemModal()" [disabled]="isSavingItem">
+        <span class="material-icons" aria-hidden="true">close</span>
+      </button>
+    </header>
+    <form [formGroup]="itemForm" (ngSubmit)="saveMasterItem()">
+      <div class="modal-body">
+        <label class="form-field">
+          <span>Value name <b>*</b></span>
+          <input type="text" formControlName="master_name" maxlength="100"
+            placeholder="e.g. Food Manufacturer">
+        </label>
+        <label class="form-field">
+          <span>Code <b>*</b></span>
+          <input type="text" formControlName="master_code" maxlength="50" placeholder="e.g. FOOD-MFR">
+        </label>
+        <label *ngIf="isStateMasterType" class="form-field">
+          <span>Country <b>*</b></span>
+          <select formControlName="parent_master_id">
+            <option [ngValue]="null">Select a country</option>
+            <option *ngFor="let country of countryMasterItems" [ngValue]="country.master_id">
+              {{ country.master_name }}
+            </option>
+          </select>
+          <small *ngIf="countryMasterItems.length === 0">
+            Add active Country values before creating states.
+          </small>
+        </label>
+        <label class="form-field">
+          <span>Description</span>
+          <textarea formControlName="master_description" maxlength="255" rows="3"
+            placeholder="Optional description"></textarea>
+        </label>
+      </div>
+      <footer class="modal-footer">
+        <button class="button button-secondary" type="button" (click)="closeItemModal()" [disabled]="isSavingItem">
+          {{ itemModalMode === 'view' ? 'Close' : 'Cancel' }}
+        </button>
+        <button *ngIf="itemModalMode !== 'view'" class="button button-primary" type="submit"
+          [disabled]="itemForm.invalid || isSavingItem">
+          <span class="material-icons" aria-hidden="true">{{ isSavingItem ? 'hourglass_top' : 'add' }}</span>
+          {{ isSavingItem ? 'Saving...' : (itemModalMode === 'edit' ? 'Save changes' : 'Add dropdown value') }}
+        </button>
+      </footer>
+    </form>
+  </section>
+</div>
+
+<div *ngIf="showDeleteConfirmation" class="confirm-backdrop" (click)="cancelDelete()">
+  <section class="confirmation-dialog" role="alertdialog" aria-modal="true"
+    aria-labelledby="delete-master-title" aria-describedby="delete-master-description"
+    (click)="$event.stopPropagation()">
+    <div class="confirmation-icon">
+      <span class="material-icons" aria-hidden="true">delete_outline</span>
+    </div>
+    <h2 id="delete-master-title">
+      Delete {{ pendingDelete?.kind === 'type' ? 'master type' : 'master value' }}?
+    </h2>
+    <p id="delete-master-description">
+      <strong>{{ pendingDelete?.name }}</strong> will be removed from Master Data.
+      This action may be blocked if the record is still in use.
+    </p>
+    <footer class="confirmation-actions">
+      <button class="button button-secondary" type="button" (click)="cancelDelete()" [disabled]="isDeleting">
+        Cancel
+      </button>
+      <button class="button button-danger" type="button" (click)="confirmDelete()" [disabled]="isDeleting">
+        {{ isDeleting ? 'Deleting...' : 'Delete' }}
+      </button>
+    </footer>
+  </section>
+</div>

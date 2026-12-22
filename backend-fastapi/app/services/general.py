@@ -1,19 +1,32 @@
 from sqlalchemy.orm import Session
 from datetime import datetime
 
-from app.databasemodels.general import (TCountries,TStates,TTaxRegistrationTypes,TCapacityUnits,TIndustryTypes)
+from app.databasemodels.general import (TTaxRegistrationTypes,TCapacityUnits,TIndustryTypes)
+from app.db_models import TMasters, TMasterTypes
 
 def get_all_countries(db: Session):
     try:
-        countries_list = (db.query(TCountries).filter(TCountries.is_deleted == False).order_by(TCountries.country_id).all())
+        countries_list = (
+            db.query(TMasters)
+            .join(TMasterTypes, TMasterTypes.master_type_id == TMasters.master_type_id)
+            .filter(
+                TMasterTypes.master_type_name.ilike("Country"),
+                TMasterTypes.is_active.is_(True),
+                TMasterTypes.is_deleted.is_(False),
+                TMasters.is_active.is_(True),
+                TMasters.is_deleted.is_(False),
+            )
+            .order_by(TMasters.master_name.asc())
+            .all()
+        )
         return {
             "status":  True,
             "data" : [
                 {
-                    "country_id" : c.country_id,
-                    "country_name" : c.country_name
+                    "country_id": country.master_id,
+                    "country_name": country.master_name,
                 }
-                for c in countries_list
+                for country in countries_list
             ]
         }
 
@@ -23,17 +36,30 @@ def get_all_countries(db: Session):
             "message" : str(e)
         }
 
-def get_all_states(db: Session):
+def get_all_states(country_id: int, db: Session):
     try:
-        states_list = (db.query(TStates).filter(TStates.is_deleted == False).order_by(TStates.state_id).all())
+        states_list = (
+            db.query(TMasters)
+            .join(TMasterTypes, TMasterTypes.master_type_id == TMasters.master_type_id)
+            .filter(
+                TMasterTypes.master_type_name.ilike("State"),
+                TMasterTypes.is_active.is_(True),
+                TMasterTypes.is_deleted.is_(False),
+                TMasters.parent_master_id == country_id,
+                TMasters.is_active.is_(True),
+                TMasters.is_deleted.is_(False),
+            )
+            .order_by(TMasters.master_name.asc())
+            .all()
+        )
         return {
             "status" : True,
             "data" : [
                 {
-                    "state_id" : s.state_id,
-                    "state_name" : s.state_name
+                    "state_id": state.master_id,
+                    "state_name": state.master_name,
                 }
-                for s in states_list
+                for state in states_list
             ]
         }
     except Exception as e:

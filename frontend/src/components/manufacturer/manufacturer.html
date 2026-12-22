@@ -400,14 +400,20 @@
             <div class="form-row">
               <div class="form-group">
                 <label>State</label>
-                <select class="form-control" formControlName="state" [disabled]="viewMode === 'view'">
+                <select class="form-control" formControlName="state" [disabled]="viewMode === 'view' || isLoadingStates || !manufacturerForm.get('address.country')?.value">
                   <option value="">Select State</option>
                   <option *ngFor="let state of states" [value]="state.state_id">{{ state.state_name }}</option>
                 </select>
+                <small *ngIf="isLoadingStates">Loading states...</small>
+                <small *ngIf="hasLoadedStates && states.length === 0">
+                  No State values are configured for this Country. Add them under Master Data &gt; State.
+                </small>
               </div>
               <div class="form-group">
                 <label>Country</label>
-                <select class="form-control" formControlName="country" [disabled]="viewMode === 'view'">
+                <select class="form-control" formControlName="country" [disabled]="viewMode === 'view'"
+                        (change)="onCountryChange($event)">
+                  <option value="">Select Country</option>
                   <option *ngFor="let country of countries" [value]="country.country_id">{{ country.country_name }}</option>
                 </select>
               </div>

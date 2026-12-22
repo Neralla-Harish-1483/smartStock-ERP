@@ -49,6 +49,8 @@ export class Manufacturer implements OnInit {
   
   // Loading states for dropdowns
   isLoadingDropdowns: boolean = false;
+  isLoadingStates = false;
+  hasLoadedStates = false;
   isLoadingSubCategories: boolean = false;
   
   // Brand management
@@ -289,22 +291,6 @@ export class Manufacturer implements OnInit {
       }
     });
 
-    // Load states
-    this.manufacturerService.getstates().subscribe({
-      next: (res: any) => {
-        console.log('✅ States loaded:', res);
-        if (res.status && res.data) {
-          this.states = res.data;
-        }
-        this.cdr.detectChanges();
-      },
-      error: (err) => {
-        console.error('❌ Error loading states:', err);
-        this.snackBar.open("Error loading states", "Ok", { duration: 2000 });
-        this.cdr.detectChanges();
-      }
-    });
-
     // Load tax registration types
     this.manufacturerService.gettaxregistrationtypes().subscribe({
       next: (res: any) => {
@@ -334,6 +320,46 @@ export class Manufacturer implements OnInit {
       error: (err) => {
         console.error('❌ Error loading brand categories:', err);
         this.snackBar.open("Error loading brand categories", "Ok", { duration: 2000 });
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  onCountryChange(event: Event): void {
+    const countryId = this.parseId((event.target as HTMLSelectElement).value);
+    this.manufacturerForm.get('address.state')?.setValue('');
+    this.states = [];
+    this.hasLoadedStates = false;
+    if (countryId > 0) {
+      this.loadStatesForCountry(countryId);
+    }
+  }
+
+  private loadStatesForCountry(countryId: number, onLoaded?: () => void, onError?: () => void): void {
+    this.isLoadingStates = true;
+    this.hasLoadedStates = false;
+    this.states = [];
+    this.manufacturerService.getstates(countryId).subscribe({
+      next: (res: any) => {
+        if (!res.status || !Array.isArray(res.data)) {
+          this.isLoadingStates = false;
+          this.snackBar.open(res.message || 'Could not load states.', 'Close', { duration: 3000 });
+          onError?.();
+          this.cdr.detectChanges();
+          return;
+        }
+        this.states = res.data;
+        this.isLoadingStates = false;
+        this.hasLoadedStates = true;
+        onLoaded?.();
+        this.cdr.detectChanges();
+      },
+      error: (err: any) => {
+        console.error('❌ Error loading states:', err);
+        this.isLoadingStates = false;
+        this.hasLoadedStates = false;
+        this.snackBar.open('Error loading states. Please try again.', 'Close', { duration: 3000 });
+        onError?.();
         this.cdr.detectChanges();
       }
     });
@@ -568,10 +594,17 @@ export class Manufacturer implements OnInit {
             this.manufacturers[index] = manufacturer;
           }
           
-          this.patchForm(manufacturer);
-          
-          this.isLoading = false;
-          this.cdr.detectChanges();
+          const countryId = Number(res.data.country_id) || this.getCountryIdByName(manufacturer.address.country);
+          const patchManufacturer = () => {
+            this.patchForm(manufacturer, Number(res.data.country_id), Number(res.data.state_id));
+            this.isLoading = false;
+            this.cdr.detectChanges();
+          };
+          if (countryId > 0) {
+            this.loadStatesForCountry(countryId, patchManufacturer, patchManufacturer);
+          } else {
+            patchManufacturer();
+          }
         } else {
           this.snackBar.open('Failed to load manufacturer details', 'Close', { duration: 3000 });
           this.isLoading = false;
@@ -837,12 +870,12 @@ export class Manufacturer implements OnInit {
     this.manufacturerForm.disable();
   }
 
-  patchForm(manufacturer: IManufacturer): void {
+  patchForm(manufacturer: IManufacturer, countryIdFromApi?: number, stateIdFromApi?: number): void {
     console.log('🔄 Patching form with manufacturer data:', manufacturer);
     
     const manufacturerTypeId = this.getManufacturerTypeIdByName(manufacturer.basicDetails.manufacturerType);
-    const stateId = this.getStateIdByName(manufacturer.address.state);
-    const countryId = this.getCountryIdByName(manufacturer.address.country);
+    const stateId = stateIdFromApi || this.getStateIdByName(manufacturer.address.state);
+    const countryId = countryIdFromApi || this.getCountryIdByName(manufacturer.address.country);
     const taxRegistrationTypeId = this.getTaxRegistrationTypeIdByName(manufacturer.legalTax.taxRegistrationType);
     const industryTypeId = this.getIndustryTypeIdByName(manufacturer.manufacturing.industryType);
     const capacityUnitId = this.getCapacityUnitIdByName(manufacturer.manufacturing.capacityUnit);

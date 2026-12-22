@@ -533,6 +533,79 @@ class TDesignations(Base):
         onupdate=func.now()
     )
 
+
+class TMasterTypes(Base):
+    __tablename__ = "t_mastertypes"
+
+    master_type_id = Column(Integer, primary_key=True, index=True)
+    master_type_name = Column(String(100), unique=True, nullable=False)
+    master_type_description = Column(String(255))
+    is_active = Column(Boolean, nullable=False, default=True)
+    is_deleted = Column(Boolean, nullable=False, default=False)
+    created_by = Column(Integer)
+    created_date = Column(DateTime(timezone=True), server_default=func.now())
+    modified_by = Column(Integer)
+    modified_date = Column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
+
+    items = relationship("TMasters", back_populates="master_type")
+
+
+class TMasters(Base):
+    __tablename__ = "t_masters"
+    __table_args__ = (
+        UniqueConstraint("master_type_id", "master_name", name="uq_masters_type_name"),
+        UniqueConstraint("master_type_id", "master_code", name="uq_masters_type_code"),
+    )
+
+    master_id = Column(Integer, primary_key=True, index=True)
+    master_type_id = Column(
+        Integer,
+        ForeignKey("t_mastertypes.master_type_id"),
+        nullable=False,
+        index=True,
+    )
+    parent_master_id = Column(
+        Integer,
+        ForeignKey("t_masters.master_id"),
+        nullable=True,
+        index=True,
+    )
+    master_name = Column(String(100), nullable=False)
+    master_code = Column(String(50), nullable=False)
+    master_description = Column(String(255))
+    is_active = Column(Boolean, nullable=False, default=True)
+    is_deleted = Column(Boolean, nullable=False, default=False)
+    created_by = Column(Integer)
+    created_date = Column(DateTime(timezone=True), server_default=func.now())
+    modified_by = Column(Integer)
+    modified_date = Column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
+
+    master_type = relationship("TMasterTypes", back_populates="items")
+    parent_master = relationship(
+        "TMasters",
+        remote_side=[master_id],
+        back_populates="child_masters",
+        foreign_keys=[parent_master_id],
+    )
+    child_masters = relationship(
+        "TMasters",
+        back_populates="parent_master",
+        foreign_keys=[parent_master_id],
+    )
+    manufacturers = relationship(
+        "TManufacturers",
+        back_populates="manufacturer_type",
+        foreign_keys="TManufacturers.manufacturer_type_id",
+    )
+
 class TStores(Base):
 
     __tablename__ = "t_stores"
