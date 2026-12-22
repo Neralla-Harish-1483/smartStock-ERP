@@ -18,6 +18,8 @@ from app.routes.onboard_routes import router as onboard_router
 from app.routes.products_routes import router as products_router
 from app.routes.suppliers_routes import router as supplier_router
 from app.routes.manufacturer_routes import router as manufacturer_router
+from app.routes.departments import router as departments_router
+from app.routes.designations import router as designations_router
 from app.routes.master_routes import router as master_router
 from app.services.master_service import migrate_manufacturer_types_to_masters
 
@@ -53,4 +55,6 @@ app.include_router(onboard_router)
 app.include_router(products_router)
 app.include_router(supplier_router)
 app.include_router(manufacturer_router)
+app.include_router(departments_router)
+app.include_router(designations_router)
 app.include_router(master_router)

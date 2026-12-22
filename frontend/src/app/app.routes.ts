@@ -14,6 +14,8 @@ import { Purchaseout } from '../components/purchaseout/purchaseout';
 import { Landingpage } from '../components/landingpage/landingpage';
 import { Approvals } from '../components/approvals/approvals';
 import { Manufacturer } from '../components/manufacturer/manufacturer';
+import { Departments } from '../components/departments/departments';
+import { Designations } from '../components/designations/designations';
 import { Master } from '../components/master/master';
 
 export const routes: Routes = [
@@ -36,6 +38,8 @@ export const routes: Routes = [
             {path: 'landingpage',component:Landingpage},
             {path: 'approvals', component: Approvals},
             {path: 'manufacturer', component:Manufacturer},
+            {path: 'departments', component: Departments},
+            {path: 'designations', component: Designations},
             {path: 'master', component: Master}
         ]
     }

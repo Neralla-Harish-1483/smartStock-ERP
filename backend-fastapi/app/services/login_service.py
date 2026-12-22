@@ -10,9 +10,7 @@ from app.models.loginModels.login import (
     ResetRequest
 )
 
-from app.utils.password import generate_password
 from app.utils.mail import (
-    send_master_password,
     send_password_reset_confirmation
 )
 
@@ -55,34 +53,10 @@ def check_email_service(
 
         # Master Login
         if user.role_id == 1:
-
-            temporary_password = generate_password()
-
-            print("Temporary Password :", temporary_password)
-
-            hashed_password = hash_password(
-                temporary_password
-            )
-
-            print("Hash Password :", hashed_password)
-
-            user.password = hashed_password
-
-            db.add(user)
-            db.commit()
-            db.refresh(user)
-
-            print("Password Updated Successfully")
-
-            send_master_password(
-                user.username,
-                temporary_password
-            )
-
             return {
                 "status": True,
                 "isMaster": True,
-                "message": "Temporary password sent successfully"
+                "message": "Master account"
             }
 
         return {

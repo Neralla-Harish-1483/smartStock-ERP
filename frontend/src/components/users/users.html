@@ -127,7 +127,7 @@
                 {{ getRoleName(user.role_id) }}
               </span>
             </td>
-            <td>{{ user.department || '-' }}</td>
+            <td>{{ getDepartmentName(user) }}</td>
             <td>
               <span class="status-badge" [class.active]="user.status">
                 {{ getStatusLabel(user.status) }}

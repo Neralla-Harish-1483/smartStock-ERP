@@ -4,16 +4,11 @@ import ssl
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from dotenv import load_dotenv
-from app.db_models import TUsers
 
-loaded = load_dotenv()
+load_dotenv()
 
 EMAIL = os.getenv("EMAIL_ADDRESS")
 PASSWORD = os.getenv("EMAIL_PASSWORD")
-
-print("ENV Loaded :", loaded)
-print("EMAIL :", os.getenv("EMAIL_ADDRESS"))
-print("PASSWORD :", os.getenv("EMAIL_PASSWORD"))
 
 
 def send_email(to_email: str, subject: str, html_content: str, plain_content: str = None):
@@ -58,9 +53,6 @@ def send_master_password(receiver, password):
     """
     Send master user temporary password
     """
-    print("Receiver :", receiver)
-    print("EMAIL :", EMAIL)
-    print("PASSWORD :", PASSWORD)
 
     subject = "🔐 SmartStock ERP - Temporary Password"
 

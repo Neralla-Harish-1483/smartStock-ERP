@@ -108,7 +108,7 @@ export class Login {
         
         console.log('Email check response:', res);
         
-        if (res.isMaster) {
+        if (res.status && res.isMaster) {
           // This is a master account
           this.isMasterAccount.set(true);
           this.emailValid.set(true); // Mark as valid for login
