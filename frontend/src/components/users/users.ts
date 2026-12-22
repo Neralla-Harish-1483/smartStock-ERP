@@ -25,8 +25,10 @@ export interface User {
   password?: string;
   role_id: number;
   role_name?: string;
-  designation: string;
-  department: string;
+  designation_id?: number | null;
+  department_id?: number | null;
+  designation: number | string | null;
+  department: number | string | null;
   parent_user: number | null;
   parent_user_name?: string;
   profile_image: string | null;
@@ -116,6 +118,7 @@ export class Users implements OnInit, AfterViewInit {
     this.loadRoles();
     this.loadUsers();
     this.loadReportingUsers(); // ✅ Load reporting users separately
+    this.loadOrganizationOptions();
   }
 
   getCurrentUser(): any {
@@ -385,6 +388,7 @@ export class Users implements OnInit, AfterViewInit {
   }
 
   openCreationApis(){
+    this.loadOrganizationOptions();
     this.userService.genuniqueemployeecode().subscribe({
       next: (res: any) => {
         if (res.status) {
@@ -409,49 +413,42 @@ export class Users implements OnInit, AfterViewInit {
         this.snackBar.open("Error Processing Request", "Ok", { duration: 2000 });
       }
     });
-    this.userService.getdepartments().subscribe({
-      next:(res:any)=>{
-        if(res.status){
-          this.departments = res.data;
-        }
-      },
-      error:()=>{
-        this.snackBar.open("Error Processing Request","Ok",{duration:2000})
-      }
-    })
-    this.userService.getdesignations().subscribe({
-      next:(res:any)=>{
-        if(res.status){
-          this.designations = res.data
-        }
-      },
-      error:()=>{
-        this.snackBar.open("Error Processing Request","Ok",{duration:2000})
-      }
-    })
   }
 
-  editapis(){
+  loadOrganizationOptions(): void {
     this.userService.getdepartments().subscribe({
-      next:(res:any)=>{
-        if(res.status){
+      next: (res: any) => {
+        if (res.status && res.data) {
           this.departments = res.data;
+          this.cdr.detectChanges();
         }
       },
-      error:()=>{
-        this.snackBar.open("Error Processing Request","Ok",{duration:2000})
+      error: () => {
+        this.snackBar.open('Error loading departments.', 'Close', { duration: 3000 });
       }
-    })
+    });
     this.userService.getdesignations().subscribe({
-      next:(res:any)=>{
-        if(res.status){
-          this.designations = res.data
+      next: (res: any) => {
+        if (res.status && res.data) {
+          this.designations = res.data;
+          this.cdr.detectChanges();
         }
       },
-      error:()=>{
-        this.snackBar.open("Error Processing Request","Ok",{duration:2000})
+      error: () => {
+        this.snackBar.open('Error loading designations.', 'Close', { duration: 3000 });
       }
-    })
+    });
+  }
+
+  getDepartmentName(user: User): string {
+    const value = user.department_id ?? user.department;
+    if (value === null || value === undefined || value === '') {
+      return '-';
+    }
+    if (typeof value === 'string' && !/^\d+$/.test(value)) {
+      return value;
+    }
+    return this.departments.find(department => department.department_id === Number(value))?.department_name || '-';
   }
 
   /**
@@ -474,12 +471,14 @@ export class Users implements OnInit, AfterViewInit {
    * Edit user
    */
   editUser(user: User): void {
-    this.editapis()
+    this.loadOrganizationOptions();
     this.isEditMode = true;
     this.isViewMode = false;
     this.activeTab = 'basic';
     this.userForm.patchValue({
       ...user,
+      department: user.department_id ?? user.department ?? '',
+      designation: user.designation_id ?? user.designation ?? '',
       password: '',
       confirmPassword: ''
     });
@@ -512,31 +511,41 @@ export class Users implements OnInit, AfterViewInit {
    * Toggle user status
    */
   toggleUserStatus(user: User): void {
-    user.status = !user.status;
-    const currentUser = this.getCurrentUser()
-    const payload = {
-      "userid" : user.userid,
-      "status" : user.status,
-      "modified_by" : currentUser.userid
+    const currentUser = this.getCurrentUser();
+    if (user.userid == null || currentUser?.userid == null) {
+      this.snackBar.open('Unable to update status: user information is missing.', 'Close', { duration: 3000 });
+      return;
     }
+
+    const newStatus = !user.status;
+    const payload = {
+      userid: user.userid,
+      status: newStatus,
+      modified_by: currentUser.userid,
+    };
     this.userService.toggleUserStatus(payload).subscribe({
       next: (res: any) => {
         if (res.status) {
+          user.status = newStatus;
           this.snackBar.open(
-            `User ${user.status ? 'activated' : 'deactivated'} successfully`,
+            `User ${newStatus ? 'activated' : 'deactivated'} successfully`,
             'Close',
             { duration: 3000 }
           );
           this.updateStats();
           this.applyFilter();
         } else {
-          user.status = !user.status;
           this.snackBar.open(res.message || 'Failed to update status', 'Close', { duration: 3000 });
         }
       },
-      error: () => {
-        user.status = !user.status;
-        this.snackBar.open('Error updating user status. Please try again.', 'Close', { duration: 3000 });
+      error: (error: any) => {
+        const detail = error?.error?.detail;
+        const message = Array.isArray(detail)
+          ? detail.map((item: any) => item.msg).filter(Boolean).join('; ')
+          : typeof detail === 'string'
+            ? detail
+            : 'Error updating user status. Please try again.';
+        this.snackBar.open(message, 'Close', { duration: 5000 });
       }
     });
   }
@@ -590,9 +599,17 @@ export class Users implements OnInit, AfterViewInit {
     }
 
     this.isSaving = true;
-    const formData = this.userForm.value;
+    const formData = this.userForm.getRawValue();
     
     delete formData.confirmPassword;
+
+    for (const field of ['department', 'designation', 'parent_user'] as const) {
+      if (formData[field] === '' || formData[field] === null) {
+        formData[field] = null;
+      } else {
+        formData[field] = Number(formData[field]);
+      }
+    }
 
     if (!this.isEditMode && !formData.password) {
       formData.password = this.generatePassword();
@@ -631,9 +648,15 @@ export class Users implements OnInit, AfterViewInit {
           this.snackBar.open(res.message || 'Operation failed', 'Close', { duration: 3000 });
         }
       },
-      error: () => {
+      error: (error: any) => {
         this.isSaving = false;
-        this.snackBar.open('Error saving user. Please try again.', 'Close', { duration: 3000 });
+        const detail = error?.error?.detail;
+        const message = Array.isArray(detail)
+          ? detail.map((item: any) => item.msg).filter(Boolean).join('; ')
+          : typeof detail === 'string'
+            ? detail
+            : 'Error saving user. Please try again.';
+        this.snackBar.open(message, 'Close', { duration: 5000 });
       }
     });
   }

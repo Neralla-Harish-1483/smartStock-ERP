@@ -1,0 +1,231 @@
+<main class="designations-page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Administration</p>
+      <h1><span class="material-icons" aria-hidden="true">badge</span> Designations</h1>
+      <p class="subtitle">Define job titles and maintain your organization's designation list.</p>
+    </div>
+    <div class="header-actions">
+      <button class="button button-secondary" type="button" (click)="loadDesignations()" [disabled]="isLoading || isRefreshing">
+        <span class="material-icons" [class.spinning]="isRefreshing" aria-hidden="true">refresh</span>
+        {{ isRefreshing ? 'Refreshing...' : 'Refresh' }}
+      </button>
+      <button class="button button-primary" type="button" (click)="openCreateModal()">
+        <span class="material-icons" aria-hidden="true">add</span>
+        Add designation
+      </button>
+    </div>
+  </header>
+
+  <section class="stats-grid" aria-label="Designation summary">
+    <article class="stat-card">
+      <span class="stat-icon total-icon material-icons" aria-hidden="true">badge</span>
+      <div><strong>{{ designations.length }}</strong><span>Total designations</span></div>
+    </article>
+    <article class="stat-card">
+      <span class="stat-icon active-icon material-icons" aria-hidden="true">check_circle</span>
+      <div><strong>{{ activeDesignationCount }}</strong><span>Active</span></div>
+    </article>
+    <article class="stat-card">
+      <span class="stat-icon inactive-icon material-icons" aria-hidden="true">pause_circle</span>
+      <div><strong>{{ inactiveDesignationCount }}</strong><span>Inactive</span></div>
+    </article>
+  </section>
+
+  <section class="designations-panel">
+    <div class="panel-toolbar">
+      <div>
+        <h2>Designation directory</h2>
+        <p>Browse the job titles available when managing users.</p>
+      </div>
+      <label class="search-field">
+        <span class="material-icons" aria-hidden="true">search</span>
+        <input
+          type="search"
+          aria-label="Search designations"
+          placeholder="Search designations"
+          [(ngModel)]="searchTerm"
+        >
+      </label>
+    </div>
+
+    <div *ngIf="isLoading" class="loading-state" role="status">
+      <span class="material-icons spinning" aria-hidden="true">refresh</span>
+      Loading designations...
+    </div>
+
+    <div *ngIf="!isLoading && filteredDesignations.length > 0" class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Designation</th>
+            <th>Code</th>
+            <th>Description</th>
+            <th>Status</th>
+            <th class="actions-header">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let designation of filteredDesignations">
+            <td class="designation-name">{{ designation.designation_name }}</td>
+            <td><span class="code-badge">{{ designation.designation_code }}</span></td>
+            <td class="description-cell">{{ designation.designation_description || '-' }}</td>
+            <td>
+              <span class="status-badge" [class.status-inactive]="!designation.is_active">
+                <span class="status-dot"></span>
+                {{ designation.is_active ? 'Active' : 'Inactive' }}
+              </span>
+            </td>
+            <td class="row-actions">
+              <button type="button" class="row-action" title="View designation" aria-label="View designation"
+                (click)="openViewModal(designation)">
+                <span class="material-icons" aria-hidden="true">visibility</span>
+              </button>
+              <button type="button" class="row-action" title="Edit designation" aria-label="Edit designation"
+                (click)="openEditModal(designation)">
+                <span class="material-icons" aria-hidden="true">edit</span>
+              </button>
+              <button type="button" class="row-action row-action-delete" title="Delete designation" aria-label="Delete designation"
+                [disabled]="isDeleting" (click)="requestDeleteDesignation(designation)">
+                <span class="material-icons" aria-hidden="true">delete</span>
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div *ngIf="!isLoading && filteredDesignations.length === 0" class="empty-state">
+      <span class="material-icons" aria-hidden="true">badge</span>
+      <h3>{{ searchTerm ? 'No matching designations' : 'No designations yet' }}</h3>
+      <p>{{ searchTerm ? 'Try another search term.' : 'Add your first designation to get started.' }}</p>
+      <button *ngIf="!searchTerm" class="button button-primary" type="button" (click)="openCreateModal()">
+        <span class="material-icons" aria-hidden="true">add</span>
+        Add designation
+      </button>
+    </div>
+  </section>
+</main>
+
+<div *ngIf="showModal" class="modal-backdrop" (click)="onBackdropClick($event)">
+  <section
+    class="designation-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="designation-modal-title"
+    (click)="$event.stopPropagation()"
+  >
+    <header class="modal-header">
+      <div>
+        <p class="eyebrow">{{ modalMode === 'view' ? 'Designation details' : 'Designation setup' }}</p>
+        <h2 id="designation-modal-title">
+          {{ modalMode === 'view' ? 'View designation' : (modalMode === 'edit' ? 'Edit designation' : 'Add designation') }}
+        </h2>
+      </div>
+      <button class="icon-button" type="button" aria-label="Close" (click)="closeModal()" [disabled]="isSaving">
+        <span class="material-icons" aria-hidden="true">close</span>
+      </button>
+    </header>
+
+    <form [formGroup]="designationForm" (ngSubmit)="saveDesignation()">
+      <div class="modal-body">
+        <label class="form-field">
+          <span>Designation name <b>*</b></span>
+          <input
+            type="text"
+            formControlName="designation_name"
+            maxlength="100"
+            placeholder="e.g. Inventory Manager"
+            autocomplete="off"
+          >
+          <small *ngIf="designationForm.get('designation_name')?.touched && designationForm.get('designation_name')?.hasError('required')">
+            Enter a designation name.
+          </small>
+          <small *ngIf="designationForm.get('designation_name')?.touched && designationForm.get('designation_name')?.hasError('maxlength')">
+            Designation names can be at most 100 characters.
+          </small>
+        </label>
+
+        <label class="form-field">
+          <span>Designation code <b>*</b></span>
+          <input
+            type="text"
+            formControlName="designation_code"
+            maxlength="20"
+            placeholder="e.g. INV-MGR"
+            autocomplete="off"
+          >
+          <small *ngIf="designationForm.get('designation_code')?.touched && designationForm.get('designation_code')?.hasError('required')">
+            Enter a designation code.
+          </small>
+          <small *ngIf="designationForm.get('designation_code')?.touched && designationForm.get('designation_code')?.hasError('pattern')">
+            Use letters, numbers, hyphens, or underscores.
+          </small>
+          <small *ngIf="designationForm.get('designation_code')?.touched && designationForm.get('designation_code')?.hasError('maxlength')">
+            Designation codes can be at most 20 characters.
+          </small>
+        </label>
+
+        <label class="form-field">
+          <span>Description</span>
+          <textarea
+            rows="3"
+            maxlength="255"
+            formControlName="designation_description"
+            placeholder="Add a short description (optional)"
+          ></textarea>
+          <small class="field-hint">Up to 255 characters.</small>
+        </label>
+
+        <label class="form-field">
+          <span>Status</span>
+          <select formControlName="is_active">
+            <option [ngValue]="true">Active</option>
+            <option [ngValue]="false">Inactive</option>
+          </select>
+        </label>
+      </div>
+
+      <footer class="modal-footer">
+        <button class="button button-secondary" type="button" (click)="closeModal()" [disabled]="isSaving">
+          {{ modalMode === 'view' ? 'Close' : 'Cancel' }}
+        </button>
+        <button *ngIf="modalMode !== 'view'" class="button button-primary" type="submit" [disabled]="designationForm.invalid || isSaving">
+          <span class="material-icons" aria-hidden="true">{{ isSaving ? 'hourglass_top' : 'save' }}</span>
+          {{ isSaving ? 'Saving...' : 'Save designation' }}
+        </button>
+      </footer>
+    </form>
+  </section>
+</div>
+
+<div
+  *ngIf="showDeleteConfirmation"
+  class="confirm-backdrop"
+  (click)="cancelDeleteDesignation()"
+>
+  <section
+    class="confirmation-dialog"
+    role="alertdialog"
+    aria-modal="true"
+    aria-labelledby="delete-designation-title"
+    aria-describedby="delete-designation-description"
+    (click)="$event.stopPropagation()"
+  >
+    <div class="confirmation-icon">
+      <span class="material-icons" aria-hidden="true">delete_outline</span>
+    </div>
+    <h2 id="delete-designation-title">Delete designation?</h2>
+    <p id="delete-designation-description">
+      <strong>{{ pendingDeleteDesignation?.designation_name }}</strong> will be removed from the designation directory.
+    </p>
+    <footer class="confirmation-actions">
+      <button class="button button-secondary" type="button" (click)="cancelDeleteDesignation()" [disabled]="isDeleting">
+        Cancel
+      </button>
+      <button class="button button-danger" type="button" (click)="deleteDesignation()" [disabled]="isDeleting">
+        {{ isDeleting ? 'Deleting...' : 'Delete designation' }}
+      </button>
+    </footer>
+  </section>
+</div>

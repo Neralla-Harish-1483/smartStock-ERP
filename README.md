@@ -164,16 +164,10 @@ After activation, the terminal will look similar to:
 Run:
 
 ```bash
-uvicorn main:app --reload
+python -m uvicorn app.main:app --reload
 ```
 
-If your FastAPI application is located inside an `app` folder (for example, `backend-fastapi/app/main.py`), use:
-
-```bash
-uvicorn app.main:app --reload
-```
-
-Use the command that matches your project structure.
+Run this command from the `backend-fastapi` folder.
 
 ### API URL
 
@@ -186,6 +180,29 @@ http://localhost:8000
 ```text
 http://localhost:8000/docs
 ```
+
+On backend startup, SQLAlchemy creates any missing tables defined by the backend
+models in the `smartstock` PostgreSQL schema. The configured database must
+already exist, and the database user needs permission to create the schema and
+tables.
+
+The Master Data screen stores reusable dropdown lists in `t_mastertypes` and
+their linked options in `t_masters`. Use `/mastertypes` to list or create types
+and `/masters?master_type_id=<id>` to list options for a type; `POST /masters`
+adds an option to that type. The Manufacturer Type dropdown uses active items
+from the `Manufacturer Type` master, and manufacturer records reference those
+items through `t_manufacturers.manufacturer_type_id`.
+
+To create the initial master account and email it a generated temporary
+password, run this once from `backend-fastapi` after configuring the database
+and mail settings:
+
+```powershell
+python -m app.create_master_user nerallaharish18@gmail.com Harish Neralla
+```
+
+To email a fresh temporary password for an existing master account, append
+`--reset-existing` to the same command.
 
 ---
 

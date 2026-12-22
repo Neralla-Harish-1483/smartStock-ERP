@@ -1,0 +1,231 @@
+<main class="departments-page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Administration</p>
+      <h1><span class="material-icons" aria-hidden="true">business</span> Departments</h1>
+      <p class="subtitle">Organize teams and maintain department details.</p>
+    </div>
+    <div class="header-actions">
+      <button class="button button-secondary" type="button" (click)="loadDepartments()" [disabled]="isLoading || isRefreshing">
+        <span class="material-icons" [class.spinning]="isRefreshing" aria-hidden="true">refresh</span>
+        {{ isRefreshing ? 'Refreshing...' : 'Refresh' }}
+      </button>
+      <button class="button button-primary" type="button" (click)="openCreateModal()">
+        <span class="material-icons" aria-hidden="true">add</span>
+        Add department
+      </button>
+    </div>
+  </header>
+
+  <section class="stats-grid" aria-label="Department summary">
+    <article class="stat-card">
+      <span class="stat-icon total-icon material-icons" aria-hidden="true">domain</span>
+      <div><strong>{{ departments.length }}</strong><span>Total departments</span></div>
+    </article>
+    <article class="stat-card">
+      <span class="stat-icon active-icon material-icons" aria-hidden="true">check_circle</span>
+      <div><strong>{{ activeDepartmentCount }}</strong><span>Active</span></div>
+    </article>
+    <article class="stat-card">
+      <span class="stat-icon inactive-icon material-icons" aria-hidden="true">pause_circle</span>
+      <div><strong>{{ inactiveDepartmentCount }}</strong><span>Inactive</span></div>
+    </article>
+  </section>
+
+  <section class="departments-panel">
+    <div class="panel-toolbar">
+      <div>
+        <h2>Department directory</h2>
+        <p>View the departments configured for your organization.</p>
+      </div>
+      <label class="search-field">
+        <span class="material-icons" aria-hidden="true">search</span>
+        <input
+          type="search"
+          aria-label="Search departments"
+          placeholder="Search departments"
+          [(ngModel)]="searchTerm"
+        >
+      </label>
+    </div>
+
+    <div *ngIf="isLoading" class="loading-state" role="status">
+      <span class="material-icons spinning" aria-hidden="true">refresh</span>
+      Loading departments...
+    </div>
+
+    <div *ngIf="!isLoading && filteredDepartments.length > 0" class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Department</th>
+            <th>Code</th>
+            <th>Description</th>
+            <th>Status</th>
+            <th class="actions-header">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let department of filteredDepartments">
+            <td class="department-name">{{ department.department_name }}</td>
+            <td><span class="code-badge">{{ department.department_code }}</span></td>
+            <td class="description-cell">{{ department.department_description || '-' }}</td>
+            <td>
+              <span class="status-badge" [class.status-inactive]="!department.is_active">
+                <span class="status-dot"></span>
+                {{ department.is_active ? 'Active' : 'Inactive' }}
+              </span>
+            </td>
+            <td class="row-actions">
+              <button type="button" class="row-action" title="View department" aria-label="View department"
+                (click)="openViewModal(department)">
+                <span class="material-icons" aria-hidden="true">visibility</span>
+              </button>
+              <button type="button" class="row-action" title="Edit department" aria-label="Edit department"
+                (click)="openEditModal(department)">
+                <span class="material-icons" aria-hidden="true">edit</span>
+              </button>
+              <button type="button" class="row-action row-action-delete" title="Delete department" aria-label="Delete department"
+                [disabled]="isDeleting" (click)="requestDeleteDepartment(department)">
+                <span class="material-icons" aria-hidden="true">delete</span>
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div *ngIf="!isLoading && filteredDepartments.length === 0" class="empty-state">
+      <span class="material-icons" aria-hidden="true">domain_disabled</span>
+      <h3>{{ searchTerm ? 'No matching departments' : 'No departments yet' }}</h3>
+      <p>{{ searchTerm ? 'Try another search term.' : 'Add your first department to get started.' }}</p>
+      <button *ngIf="!searchTerm" class="button button-primary" type="button" (click)="openCreateModal()">
+        <span class="material-icons" aria-hidden="true">add</span>
+        Add department
+      </button>
+    </div>
+  </section>
+</main>
+
+<div *ngIf="showModal" class="modal-backdrop" (click)="onBackdropClick($event)">
+  <section
+    class="department-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="department-modal-title"
+    (click)="$event.stopPropagation()"
+  >
+    <header class="modal-header">
+      <div>
+        <p class="eyebrow">{{ modalMode === 'view' ? 'Department details' : 'Department setup' }}</p>
+        <h2 id="department-modal-title">
+          {{ modalMode === 'view' ? 'View department' : (modalMode === 'edit' ? 'Edit department' : 'Add department') }}
+        </h2>
+      </div>
+      <button class="icon-button" type="button" aria-label="Close" (click)="closeModal()" [disabled]="isSaving">
+        <span class="material-icons" aria-hidden="true">close</span>
+      </button>
+    </header>
+
+    <form [formGroup]="departmentForm" (ngSubmit)="saveDepartment()">
+      <div class="modal-body">
+        <label class="form-field">
+          <span>Department name <b>*</b></span>
+          <input
+            type="text"
+            formControlName="department_name"
+            maxlength="100"
+            placeholder="e.g. Finance"
+            autocomplete="off"
+          >
+          <small *ngIf="departmentForm.get('department_name')?.touched && departmentForm.get('department_name')?.hasError('required')">
+            Enter a department name.
+          </small>
+          <small *ngIf="departmentForm.get('department_name')?.touched && departmentForm.get('department_name')?.hasError('maxlength')">
+            Department names can be at most 100 characters.
+          </small>
+        </label>
+
+        <label class="form-field">
+          <span>Department code <b>*</b></span>
+          <input
+            type="text"
+            formControlName="department_code"
+            maxlength="20"
+            placeholder="e.g. FIN"
+            autocomplete="off"
+          >
+          <small *ngIf="departmentForm.get('department_code')?.touched && departmentForm.get('department_code')?.hasError('required')">
+            Enter a department code.
+          </small>
+          <small *ngIf="departmentForm.get('department_code')?.touched && departmentForm.get('department_code')?.hasError('pattern')">
+            Use letters, numbers, hyphens, or underscores.
+          </small>
+          <small *ngIf="departmentForm.get('department_code')?.touched && departmentForm.get('department_code')?.hasError('maxlength')">
+            Department codes can be at most 20 characters.
+          </small>
+        </label>
+
+        <label class="form-field">
+          <span>Description</span>
+          <textarea
+            rows="3"
+            maxlength="255"
+            formControlName="department_description"
+            placeholder="Add a short description (optional)"
+          ></textarea>
+          <small class="field-hint">Up to 255 characters.</small>
+        </label>
+
+        <label class="form-field">
+          <span>Status</span>
+          <select formControlName="is_active">
+            <option [ngValue]="true">Active</option>
+            <option [ngValue]="false">Inactive</option>
+          </select>
+        </label>
+      </div>
+
+      <footer class="modal-footer">
+        <button class="button button-secondary" type="button" (click)="closeModal()" [disabled]="isSaving">
+          {{ modalMode === 'view' ? 'Close' : 'Cancel' }}
+        </button>
+        <button *ngIf="modalMode !== 'view'" class="button button-primary" type="submit" [disabled]="departmentForm.invalid || isSaving">
+          <span class="material-icons" aria-hidden="true">{{ isSaving ? 'hourglass_top' : 'save' }}</span>
+          {{ isSaving ? 'Saving...' : 'Save department' }}
+        </button>
+      </footer>
+    </form>
+  </section>
+</div>
+
+<div
+  *ngIf="showDeleteConfirmation"
+  class="confirm-backdrop"
+  (click)="cancelDeleteDepartment()"
+>
+  <section
+    class="confirmation-dialog"
+    role="alertdialog"
+    aria-modal="true"
+    aria-labelledby="delete-department-title"
+    aria-describedby="delete-department-description"
+    (click)="$event.stopPropagation()"
+  >
+    <div class="confirmation-icon">
+      <span class="material-icons" aria-hidden="true">delete_outline</span>
+    </div>
+    <h2 id="delete-department-title">Delete department?</h2>
+    <p id="delete-department-description">
+      <strong>{{ pendingDeleteDepartment?.department_name }}</strong> will be removed from the department directory.
+    </p>
+    <footer class="confirmation-actions">
+      <button class="button button-secondary" type="button" (click)="cancelDeleteDepartment()" [disabled]="isDeleting">
+        Cancel
+      </button>
+      <button class="button button-danger" type="button" (click)="deleteDepartment()" [disabled]="isDeleting">
+        {{ isDeleting ? 'Deleting...' : 'Delete department' }}
+      </button>
+    </footer>
+  </section>
+</div>

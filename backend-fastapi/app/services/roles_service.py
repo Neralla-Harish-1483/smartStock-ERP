@@ -284,7 +284,7 @@ def get_active_roles(db: Session):
             .filter(
                 TRoles.is_active == True,
                 TRoles.is_deleted == False,
-                TRoles.role_id.notin_([1, 2, 3,5])   # Exclude these role IDs
+                # TRoles.role_id.notin_([1, 2, 3,5])   # Exclude these role IDs
             )
             .order_by(TRoles.role_id.asc())
             .all()
