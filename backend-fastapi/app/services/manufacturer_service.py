@@ -6,7 +6,6 @@ from app.utils.password import generate_password, hash_password
 from app.utils.mail import (send_manufacturer_credentials)
 from app.models.manufacturerModels.manufacturer_models import (ManufacturerCreateResponse,ManufacturerUpdateResponse,ManufacturerDeleteResponse,ManufacturerOnboardingRequest)
 from app.databasemodels.manufacturer import (TManufacturers,TBrands,TManufacturerHistory)
-from app.databasemodels.general import (TTaxRegistrationTypes,TIndustryTypes,TCapacityUnits)
 from app.db_models import (TApprovalStatus,TUsers,TMasters,TMasterTypes)
 
 
@@ -40,6 +39,50 @@ def _get_active_location_item(master_id: int, master_type_name: str, db: Session
         )
         .first()
     )
+
+
+def _get_master_item(
+    master_id: int | None,
+    master_type_name: str,
+    db: Session,
+    active_only: bool = False,
+):
+    query = (
+        db.query(TMasters)
+        .join(TMasterTypes, TMasterTypes.master_type_id == TMasters.master_type_id)
+        .filter(
+            TMasters.master_id == master_id,
+            func.lower(TMasterTypes.master_type_name) == master_type_name.lower(),
+        )
+    )
+    if active_only:
+        query = query.filter(
+            TMasters.is_active.is_(True),
+            TMasters.is_deleted.is_(False),
+            TMasterTypes.is_active.is_(True),
+            TMasterTypes.is_deleted.is_(False),
+        )
+    return query.first()
+
+
+def _validate_manufacturer_master_values(
+    request: ManufacturerCreateResponse | ManufacturerUpdateResponse,
+    db: Session,
+) -> str | None:
+    master_fields = (
+        ("tax_registration_type_id", "Tax Registration Type"),
+        ("industry_type_id", "Industry Type"),
+        ("capacity_unit_id", "Capacity Unit"),
+    )
+    for field_name, master_type_name in master_fields:
+        if not _get_master_item(
+            getattr(request, field_name),
+            master_type_name,
+            db,
+            active_only=True,
+        ):
+            return f"Select an active {master_type_name} from Master Data."
+    return None
 
 
 def get_all_manufacturers(db: Session):
@@ -176,14 +219,26 @@ def get_manu_based_on_id(manufacturer_id: int, db: Session):
             .first()
         )
 
-        tax_registration_type = (db.query(TTaxRegistrationTypes).filter(TTaxRegistrationTypes.tax_registration_type_id == TManufacturers.tax_registration_type_id).first())
-        industry_type = (db.query(TIndustryTypes).filter(TIndustryTypes.industry_type_id == TManufacturers.industry_type_id).first())
+        tax_registration_type = _get_master_item(
+            manufacturer.tax_registration_type_id,
+            "Tax Registration Type",
+            db,
+        )
+        industry_type = _get_master_item(
+            manufacturer.industry_type_id,
+            "Industry Type",
+            db,
+        )
         manufacturer_type = (
             db.query(TMasters)
             .filter(TMasters.master_id == manufacturer.manufacturer_type_id)
             .first()
         )
-        capacity_unit = (db.query(TCapacityUnits).filter(TCapacityUnits.capacity_unit_id == TManufacturers.capacity_unit_id).first())
+        capacity_unit = _get_master_item(
+            manufacturer.capacity_unit_id,
+            "Capacity Unit",
+            db,
+        )
         status = (db.query(TApprovalStatus).filter(TApprovalStatus.approval_status_id == TManufacturers.request_status).first())
 
         brands = (
@@ -230,20 +285,22 @@ def get_manu_based_on_id(manufacturer_id: int, db: Session):
                 # Legal / Tax Details
                 "gst_number": manufacturer.gst_number,
                 "pan_number": manufacturer.pan_number,
-                "tax_registration_type": tax_registration_type.tax_registration_name,
+                "tax_registration_type": (
+                    tax_registration_type.master_name if tax_registration_type else None
+                ),
                 "business_registration_number": (
                     manufacturer.business_registration_number
                 ),
 
                 # Manufacturing Details
-                "industry_type": industry_type.industry_name,
+                "industry_type": industry_type.master_name if industry_type else None,
                 "manufacturing_capability": (
                     manufacturer.manufacturing_capability
                 ),
                 "production_capacity": (
                     manufacturer.production_capacity
                 ),
-                "capacity_unit": capacity_unit.capacity_unit_name,
+                "capacity_unit": capacity_unit.master_name if capacity_unit else None,
 
                 # Status
                 "status": status.approval_name,
@@ -342,6 +399,10 @@ def create_manufacturer(request: ManufacturerCreateResponse, db: Session):
                 "status": False,
                 "message": "Select an active Manufacturer Type from Master Data."
             }
+
+        master_value_error = _validate_manufacturer_master_values(request, db)
+        if master_value_error:
+            return {"status": False, "message": master_value_error}
 
         country = _get_active_location_item(request.country_id, "Country", db)
         state = _get_active_location_item(request.state_id, "State", db)
@@ -548,6 +609,10 @@ def update_manufacturer(request: ManufacturerUpdateResponse, db: Session):
                 "status": False,
                 "message": "Select an active Manufacturer Type from Master Data."
             }
+
+        master_value_error = _validate_manufacturer_master_values(request, db)
+        if master_value_error:
+            return {"status": False, "message": master_value_error}
 
         country = _get_active_location_item(request.country_id, "Country", db)
         state = _get_active_location_item(request.state_id, "State", db)

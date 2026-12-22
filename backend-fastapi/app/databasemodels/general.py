@@ -1,6 +1,4 @@
 from sqlalchemy import (Boolean,Column,ForeignKey,Integer,String,Text)
-from datetime import datetime
-from sqlalchemy.orm import relationship
 
 from app.env import Base
 
@@ -25,6 +23,7 @@ class TCountries(Base):
         nullable=False,
         default=False
     )
+
 
 
 class TStates(Base):
@@ -84,12 +83,6 @@ class TTaxRegistrationTypes(Base):
         default=False
     )
 
-    # Relationship
-    manufacturers = relationship(
-        "TManufacturers",
-        back_populates="tax_registration_type"
-    )
-
 class TIndustryTypes(Base):
 
     __tablename__ = "t_industry_types"
@@ -119,12 +112,6 @@ class TIndustryTypes(Base):
         default=False
     )
 
-    # Relationship
-    manufacturers = relationship(
-        "TManufacturers",
-        back_populates="industry_type"
-    )
-
 class TCapacityUnits(Base):
 
     __tablename__ = "t_capacity_units"
@@ -152,10 +139,4 @@ class TCapacityUnits(Base):
         Boolean,
         nullable=False,
         default=False
-    )
-
-    # Relationship
-    manufacturers = relationship(
-        "TManufacturers",
-        back_populates="capacity_unit"
     )

@@ -12,7 +12,14 @@ from app.models.master_models import (
 )
 
 
-PROTECTED_MASTER_TYPE_NAMES = {"manufacturer type", "country", "state"}
+PROTECTED_MASTER_TYPE_NAMES = {
+    "manufacturer type",
+    "country",
+    "state",
+    "tax registration type",
+    "industry type",
+    "capacity unit",
+}
 
 
 def migrate_manufacturer_types_to_masters(connection):
@@ -406,6 +413,212 @@ def migrate_manufacturer_types_to_masters(connection):
         )
 
 
+def migrate_manufacturer_options_to_masters(connection):
+    legacy_types = (
+        (
+            "Tax Registration Type",
+            "Tax registration types used by manufacturers.",
+            "t_tax_registration_types",
+            "tax_registration_type_id",
+            "tax_registration_code",
+            "tax_registration_name",
+            "description",
+            "tax_registration_type_id",
+            "fk_t_manufacturers_tax_registration_type_master",
+        ),
+        (
+            "Industry Type",
+            "Industry types used by manufacturers.",
+            "t_industry_types",
+            "industry_type_id",
+            "industry_code",
+            "industry_name",
+            "description",
+            "industry_type_id",
+            "fk_t_manufacturers_industry_type_master",
+        ),
+        (
+            "Capacity Unit",
+            "Capacity units used by manufacturers.",
+            "t_capacity_units",
+            "capacity_unit_id",
+            "capacity_unit_code",
+            "capacity_unit_name",
+            "description",
+            "capacity_unit_id",
+            "fk_t_manufacturers_capacity_unit_master",
+        ),
+    )
+
+    foreign_keys = inspect(connection).get_foreign_keys("t_manufacturers")
+    legacy_references = {
+        column: any(
+            column in foreign_key["constrained_columns"]
+            and foreign_key["referred_table"] == table_name
+            for foreign_key in foreign_keys
+        )
+        for (
+            _type_name,
+            _type_description,
+            table_name,
+            _legacy_id_column,
+            _legacy_code_column,
+            _legacy_name_column,
+            _legacy_description_column,
+            column,
+            _constraint_name,
+        ) in legacy_types
+    }
+
+    for foreign_key in foreign_keys:
+        if any(
+            column in foreign_key["constrained_columns"]
+            and legacy_references[column]
+            for column in legacy_references
+        ):
+            constraint_name = connection.dialect.identifier_preparer.quote(
+                foreign_key["name"]
+            )
+            connection.execute(
+                text(
+                    f"ALTER TABLE t_manufacturers DROP CONSTRAINT {constraint_name}"
+                )
+            )
+
+    for (
+        type_name,
+        type_description,
+        table_name,
+        legacy_id_column,
+        legacy_code_column,
+        legacy_name_column,
+        legacy_description_column,
+        manufacturer_column,
+        constraint_name,
+    ) in legacy_types:
+        master_type = connection.execute(
+            text(
+                """
+                SELECT master_type_id
+                FROM t_mastertypes
+                WHERE lower(master_type_name) = lower(:name)
+                """
+            ),
+            {"name": type_name},
+        ).first()
+        if master_type is None:
+            master_type_id = connection.execute(
+                text(
+                    """
+                    INSERT INTO t_mastertypes (
+                        master_type_name, master_type_description, is_active, is_deleted
+                    )
+                    VALUES (:name, :description, true, false)
+                    RETURNING master_type_id
+                    """
+                ),
+                {"name": type_name, "description": type_description},
+            ).scalar_one()
+        else:
+            master_type_id = master_type[0]
+
+        legacy_items = connection.execute(
+            text(
+                f"""
+                SELECT {legacy_id_column} AS legacy_id,
+                       {legacy_code_column} AS legacy_code,
+                       {legacy_name_column} AS legacy_name,
+                       {legacy_description_column} AS legacy_description,
+                       is_deleted
+                FROM {table_name}
+                ORDER BY {legacy_id_column}
+                """
+            )
+        ).mappings().all()
+
+        for legacy_item in legacy_items:
+            master_item = connection.execute(
+                text(
+                    """
+                    SELECT master_id
+                    FROM t_masters
+                    WHERE master_type_id = :type_id
+                      AND lower(master_name) = lower(:name)
+                    """
+                ),
+                {"type_id": master_type_id, "name": legacy_item["legacy_name"]},
+            ).first()
+            if master_item is None:
+                master_item = connection.execute(
+                    text(
+                        """
+                        SELECT master_id
+                        FROM t_masters
+                        WHERE master_type_id = :type_id
+                          AND upper(master_code) = upper(:code)
+                        """
+                    ),
+                    {"type_id": master_type_id, "code": legacy_item["legacy_code"]},
+                ).first()
+
+            if master_item is None:
+                master_id = connection.execute(
+                    text(
+                        """
+                        INSERT INTO t_masters (
+                            master_type_id, master_name, master_code,
+                            master_description, is_active, is_deleted
+                        )
+                        VALUES (
+                            :type_id, :name, :code, :description,
+                            :is_active, :is_deleted
+                        )
+                        RETURNING master_id
+                        """
+                    ),
+                    {
+                        "type_id": master_type_id,
+                        "name": legacy_item["legacy_name"].strip(),
+                        "code": legacy_item["legacy_code"].strip().upper(),
+                        "description": legacy_item["legacy_description"],
+                        "is_active": not legacy_item["is_deleted"],
+                        "is_deleted": legacy_item["is_deleted"],
+                    },
+                ).scalar_one()
+            else:
+                master_id = master_item[0]
+
+            if legacy_references[manufacturer_column]:
+                connection.execute(
+                    text(
+                        f"""
+                        UPDATE t_manufacturers
+                        SET {manufacturer_column} = :master_id
+                        WHERE {manufacturer_column} = :legacy_id
+                        """
+                    ),
+                    {"master_id": master_id, "legacy_id": legacy_item["legacy_id"]},
+                )
+
+        current_foreign_keys = inspect(connection).get_foreign_keys("t_manufacturers")
+        has_master_foreign_key = any(
+            manufacturer_column in foreign_key["constrained_columns"]
+            and foreign_key["referred_table"] == "t_masters"
+            and foreign_key["referred_columns"] == ["master_id"]
+            for foreign_key in current_foreign_keys
+        )
+        if not has_master_foreign_key:
+            connection.execute(
+                text(
+                    f"""
+                    ALTER TABLE t_manufacturers
+                    ADD CONSTRAINT {constraint_name}
+                    FOREIGN KEY ({manufacturer_column}) REFERENCES t_masters(master_id)
+                    """
+                )
+            )
+
+
 def get_master_types(db: Session):
     master_types = (
         db.query(TMasterTypes)
@@ -787,6 +1000,9 @@ def delete_master(master_id: int, db: Session):
         db.query(TManufacturers.manufacturer_id)
         .filter(
             (TManufacturers.manufacturer_type_id == master_id)
+            | (TManufacturers.tax_registration_type_id == master_id)
+            | (TManufacturers.industry_type_id == master_id)
+            | (TManufacturers.capacity_unit_id == master_id)
             | (TManufacturers.country_id == master_id)
             | (TManufacturers.state_id == master_id)
         )

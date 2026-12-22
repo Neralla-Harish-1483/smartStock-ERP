@@ -66,9 +66,7 @@ class TManufacturers(Base):
 
     tax_registration_type_id = Column(
         Integer,
-        ForeignKey(
-            "t_tax_registration_types.tax_registration_type_id"
-        ),
+        ForeignKey("t_masters.master_id"),
         nullable=True,
     )
 
@@ -77,9 +75,7 @@ class TManufacturers(Base):
     # Manufacturing Details
     industry_type_id = Column(
         Integer,
-        ForeignKey(
-            "t_industry_types.industry_type_id"
-        ),
+        ForeignKey("t_masters.master_id"),
         nullable=True,
     )
 
@@ -91,9 +87,7 @@ class TManufacturers(Base):
 
     capacity_unit_id = Column(
         Integer,
-        ForeignKey(
-            "t_capacity_units.capacity_unit_id"
-        ),
+        ForeignKey("t_masters.master_id"),
         nullable=True,
     )
     request_status = Column(Integer,ForeignKey("t_approval_status.approval_status_id"))
@@ -126,21 +120,6 @@ class TManufacturers(Base):
         "TMasters",
         back_populates="manufacturers",
         foreign_keys=[manufacturer_type_id],
-    )
-
-    tax_registration_type = relationship(
-        "TTaxRegistrationTypes",
-        back_populates="manufacturers",
-    )
-
-    industry_type = relationship(
-        "TIndustryTypes",
-        back_populates="manufacturers",
-    )
-
-    capacity_unit = relationship(
-        "TCapacityUnits",
-        back_populates="manufacturers",
     )
 
     # bank details 

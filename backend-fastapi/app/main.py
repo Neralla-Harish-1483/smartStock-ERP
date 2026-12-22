@@ -21,7 +21,10 @@ from app.routes.manufacturer_routes import router as manufacturer_router
 from app.routes.departments import router as departments_router
 from app.routes.designations import router as designations_router
 from app.routes.master_routes import router as master_router
-from app.services.master_service import migrate_manufacturer_types_to_masters
+from app.services.master_service import (
+    migrate_manufacturer_options_to_masters,
+    migrate_manufacturer_types_to_masters,
+)
 
 app = FastAPI()
 
@@ -33,6 +36,7 @@ def create_database_tables():
     db_models.Base.metadata.create_all(bind=engine)
     with engine.begin() as connection:
         migrate_manufacturer_types_to_masters(connection)
+        migrate_manufacturer_options_to_masters(connection)
 
 
 app.add_middleware(
