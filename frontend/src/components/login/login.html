@@ -73,7 +73,12 @@
   <!-- Show master account message -->
   @if(isMasterAccount() && !loginforgotToggling()){
     <div class="info-message">
-      <i class="fas fa-shield-alt"></i> Master account - Enter your temporary password
+      <i class="fas fa-shield-alt"></i>
+      @if(masterPasswordEmailSent){
+        Master account - Enter the temporary password sent to your email
+      } @else {
+        Master account - Email failed; use your existing password
+      }
     </div>
   }
 </div>
@@ -160,7 +165,18 @@
             <i class="fas fa-exclamation-circle"></i> {{ emailError }}
           </div>
           <!-- Show success when email is verified in forgot mode -->
-          @if(emailValid() && emailExists()){
+          @if(isMasterAccount()){
+            <div class="info-message">
+              <i class="fas fa-shield-alt"></i>
+              @if(masterPasswordEmailSent){
+                A temporary password was sent to your email.
+              } @else {
+                Email failed; your existing password is unchanged.
+              }
+            </div>
+          }
+
+          @if(emailValid() && emailExists() && !isMasterAccount()){
             <div class="success-message">
               <i class="fas fa-check-circle"></i> Email verified successfully!
             </div>
@@ -168,7 +184,7 @@
         </div>
 
         <!-- Show password fields only in forgot password mode AND when email is verified -->
-        @if(emailValid() && emailExists()){
+        @if(emailValid() && emailExists() && !isMasterAccount()){
           <!-- Password -->
           <div class="input-group">
             <label for="new-password">

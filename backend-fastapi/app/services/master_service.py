@@ -1,3 +1,6 @@
+import re
+from decimal import Decimal
+
 from sqlalchemy import inspect, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -14,12 +17,464 @@ from app.models.master_models import (
 
 PROTECTED_MASTER_TYPE_NAMES = {
     "manufacturer type",
+    "category type",
+    "gst percentage",
+    "unit",
     "country",
     "state",
     "tax registration type",
     "industry type",
     "capacity unit",
 }
+
+
+def _normalize_category_type(value: str) -> str:
+    return "_".join(value.strip().lower().split())
+
+
+def migrate_category_types_to_masters(connection):
+    legacy_types = connection.execute(
+        text(
+            """
+            SELECT category_type_id, type_name, is_deleted
+            FROM t_category_types
+            WHERE type_name IS NOT NULL AND trim(type_name) <> ''
+            ORDER BY category_type_id
+            """
+        )
+    ).mappings().all()
+    legacy_category_values = connection.execute(
+        text(
+            """
+            SELECT DISTINCT category_type
+            FROM t_category
+            WHERE category_type IS NOT NULL AND trim(category_type) <> ''
+            """
+        )
+    ).scalars().all()
+
+    master_type = connection.execute(
+        text(
+            """
+            SELECT master_type_id, is_deleted
+            FROM t_mastertypes
+            WHERE lower(trim(master_type_name)) = lower(:name)
+            """
+        ),
+        {"name": "Category Type"},
+    ).mappings().first()
+
+    if master_type is None:
+        master_type_id = connection.execute(
+            text(
+                """
+                INSERT INTO t_mastertypes (
+                    master_type_name, master_type_description, is_active, is_deleted
+                )
+                VALUES (:name, :description, true, false)
+                RETURNING master_type_id
+                """
+            ),
+            {
+                "name": "Category Type",
+                "description": "Category type options used by category records.",
+            },
+        ).scalar_one()
+    else:
+        master_type_id = master_type["master_type_id"]
+        if master_type["is_deleted"]:
+            connection.execute(
+                text(
+                    """
+                    UPDATE t_mastertypes
+                    SET is_deleted = false, is_active = true
+                    WHERE master_type_id = :id
+                    """
+                ),
+                {"id": master_type_id},
+            )
+
+    options = {}
+    for legacy_type in legacy_types:
+        name = legacy_type["type_name"].strip()
+        normalized_name = _normalize_category_type(name)
+        if normalized_name:
+            options.setdefault(
+                normalized_name,
+                {
+                    "name": name,
+                    "code": None,
+                    "is_deleted": bool(legacy_type["is_deleted"]),
+                },
+            )
+
+    for category_value in legacy_category_values:
+        normalized_name = _normalize_category_type(category_value)
+        if normalized_name:
+            display_name = " ".join(
+                part.capitalize()
+                for part in category_value.replace("_", " ").split()
+            )
+            options.setdefault(
+                normalized_name,
+                {
+                    "name": display_name,
+                    "code": None,
+                    "is_deleted": False,
+                },
+            )
+
+    for option in options.values():
+        existing_item = connection.execute(
+            text(
+                """
+                SELECT master_id
+                FROM t_masters
+                WHERE master_type_id = :type_id
+                  AND lower(trim(master_name)) = lower(:name)
+                """
+            ),
+            {"type_id": master_type_id, "name": option["name"]},
+        ).first()
+        if existing_item is not None:
+            continue
+
+        base_code = (
+            (option["code"] or _normalize_category_type(option["name"]))
+            .strip()
+            .upper()[:50]
+        ) or "CATEGORY"
+        master_code = base_code
+        suffix = 1
+        while connection.execute(
+            text(
+                """
+                SELECT 1
+                FROM t_masters
+                WHERE master_type_id = :type_id
+                  AND upper(master_code) = upper(:code)
+                """
+            ),
+            {"type_id": master_type_id, "code": master_code},
+        ).first():
+            suffix_text = f"-{suffix}"
+            master_code = f"{base_code[:50 - len(suffix_text)]}{suffix_text}"
+            suffix += 1
+
+        connection.execute(
+            text(
+                """
+                INSERT INTO t_masters (
+                    master_type_id, master_name, master_code,
+                    is_active, is_deleted
+                )
+                VALUES (:type_id, :name, :code, :active, :deleted)
+                """
+            ),
+            {
+                "type_id": master_type_id,
+                "name": option["name"],
+                "code": master_code,
+                "active": not option["is_deleted"],
+                "deleted": option["is_deleted"],
+            },
+        )
+
+
+def _format_gst_percentage(value):
+    return format(Decimal(str(value)).normalize(), "f")
+
+
+def _parse_gst_percentage(value):
+    match = re.search(r"\d+(?:\.\d+)?", str(value))
+    return Decimal(match.group()) if match else None
+
+
+def migrate_gst_rates_to_masters(connection):
+    legacy_rates = connection.execute(
+        text(
+            """
+            SELECT gst_rate_id, gst_percentage, gst_label, is_deleted
+            FROM t_gst_rates
+            ORDER BY gst_rate_id
+            """
+        )
+    ).mappings().all()
+    category_rates = connection.execute(
+        text(
+            """
+            SELECT DISTINCT gst_percentage
+            FROM t_category
+            WHERE gst_percentage IS NOT NULL
+            """
+        )
+    ).scalars().all()
+
+    master_type = connection.execute(
+        text(
+            """
+            SELECT master_type_id, is_deleted
+            FROM t_mastertypes
+            WHERE lower(trim(master_type_name)) = lower(:name)
+            """
+        ),
+        {"name": "GST Percentage"},
+    ).mappings().first()
+
+    if master_type is None:
+        master_type_id = connection.execute(
+            text(
+                """
+                INSERT INTO t_mastertypes (
+                    master_type_name, master_type_description, is_active, is_deleted
+                )
+                VALUES (:name, :description, true, false)
+                RETURNING master_type_id
+                """
+            ),
+            {
+                "name": "GST Percentage",
+                "description": "GST percentage options used by category records.",
+            },
+        ).scalar_one()
+    else:
+        master_type_id = master_type["master_type_id"]
+        if master_type["is_deleted"]:
+            connection.execute(
+                text(
+                    """
+                    UPDATE t_mastertypes
+                    SET is_deleted = false, is_active = true
+                    WHERE master_type_id = :id
+                    """
+                ),
+                {"id": master_type_id},
+            )
+
+    options = {}
+    for legacy_rate in legacy_rates:
+        rate = _format_gst_percentage(legacy_rate["gst_percentage"])
+        label = (legacy_rate["gst_label"] or "").strip()
+        if _parse_gst_percentage(label) != Decimal(rate):
+            label = f"{rate}% ({label})" if label else f"{rate}%"
+        options.setdefault(
+            rate,
+            {
+                "name": label,
+                "is_deleted": bool(legacy_rate["is_deleted"]),
+            },
+        )
+
+    for category_rate in category_rates:
+        rate = _format_gst_percentage(category_rate)
+        options.setdefault(
+            rate,
+            {"name": f"{rate}%", "is_deleted": False},
+        )
+
+    existing_items = connection.execute(
+        text(
+            """
+            SELECT master_name
+            FROM t_masters
+            WHERE master_type_id = :type_id
+            """
+        ),
+        {"type_id": master_type_id},
+    ).scalars().all()
+    existing_rates = {
+        _format_gst_percentage(rate)
+        for name in existing_items
+        if (rate := _parse_gst_percentage(name)) is not None
+    }
+
+    for rate, option in options.items():
+        if rate in existing_rates:
+            continue
+
+        base_code = f"GST-{rate}".replace(".", "_")[:50]
+        master_code = base_code
+        suffix = 1
+        while connection.execute(
+            text(
+                """
+                SELECT 1
+                FROM t_masters
+                WHERE master_type_id = :type_id
+                  AND upper(master_code) = upper(:code)
+                """
+            ),
+            {"type_id": master_type_id, "code": master_code},
+        ).first():
+            suffix_text = f"-{suffix}"
+            master_code = f"{base_code[:50 - len(suffix_text)]}{suffix_text}"
+            suffix += 1
+
+        connection.execute(
+            text(
+                """
+                INSERT INTO t_masters (
+                    master_type_id, master_name, master_code,
+                    is_active, is_deleted
+                )
+                VALUES (:type_id, :name, :code, :active, :deleted)
+                """
+            ),
+            {
+                "type_id": master_type_id,
+                "name": option["name"],
+                "code": master_code,
+                "active": not option["is_deleted"],
+                "deleted": option["is_deleted"],
+            },
+        )
+        existing_rates.add(rate)
+
+
+def _normalize_unit_name(value):
+    return " ".join(value.strip().lower().split())
+
+
+def migrate_units_to_masters(connection):
+    legacy_units = connection.execute(
+        text(
+            """
+            SELECT unit_id, unit_name, is_active
+            FROM t_units
+            WHERE unit_name IS NOT NULL AND trim(unit_name) <> ''
+            ORDER BY unit_id
+            """
+        )
+    ).mappings().all()
+    category_units = connection.execute(
+        text(
+            """
+            SELECT DISTINCT default_unit
+            FROM t_category
+            WHERE default_unit IS NOT NULL AND trim(default_unit) <> ''
+            """
+        )
+    ).scalars().all()
+
+    master_type = connection.execute(
+        text(
+            """
+            SELECT master_type_id, is_deleted
+            FROM t_mastertypes
+            WHERE lower(trim(master_type_name)) = lower(:name)
+            """
+        ),
+        {"name": "Unit"},
+    ).mappings().first()
+
+    if master_type is None:
+        master_type_id = connection.execute(
+            text(
+                """
+                INSERT INTO t_mastertypes (
+                    master_type_name, master_type_description, is_active, is_deleted
+                )
+                VALUES (:name, :description, true, false)
+                RETURNING master_type_id
+                """
+            ),
+            {
+                "name": "Unit",
+                "description": "Units used by category inventory settings.",
+            },
+        ).scalar_one()
+    else:
+        master_type_id = master_type["master_type_id"]
+        if master_type["is_deleted"]:
+            connection.execute(
+                text(
+                    """
+                    UPDATE t_mastertypes
+                    SET is_deleted = false, is_active = true
+                    WHERE master_type_id = :id
+                    """
+                ),
+                {"id": master_type_id},
+            )
+
+    options = {}
+    for legacy_unit in legacy_units:
+        name = legacy_unit["unit_name"].strip()
+        normalized_name = _normalize_unit_name(name)
+        if normalized_name:
+            options.setdefault(
+                normalized_name,
+                {
+                    "name": name,
+                    "is_active": bool(legacy_unit["is_active"]),
+                },
+            )
+
+    for category_unit in category_units:
+        normalized_name = _normalize_unit_name(category_unit)
+        if normalized_name:
+            display_name = " ".join(
+                word.capitalize() for word in category_unit.strip().split()
+            )
+            options.setdefault(
+                normalized_name,
+                {"name": display_name, "is_active": True},
+            )
+
+    existing_names = {
+        _normalize_unit_name(name)
+        for name in connection.execute(
+            text(
+                """
+                SELECT master_name
+                FROM t_masters
+                WHERE master_type_id = :type_id
+                """
+            ),
+            {"type_id": master_type_id},
+        ).scalars().all()
+    }
+
+    for normalized_name, option in options.items():
+        if normalized_name in existing_names:
+            continue
+
+        base_code = f"UNIT-{normalized_name.upper()}"[:50]
+        master_code = base_code
+        suffix = 1
+        while connection.execute(
+            text(
+                """
+                SELECT 1
+                FROM t_masters
+                WHERE master_type_id = :type_id
+                  AND upper(master_code) = upper(:code)
+                """
+            ),
+            {"type_id": master_type_id, "code": master_code},
+        ).first():
+            suffix_text = f"-{suffix}"
+            master_code = f"{base_code[:50 - len(suffix_text)]}{suffix_text}"
+            suffix += 1
+
+        connection.execute(
+            text(
+                """
+                INSERT INTO t_masters (
+                    master_type_id, master_name, master_code,
+                    is_active, is_deleted
+                )
+                VALUES (:type_id, :name, :code, :active, false)
+                """
+            ),
+            {
+                "type_id": master_type_id,
+                "name": option["name"],
+                "code": master_code,
+                "active": option["is_active"],
+            },
+        )
+        existing_names.add(normalized_name)
 
 
 def migrate_manufacturer_types_to_masters(connection):

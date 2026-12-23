@@ -7,6 +7,7 @@ from app.utils.mail import (send_manufacturer_credentials)
 from app.models.manufacturerModels.manufacturer_models import (ManufacturerCreateResponse,ManufacturerUpdateResponse,ManufacturerDeleteResponse,ManufacturerOnboardingRequest)
 from app.databasemodels.manufacturer import (TManufacturers,TBrands,TManufacturerHistory)
 from app.db_models import (TApprovalStatus,TUsers,TMasters,TMasterTypes)
+from app.services.approval_status_service import get_active_approval_status
 
 
 def _get_active_manufacturer_type(master_id: int, db: Session):
@@ -412,6 +413,13 @@ def create_manufacturer(request: ManufacturerCreateResponse, db: Session):
                 "message": "Select a State linked to the selected Country in Master Data."
             }
 
+        pending_status = get_active_approval_status("Pending", db)
+        if pending_status is None:
+            return {
+                "status": False,
+                "message": "Approval status 'Pending' is not configured."
+            }
+
         # Generate manufacturer code
         last_manufacturer = (
             db.query(TManufacturers)
@@ -469,7 +477,7 @@ def create_manufacturer(request: ManufacturerCreateResponse, db: Session):
             production_capacity=request.production_capacity,
 
             # Approval Status
-            request_status=2,  # Submitted
+            request_status=pending_status.approval_status_id,
 
             # Audit
             created_by=request.created_by,
@@ -532,7 +540,7 @@ def create_manufacturer(request: ManufacturerCreateResponse, db: Session):
         # Create history record
         history = TManufacturerHistory(
             manufacturer_id=new_manufacturer.manufacturer_id,
-            request_status=2,
+            request_status=pending_status.approval_status_id,
             action="REQUEST_SUBMITTED",
             remarks="Manufacturer onboarding request submitted successfully.",
             action_by=request.created_by,
@@ -622,6 +630,13 @@ def update_manufacturer(request: ManufacturerUpdateResponse, db: Session):
                 "message": "Select a State linked to the selected Country in Master Data."
             }
 
+        pending_status = get_active_approval_status("Pending", db)
+        if pending_status is None:
+            return {
+                "status": False,
+                "message": "Approval status 'Pending' is not configured."
+            }
+
         # ============================================================
         # CHECK FOR DUPLICATE BRAND NAMES WITHIN REQUEST
         # ============================================================
@@ -668,7 +683,7 @@ def update_manufacturer(request: ManufacturerUpdateResponse, db: Session):
         existing_manufacturer.capacity_unit_id = request.capacity_unit_id
         
         # Update status
-        existing_manufacturer.request_status = 2  # Submitted
+        existing_manufacturer.request_status = pending_status.approval_status_id
         
         # Audit - Update modified fields
         existing_manufacturer.modified_by = request.created_by
@@ -780,7 +795,7 @@ def update_manufacturer(request: ManufacturerUpdateResponse, db: Session):
         # Create history record for update
         history = TManufacturerHistory(
             manufacturer_id=request.manufacturer_id,
-            request_status=2,
+            request_status=pending_status.approval_status_id,
             action="MANUFACTURER_UPDATED",
             remarks="Manufacturer details updated and resubmitted for approval.",
             action_by=request.created_by,
@@ -916,7 +931,7 @@ def update_manufacturer(request: ManufacturerUpdateResponse, db: Session):
         existing_manufacturer.capacity_unit_id = request.capacity_unit_id
         
         # Update status
-        existing_manufacturer.request_status = 2  # Submitted
+        existing_manufacturer.request_status = pending_status.approval_status_id
         
         # Audit - Update modified fields
         existing_manufacturer.modified_by = request.created_by  # Using created_by as the modifier
@@ -984,7 +999,7 @@ def update_manufacturer(request: ManufacturerUpdateResponse, db: Session):
         # Create history record for update
         history = TManufacturerHistory(
             manufacturer_id=request.manufacturer_id,
-            request_status=2,
+            request_status=pending_status.approval_status_id,
             action="MANUFACTURER_UPDATED",
             remarks="Manufacturer details updated and resubmitted for approval.",
             action_by=request.created_by,
@@ -1162,6 +1177,13 @@ def manufacturer_onboarding(
                 "message": "Manufacturer not found."
             }
 
+        approved_status = get_active_approval_status("Approved", db)
+        if approved_status is None:
+            return {
+                "status": False,
+                "message": "Approval status 'Approved' is not configured."
+            }
+
         # =========================================================
         # 2. VALIDATE EMAIL
         # =========================================================
@@ -1216,7 +1238,7 @@ def manufacturer_onboarding(
         # =========================================================
         # 6. UPDATE MANUFACTURER STATUS
         # =========================================================
-        manufacturer.request_status = 10  # Approved & Onboarded
+        manufacturer.request_status = approved_status.approval_status_id
         manufacturer.is_active = True
         manufacturer.is_deleted = False
         
@@ -1261,7 +1283,7 @@ def manufacturer_onboarding(
         # =========================================================
         history = TManufacturerHistory(
             manufacturer_id=manufacturer.manufacturer_id,
-            request_status=10,
+            request_status=approved_status.approval_status_id,
             action="MANUFACTURER_ONBOARDED",
             remarks="Manufacturer onboarded successfully. User credentials sent.",
             action_by=request.modified_by or request.created_by,

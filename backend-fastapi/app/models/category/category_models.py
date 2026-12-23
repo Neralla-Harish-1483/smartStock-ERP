@@ -5,7 +5,7 @@ from typing import Optional, List
 
 class CategoryCreateRequest(BaseModel):
     category_name: str
-    category_type: str = "General"
+    category_type: str
     display_order: Optional[int] = 0
     is_active: Optional[bool] = True
     description: Optional[str] = None
