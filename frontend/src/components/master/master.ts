@@ -75,7 +75,14 @@ export class Master implements OnInit {
   }
 
   isProtectedMasterType(type: MasterType): boolean {
-    return ['manufacturer type', 'country', 'state'].includes(
+    return [
+      'manufacturer type',
+      'country',
+      'state',
+      'tax registration type',
+      'industry type',
+      'capacity unit',
+    ].includes(
       type.master_type_name.trim().toLowerCase(),
     );
   }

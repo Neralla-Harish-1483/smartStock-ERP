@@ -1,6 +1,7 @@
 import os
 import smtplib
 import ssl
+from html import escape
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from dotenv import load_dotenv
@@ -16,6 +17,9 @@ def send_email(to_email: str, subject: str, html_content: str, plain_content: st
     Generic function to send emails with both HTML and plain text versions
     """
     try:
+        if not EMAIL or not PASSWORD:
+            raise RuntimeError("EMAIL_ADDRESS and EMAIL_PASSWORD must be configured.")
+
         # Create message container - the correct MIME type is multipart/alternative
         msg = MIMEMultipart('alternative')
         msg['From'] = EMAIL
@@ -33,13 +37,16 @@ def send_email(to_email: str, subject: str, html_content: str, plain_content: st
 
         # Send email
         print("1. Creating SMTP")
-        server = smtplib.SMTP("smtp.gmail.com", 587)
-        print("2. Starting TLS")
-        server.starttls()
-        print("3. Logging in")
-        server.login(EMAIL, PASSWORD)
-        server.send_message(msg)
-        server.quit()
+        with smtplib.SMTP("smtp.gmail.com", 587, timeout=30) as server:
+            print("2. Starting TLS")
+            server.starttls(context=ssl.create_default_context())
+            print("3. Logging in")
+            server.login(EMAIL, PASSWORD)
+            refused_recipients = server.send_message(msg)
+            if refused_recipients:
+                raise RuntimeError(
+                    f"SMTP refused recipient(s): {', '.join(refused_recipients)}"
+                )
         
         print(f"✅ Email sent successfully to {to_email}")
         return True
@@ -55,6 +62,7 @@ def send_master_password(receiver, password):
     """
 
     subject = "🔐 SmartStock ERP - Temporary Password"
+    html_password = escape(password)
 
     html_content = f"""
     <!DOCTYPE html>
@@ -82,7 +90,7 @@ def send_master_password(receiver, password):
             <div class="content">
                 <h2>Hello Master User,</h2>
                 <p>Your password has been reset. Please use the following temporary password to log in:</p>
-                <div class="password-box">{password}</div>
+                <div class="password-box">{html_password}</div>
                 <p><strong>Important:</strong></p>
                 <ul>
                     <li>This password is temporary and will be required for your next login</li>

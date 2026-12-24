@@ -39,6 +39,7 @@ interface Unit {
 interface GstRate {
   gst_rate_id: number;
   gst_label: string;
+  gst_percentage: number;
 }
 
 interface Tag {
@@ -127,14 +128,17 @@ export class Categories implements OnInit, AfterViewInit {
   // Category Types (from API)
   categoryTypes: { label: string; value: string }[] = [];
   categoryTypesLoading = false;
+  categoryTypesError = '';
   
   // Units (from API)
   units: { label: string; value: string }[] = [];
   unitsLoading = false;
+  unitsError = '';
   
   // GST Rates (from API)
   gstPercentages: { label: string; value: number }[] = [];
   gstRatesLoading = false;
+  gstRatesError = '';
   
   // Tags (from API)
   tagSuggestions: string[] = [];
@@ -210,23 +214,28 @@ export class Categories implements OnInit, AfterViewInit {
   private loadCategoryTypes(): Promise<void> {
     return new Promise((resolve) => {
       this.categoryTypesLoading = true;
+      this.categoryTypesError = '';
       this.apiService.getCategoryTypes().subscribe({
         next: (res: any) => {
           this.categoryTypesLoading = false;
-          if (res.status && res.data) {
+          if (res.status && Array.isArray(res.data)) {
             this.categoryTypes = res.data.map((item: CategoryType) => ({
               label: item.type_name,
               value: item.type_name.toLowerCase().replace(/\s+/g, '_')
             }));
             console.log('✅ Category Types loaded:', this.categoryTypes.length);
+          } else {
+            this.categoryTypes = [];
+            this.categoryTypesError =
+              res.message || 'Could not load Category Types from Master Data.';
           }
           resolve();
         },
         error: (error) => {
           this.categoryTypesLoading = false;
+          this.categoryTypes = [];
+          this.categoryTypesError = 'Could not load Category Types from Master Data.';
           console.error('Error loading category types:', error);
-          // Fallback to static data
-          this.categoryTypes = this.getDefaultCategoryTypes();
           resolve();
         }
       });
@@ -239,23 +248,28 @@ export class Categories implements OnInit, AfterViewInit {
   private loadUnits(): Promise<void> {
     return new Promise((resolve) => {
       this.unitsLoading = true;
+      this.unitsError = '';
       this.apiService.getUnits().subscribe({
         next: (res: any) => {
           this.unitsLoading = false;
-          if (res.status && res.data) {
+          if (res.status && Array.isArray(res.data)) {
             this.units = res.data.map((item: Unit) => ({
               label: item.unit_name,
               value: item.unit_name.toLowerCase()
             }));
             console.log('✅ Units loaded:', this.units.length);
+          } else {
+            this.units = [];
+            this.unitsError =
+              res.message || 'Could not load Units from Master Data.';
           }
           resolve();
         },
         error: (error) => {
           this.unitsLoading = false;
+          this.units = [];
+          this.unitsError = 'Could not load Units from Master Data.';
           console.error('Error loading units:', error);
-          // Fallback to static data
-          this.units = this.getDefaultUnits();
           resolve();
         }
       });
@@ -268,23 +282,28 @@ export class Categories implements OnInit, AfterViewInit {
   private loadGstRates(): Promise<void> {
     return new Promise((resolve) => {
       this.gstRatesLoading = true;
+      this.gstRatesError = '';
       this.apiService.getGstRates().subscribe({
         next: (res: any) => {
           this.gstRatesLoading = false;
-          if (res.status && res.data) {
+          if (res.status && Array.isArray(res.data)) {
             this.gstPercentages = res.data.map((item: GstRate) => ({
               label: item.gst_label,
-              value: parseInt(item.gst_label.replace(/[^0-9]/g, '')) || 0
+              value: Number(item.gst_percentage)
             }));
             console.log('✅ GST Rates loaded:', this.gstPercentages.length);
+          } else {
+            this.gstPercentages = [];
+            this.gstRatesError =
+              res.message || 'Could not load GST Percentages from Master Data.';
           }
           resolve();
         },
         error: (error) => {
           this.gstRatesLoading = false;
+          this.gstPercentages = [];
+          this.gstRatesError = 'Could not load GST Percentages from Master Data.';
           console.error('Error loading GST rates:', error);
-          // Fallback to static data
-          this.gstPercentages = this.getDefaultGstRates();
           resolve();
         }
       });
@@ -322,47 +341,6 @@ export class Categories implements OnInit, AfterViewInit {
   // FALLBACK STATIC DATA (if APIs fail)
   // ============================================
   
-  private getDefaultCategoryTypes(): { label: string; value: string }[] {
-    return [
-      { label: 'Grocery', value: 'grocery' },
-      { label: 'Electronics', value: 'electronics' },
-      { label: 'Fashion', value: 'fashion' },
-      { label: 'Stationery', value: 'stationery' },
-      { label: 'Pharmacy', value: 'pharmacy' },
-      { label: 'Furniture', value: 'furniture' },
-      { label: 'Home & Kitchen', value: 'home_kitchen' },
-      { label: 'Sports', value: 'sports' },
-      { label: 'Automobile', value: 'automobile' },
-      { label: 'Others', value: 'others' }
-    ];
-  }
-
-  private getDefaultUnits(): { label: string; value: string }[] {
-    return [
-      { label: 'Pieces', value: 'pieces' },
-      { label: 'Kilogram (kg)', value: 'kg' },
-      { label: 'Gram (g)', value: 'g' },
-      { label: 'Liter (L)', value: 'l' },
-      { label: 'Milliliter (ml)', value: 'ml' },
-      { label: 'Meter (m)', value: 'm' },
-      { label: 'Centimeter (cm)', value: 'cm' },
-      { label: 'Inch', value: 'inch' },
-      { label: 'Box', value: 'box' },
-      { label: 'Packet', value: 'packet' },
-      { label: 'Carton', value: 'carton' }
-    ];
-  }
-
-  private getDefaultGstRates(): { label: string; value: number }[] {
-    return [
-      { label: '0% (Exempt)', value: 0 },
-      { label: '5%', value: 5 },
-      { label: '12%', value: 12 },
-      { label: '18%', value: 18 },
-      { label: '28%', value: 28 }
-    ];
-  }
-
   private getDefaultTags(): string[] {
     return [
       'organic', 'fresh', 'premium', 'bulk', 'local',
@@ -1011,7 +989,8 @@ export class Categories implements OnInit, AfterViewInit {
    * Get category type display name
    */
   getCategoryTypeDisplay(type: string): string {
-    const found = this.categoryTypes.find(t => t.value === type);
+    const normalizedType = type.toLowerCase().replace(/\s+/g, '_');
+    const found = this.categoryTypes.find(t => t.value === normalizedType);
     return found ? found.label : type;
   }
 
@@ -1034,7 +1013,7 @@ export class Categories implements OnInit, AfterViewInit {
    * Get unit display
    */
   getUnitDisplay(value: string): string {
-    const found = this.units.find(u => u.value === value);
+    const found = this.units.find(u => u.value === value.trim().toLowerCase());
     return found ? found.label : value;
   }
 

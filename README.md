@@ -186,12 +186,45 @@ models in the `smartstock` PostgreSQL schema. The configured database must
 already exist, and the database user needs permission to create the schema and
 tables.
 
+The backend initializes the approval-status rows at startup. Manufacturer
+requests use the active `Pending` status, and onboarding uses `Approved`;
+application code resolves these statuses by name rather than assuming fixed IDs.
+
 The Master Data screen stores reusable dropdown lists in `t_mastertypes` and
 their linked options in `t_masters`. Use `/mastertypes` to list or create types
 and `/masters?master_type_id=<id>` to list options for a type; `POST /masters`
 adds an option to that type. The Manufacturer Type dropdown uses active items
 from the `Manufacturer Type` master, and manufacturer records reference those
 items through `t_manufacturers.manufacturer_type_id`.
+
+Category type options are maintained as items under the `Category Type` master
+type. Existing category type values are copied from the legacy category type
+table into this master type during backend startup. Category comments are saved
+in the category remarks field.
+Category GST options are maintained as items under the `GST Percentage` master
+type. Existing rates are copied from the legacy GST-rates table and category
+records during backend startup. To add common sample rates, run
+[`seed_gst_percentage_master.sql`](./DataBase-Tables/tables/seed_gst_percentage_master.sql)
+after the backend has initialized the `smartstock` schema and master tables. To add common sample rates, run
+
+Category default units are maintained as items under the `Unit` master type.
+Existing unit options and units used by categories are copied during backend
+startup. To add common sample units, run
+[`seed_unit_master.sql`](./DataBase-Tables/tables/seed_unit_master.sql) after
+the backend has initialized the `smartstock` schema and master tables. To add common sample rates, run
+[`seed_gst_percentage_master.sql`](./DataBase-Tables/tables/seed_gst_percentage_master.sql)
+after the backend has initialized the `smartstock` schema and master tables.
+
+To add sample Category Type values to the PostgreSQL database, run
+[`seed_category_type_master.sql`](./DataBase-Tables/tables/seed_category_type_master.sql)
+after the backend has initialized the `smartstock` schema and master tables.
+The seed can be run repeatedly without duplicating its values.
+
+To add sample parent categories and subcategories for manufacturer brand
+selection, run
+[`seed_category_hierarchy.sql`](./DataBase-Tables/tables/seed_category_hierarchy.sql)
+after the backend has initialized the `smartstock` schema and category table.
+The seed can be run repeatedly without duplicating its categories.
 
 To create the initial master account and email it a generated temporary
 password, run this once from `backend-fastapi` after configuring the database
@@ -203,6 +236,11 @@ python -m app.create_master_user nerallaharish18@gmail.com Harish Neralla
 
 To email a fresh temporary password for an existing master account, append
 `--reset-existing` to the same command.
+
+When a master account is checked on the login screen, the backend generates a
+new temporary password, updates its stored hash, and emails the password. Each
+new email check replaces the previous temporary password. If delivery fails,
+the existing password remains unchanged.
 
 ---
 
@@ -233,7 +271,7 @@ cd backend-fastapi
 
 source venv/bin/activate
 
-uvicorn main:app --reload
+python -m uvicorn app.main:app --reload
 ```
 
 ### Windows
@@ -243,7 +281,7 @@ cd backend-fastapi
 
 venv\Scripts\activate
 
-uvicorn main:app --reload
+python -m uvicorn app.main:app --reload
 ```
 
 Runs at:
@@ -318,7 +356,7 @@ venv\Scripts\activate
 9. Start FastAPI.
 
 ```bash
-uvicorn main:app --reload
+python -m uvicorn app.main:app --reload
 ```
 
 10. Open:

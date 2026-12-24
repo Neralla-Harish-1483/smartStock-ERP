@@ -271,7 +271,9 @@
                   </mat-option>
                   <!-- Fallback message if API fails -->
                   <ng-container *ngIf="!categoryTypesLoading && categoryTypes.length === 0">
-                    <mat-option disabled>No types available</mat-option>
+                    <mat-option disabled>
+                      {{ categoryTypesError || 'Add options to the Category Type master type.' }}
+                    </mat-option>
                   </ng-container>
                 </mat-select>
                 <mat-icon matPrefix>label</mat-icon>
@@ -359,9 +361,11 @@
                   <mat-option *ngFor="let unit of units" [value]="unit.value" [disabled]="unitsLoading">
                     {{ unit.label }}
                   </mat-option>
-                  <!-- Fallback message -->
+                  <!-- Empty-state message -->
                   <ng-container *ngIf="!unitsLoading && units.length === 0">
-                    <mat-option disabled>No units available</mat-option>
+                    <mat-option disabled>
+                      {{ unitsError || 'Add options to the Unit master type.' }}
+                    </mat-option>
                   </ng-container>
                 </mat-select>
                 <mat-icon matPrefix>scale</mat-icon>
@@ -448,7 +452,9 @@
                   </mat-option>
                   <!-- Fallback message -->
                   <ng-container *ngIf="!gstRatesLoading && gstPercentages.length === 0">
-                    <mat-option disabled>No GST rates available</mat-option>
+                    <mat-option disabled>
+                      {{ gstRatesError || 'Add options to the GST Percentage master type.' }}
+                    </mat-option>
                   </ng-container>
                 </mat-select>
                 <mat-icon matPrefix>percent</mat-icon>
@@ -514,7 +520,7 @@
           </mat-card-header>
           <mat-card-content *ngIf="sectionsExpanded.additionalInfo">
             <div class="form-grid">
-              <!-- Row 1: Sort Priority (col 1), Remarks (col 2-3) -->
+              <!-- Row 1: Sort Priority (col 1), Comments (col 2-3) -->
               <mat-form-field appearance="outline" class="grid-col">
                 <mat-label>Sort Priority</mat-label>
                 <input matInput type="number" [(ngModel)]="category.sort_priority" placeholder="Enter priority" min="0" />
@@ -523,8 +529,8 @@
               </mat-form-field>
 
               <mat-form-field appearance="outline" class="grid-col-2">
-                <mat-label>Remarks</mat-label>
-                <textarea matInput [(ngModel)]="category.remarks" placeholder="Enter any additional remarks..." rows="2"></textarea>
+                <mat-label>Comments</mat-label>
+                <textarea matInput [(ngModel)]="category.remarks" placeholder="Enter comments..." rows="2"></textarea>
                 <mat-icon matPrefix>comment</mat-icon>
               </mat-form-field>
 

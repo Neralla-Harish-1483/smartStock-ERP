@@ -11,7 +11,12 @@ from app.models.loginModels.login import (
 )
 
 from app.utils.mail import (
+    send_master_password,
     send_password_reset_confirmation
+)
+from app.utils.password import (
+    generate_password,
+    hash_password as hash_temporary_password,
 )
 
 
@@ -53,10 +58,30 @@ def check_email_service(
 
         # Master Login
         if user.role_id == 1:
+            previous_password_hash = user.password
+            temporary_password = generate_password()
+            user.password = hash_temporary_password(temporary_password)
+            db.add(user)
+            db.commit()
+
+            email_sent = send_master_password(
+                request.email,
+                temporary_password,
+            )
+            if not email_sent:
+                user.password = previous_password_hash
+                db.add(user)
+                db.commit()
+
             return {
                 "status": True,
                 "isMaster": True,
-                "message": "Master account"
+                "emailSent": email_sent,
+                "message": (
+                    "Temporary password sent to your email."
+                    if email_sent
+                    else "Email could not be sent; your existing password is unchanged."
+                ),
             }
 
         return {

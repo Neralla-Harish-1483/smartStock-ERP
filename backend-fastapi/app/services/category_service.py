@@ -1,11 +1,119 @@
+import re
+from decimal import Decimal
+
 from sqlalchemy.orm import Session
 import uuid
 
-from app.db_models import TCategory, TTag , TCategoryTypes , TUnit,TGstrates
+from app.db_models import (
+    TCategory,
+    TMasterTypes,
+    TMasters,
+    TTag,
+)
 from app.models.category.category_models import (
     CategoryCreateRequest,
     CategoryUpdateRequest
 )
+
+
+def _normalize_category_type(value: str) -> str:
+    return "_".join(value.strip().lower().split())
+
+
+def _parse_gst_percentage(value: str):
+    match = re.search(r"\d+(?:\.\d+)?", str(value))
+    return Decimal(match.group()) if match else None
+
+
+def _normalize_unit_name(value: str) -> str:
+    return " ".join(value.strip().lower().split())
+
+
+def _is_active_category_type(category_type: str, db: Session) -> bool:
+    master_type = (
+        db.query(TMasterTypes)
+        .filter(
+            TMasterTypes.master_type_name.ilike("Category Type"),
+            TMasterTypes.is_active.is_(True),
+            TMasterTypes.is_deleted.is_(False),
+        )
+        .first()
+    )
+    if master_type is None:
+        return False
+
+    category_types = (
+        db.query(TMasters)
+        .filter(
+            TMasters.master_type_id == master_type.master_type_id,
+            TMasters.is_active.is_(True),
+            TMasters.is_deleted.is_(False),
+        )
+        .all()
+    )
+    normalized_category_type = _normalize_category_type(category_type)
+    return any(
+        _normalize_category_type(option.master_name) == normalized_category_type
+        for option in category_types
+    )
+
+
+def _is_active_gst_percentage(gst_percentage: float, db: Session) -> bool:
+    master_type = (
+        db.query(TMasterTypes)
+        .filter(
+            TMasterTypes.master_type_name.ilike("GST Percentage"),
+            TMasterTypes.is_active.is_(True),
+            TMasterTypes.is_deleted.is_(False),
+        )
+        .first()
+    )
+    if master_type is None:
+        return False
+
+    gst_rates = (
+        db.query(TMasters)
+        .filter(
+            TMasters.master_type_id == master_type.master_type_id,
+            TMasters.is_active.is_(True),
+            TMasters.is_deleted.is_(False),
+        )
+        .all()
+    )
+    requested_rate = Decimal(str(gst_percentage))
+    return any(
+        _parse_gst_percentage(option.master_name) == requested_rate
+        for option in gst_rates
+    )
+
+
+def _is_active_unit(unit_name: str, db: Session) -> bool:
+    master_type = (
+        db.query(TMasterTypes)
+        .filter(
+            TMasterTypes.master_type_name.ilike("Unit"),
+            TMasterTypes.is_active.is_(True),
+            TMasterTypes.is_deleted.is_(False),
+        )
+        .first()
+    )
+    if master_type is None:
+        return False
+
+    units = (
+        db.query(TMasters)
+        .filter(
+            TMasters.master_type_id == master_type.master_type_id,
+            TMasters.is_active.is_(True),
+            TMasters.is_deleted.is_(False),
+        )
+        .all()
+    )
+    normalized_unit_name = _normalize_unit_name(unit_name)
+    return any(
+        _normalize_unit_name(unit.master_name) == normalized_unit_name
+        for unit in units
+    )
 
 
 ###########################################################
@@ -66,6 +174,28 @@ def get_category_service(category_id: int, db: Session):
 def create_category_service(request: CategoryCreateRequest, db: Session):
     print("/categories POST called", request)
     try:
+        if not _is_active_category_type(request.category_type, db):
+            return {
+                "status": False,
+                "message": "Select an active Category Type from Master Data.",
+            }
+        if request.gst_percentage is not None and not _is_active_gst_percentage(
+            request.gst_percentage,
+            db,
+        ):
+            return {
+                "status": False,
+                "message": "Select an active GST Percentage from Master Data.",
+            }
+        if request.default_unit is not None and not _is_active_unit(
+            request.default_unit,
+            db,
+        ):
+            return {
+                "status": False,
+                "message": "Select an active Unit from Master Data.",
+            }
+
         # Check if category name already exists
         existing = (
             db.query(TCategory)
@@ -158,6 +288,31 @@ def update_category_service(
             return {
                 "status": False,
                 "message": "Category not found"
+            }
+
+        if request.category_type is not None and not _is_active_category_type(
+            request.category_type,
+            db,
+        ):
+            return {
+                "status": False,
+                "message": "Select an active Category Type from Master Data.",
+            }
+        if request.gst_percentage is not None and not _is_active_gst_percentage(
+            request.gst_percentage,
+            db,
+        ):
+            return {
+                "status": False,
+                "message": "Select an active GST Percentage from Master Data.",
+            }
+        if request.default_unit is not None and not _is_active_unit(
+            request.default_unit,
+            db,
+        ):
+            return {
+                "status": False,
+                "message": "Select an active Unit from Master Data.",
             }
 
         # Update fields (exclude tags)
@@ -261,22 +416,42 @@ def get_tag_suggestions_service(q: str = None, db: Session = None):
 def get_category_types_service(db: Session):
     print("/category-types called")
     try:
+        master_type = (
+            db.query(TMasterTypes)
+            .filter(
+                TMasterTypes.master_type_name.ilike("Category Type"),
+                TMasterTypes.is_active.is_(True),
+                TMasterTypes.is_deleted.is_(False),
+            )
+            .first()
+        )
+        if master_type is None:
+            return {
+                "status": True,
+                "message": "Create or activate the Category Type master type.",
+                "data": [],
+            }
+
         types = (
-            db.query(TCategoryTypes)
-            .filter(TCategoryTypes.is_deleted == False)
-            .order_by(TCategoryTypes.category_type_id.asc())
+            db.query(TMasters)
+            .filter(
+                TMasters.master_type_id == master_type.master_type_id,
+                TMasters.is_active.is_(True),
+                TMasters.is_deleted.is_(False),
+            )
+            .order_by(TMasters.master_name.asc())
             .all()
         )
 
         return {
-            "status" : True,
-            "data" : [
+            "status": True,
+            "data": [
                 {
-                    "category_type_id" : type.category_type_id,
-                    "type_name" : type.type_name
+                    "category_type_id": item.master_id,
+                    "type_name": item.master_name,
                 }
-                for type in types
-            ]
+                for item in types
+            ],
         }
     except Exception as e:
         return {
@@ -291,10 +466,30 @@ def get_category_types_service(db: Session):
 def get_units_service(db: Session):
     print("/units called")
     try:
+        master_type = (
+            db.query(TMasterTypes)
+            .filter(
+                TMasterTypes.master_type_name.ilike("Unit"),
+                TMasterTypes.is_active.is_(True),
+                TMasterTypes.is_deleted.is_(False),
+            )
+            .first()
+        )
+        if master_type is None:
+            return {
+                "status": True,
+                "message": "Create or activate the Unit master type.",
+                "data": [],
+            }
+
         units = (
-            db.query(TUnit)
-            .filter(TUnit.is_active == True)
-            .order_by(TUnit.unit_id.asc())
+            db.query(TMasters)
+            .filter(
+                TMasters.master_type_id == master_type.master_type_id,
+                TMasters.is_active.is_(True),
+                TMasters.is_deleted.is_(False),
+            )
+            .order_by(TMasters.master_name.asc())
             .all()
         )
         return {
@@ -302,8 +497,8 @@ def get_units_service(db: Session):
             "message": "Units fetched successfully",
             "data": [
                 {
-                    "unit_id" : unit.unit_id,
-                    "unit_name" : unit.unit_name
+                    "unit_id": unit.master_id,
+                    "unit_name": unit.master_name,
                 }
                 for unit in units
             ]
@@ -318,28 +513,55 @@ def get_gst_rates(db: Session):
     print("/gst rates is calling")
 
     try:
-        gst = (
-            db.query(TGstrates)
-            .filter(TGstrates.is_deleted == False)
-            .order_by(TGstrates.gst_rate_id)
+        master_type = (
+            db.query(TMasterTypes)
+            .filter(
+                TMasterTypes.master_type_name.ilike("GST Percentage"),
+                TMasterTypes.is_active.is_(True),
+                TMasterTypes.is_deleted.is_(False),
+            )
+            .first()
+        )
+        if master_type is None:
+            return {
+                "status": True,
+                "message": "Create or activate the GST Percentage master type.",
+                "data": [],
+            }
+
+        gst_rates = (
+            db.query(TMasters)
+            .filter(
+                TMasters.master_type_id == master_type.master_type_id,
+                TMasters.is_active.is_(True),
+                TMasters.is_deleted.is_(False),
+            )
             .all()
         )
+        gst_rates = sorted(
+            (
+                rate
+                for rate in gst_rates
+                if _parse_gst_percentage(rate.master_name) is not None
+            ),
+            key=lambda rate: _parse_gst_percentage(rate.master_name),
+        )
         return {
-            "status" : True,
-            "data" : [
+            "status": True,
+            "data": [
                 {
-                    "gst_rate_id" : g.gst_rate_id,
-                    "gst_label" : g.gst_label
+                    "gst_rate_id": rate.master_id,
+                    "gst_label": rate.master_name,
+                    "gst_percentage": float(_parse_gst_percentage(rate.master_name)),
                 }
-
-                for g in gst
-            ]
+                for rate in gst_rates
+            ],
         }
     except Exception as e:
         return {
-            "status" : False,
-            "message" : str(e),
-            "data" : []
+            "status": False,
+            "message": str(e),
+            "data": [],
         }
 
 def get_all_tags(db: Session):

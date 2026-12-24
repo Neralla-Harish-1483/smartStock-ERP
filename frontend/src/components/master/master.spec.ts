@@ -48,6 +48,21 @@ describe('Master', () => {
     expect(component).toBeTruthy();
   });
 
+  it('protects manufacturer dropdown types from rename and deletion', () => {
+    for (const masterTypeName of [
+      'Tax Registration Type',
+      'Industry Type',
+      'Capacity Unit',
+    ]) {
+      expect(component.isProtectedMasterType({
+        master_type_id: 1,
+        master_type_name: masterTypeName,
+        master_type_description: '',
+        is_active: true,
+      })).toBe(true);
+    }
+  });
+
   it('creates a master type and reloads the available types', () => {
     component.typeForm.setValue({
       master_type_name: ' Manufacturer Type ',

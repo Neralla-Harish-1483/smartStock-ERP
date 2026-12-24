@@ -36,6 +36,7 @@ export class Login {
   isMasterAccount = signal(false);
   resultStatus = signal(false);
   resultIsMaster = signal(false);
+  masterPasswordEmailSent: boolean = false;
   
   // Track if email check is in progress
   isCheckingEmail: boolean = false;
@@ -62,6 +63,7 @@ export class Login {
     this.loginError = '';
     this.isMasterUser = false;
     this.isMasterAccount.set(false);
+    this.masterPasswordEmailSent = false;
     
     // Reset email verification states
     this.emailValid.set(false);
@@ -98,6 +100,7 @@ export class Login {
     this.emailValid.set(false);
     this.emailExists.set(false);
     this.isMasterAccount.set(false);
+    this.masterPasswordEmailSent = false;
 
     this.apiService.checkEmail({
       email: this.username
@@ -111,14 +114,16 @@ export class Login {
         if (res.status && res.isMaster) {
           // This is a master account
           this.isMasterAccount.set(true);
+          this.masterPasswordEmailSent = res.emailSent === true;
           this.emailValid.set(true); // Mark as valid for login
           this.emailExists.set(true);
           this.resultIsMaster.set(true);
           
-          // For master accounts, we don't show email verification message
-          // They can directly login with the temporary password
           this.snackBar.open(
-            "Master account detected. Please login with your temporary password.",
+            res.message ||
+              (this.masterPasswordEmailSent
+                ? "Temporary password sent to your email."
+                : "Email could not be sent; your existing password is unchanged."),
             "Close",
             { duration: 3000 }
           );
@@ -198,6 +203,10 @@ export class Login {
       return;
     }
 
+    if (this.isCheckingEmail) {
+      return;
+    }
+
     // For master accounts, skip email verification check
     if (this.isMasterAccount()) {
       // Proceed directly to login for master accounts
@@ -207,21 +216,8 @@ export class Login {
 
     // For regular users, check if email exists
     if (!this.emailValid()) {
-      // Try checking email again
       this.checkEmailExists();
-      
-      // Wait a bit and then check again before proceeding
-      setTimeout(() => {
-        if (!this.emailValid()) {
-          this.snackBar.open(
-            "Please verify your email address first",
-            "Close",
-            { duration: 3000 }
-          );
-          return;
-        }
-        this.proceedWithLogin();
-      }, 500);
+      return;
     } else {
       this.proceedWithLogin();
     }
