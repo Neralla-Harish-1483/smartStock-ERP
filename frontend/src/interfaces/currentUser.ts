@@ -6,6 +6,7 @@ export interface CurrentUser {
   mobilenumber: string;
 
   role_id: number;
+  role_name?: string;
   warehouse_id: number | null;
   parent_user: number | null;
 

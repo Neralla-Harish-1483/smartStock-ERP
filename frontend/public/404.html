@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Loading SmartStock ERP</title>
+  </head>
+  <body>
+    <script>
+      (function () {
+        var base = '/smartStock-ERP';
+        var path = window.location.pathname.slice(base.length) || '/';
+        var route = path + window.location.search + window.location.hash;
+        window.location.replace(base + '/?p=' + encodeURIComponent(route));
+      })();
+    </script>
+  </body>
+</html>

@@ -595,6 +595,42 @@
   justify-content: center;
 }
 
+.btn-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 5px 9px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.btn-action .material-icons {
+  font-size: 16px;
+}
+
+.btn-action-approve {
+  color: #15803d;
+  background: #dcfce7;
+  border-color: #86efac;
+}
+
+.btn-action-reject {
+  color: #b91c1c;
+  background: #fee2e2;
+  border-color: #fca5a5;
+}
+
+.btn-action:hover {
+  filter: brightness(0.96);
+}
+
 .btn-icon {
   padding: 6px;
   border: none;

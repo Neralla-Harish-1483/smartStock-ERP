@@ -2,6 +2,12 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
+declare global {
+    interface Window {
+        __SMARTSTOCK_API_URL__?: string;
+    }
+}
+
 @Injectable({
   providedIn:'root'
 })
@@ -10,7 +16,7 @@ export class ApiService{
         throw new Error("Method not implemented.");
     }
 
-    api="http://localhost:8000";
+    api = window.__SMARTSTOCK_API_URL__ || 'http://localhost:8000';
 
     constructor(private http:HttpClient){}
 

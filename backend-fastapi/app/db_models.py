@@ -1,4 +1,4 @@
-from sqlalchemy import (Column,Integer,String,Boolean,DateTime,Date,Float,ForeignKey,Numeric,Time,UniqueConstraint)
+﻿from sqlalchemy import (Column,Integer,String,Boolean,DateTime,Date,Float,ForeignKey,Numeric,Time,UniqueConstraint)
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.env import Base
@@ -877,17 +877,10 @@ class TStoreOnboardingHistory(Base):
 
     action_type = Column(String(50), nullable=False)
 
-    previous_status = Column(
-        Integer,
-        ForeignKey("t_approval_status.approval_status_id"),
-        nullable=True
-    )
+    # Store workflow status IDs (1-8) are independent of approval-status IDs.
+    previous_status = Column(Integer, nullable=True)
 
-    current_status = Column(
-        Integer,
-        ForeignKey("t_approval_status.approval_status_id"),
-        nullable=False
-    )
+    current_status = Column(Integer, nullable=False)
 
     remarks = Column(Text)
 
@@ -1204,6 +1197,8 @@ class TProducts(Base):
         String(20),
         default="active"
     )
+
+    is_store_local = Column(Boolean, nullable=False, default=False)
 
     # Audit Fields
     created_by = Column(
@@ -2112,6 +2107,113 @@ class TStoreProducts(Base):
             name="uq_store_product"
         ),
     )
+
+class TStoreCategories(Base):
+    __tablename__ = "t_store_categories"
+    __table_args__ = (
+        UniqueConstraint(
+            "store_id",
+            "source_category_id",
+            name="uq_store_source_category",
+        ),
+    )
+
+    store_category_id = Column(Integer, primary_key=True, index=True)
+    store_id = Column(Integer, ForeignKey("t_stores.store_id"), nullable=False, index=True)
+    source_category_id = Column(Integer, ForeignKey("t_category.category_id"))
+    category_name = Column(String(255), nullable=False)
+    description = Column(Text)
+    is_active = Column(Boolean, nullable=False, default=True)
+    is_deleted = Column(Boolean, nullable=False, default=False)
+    created_by = Column(Integer, ForeignKey("t_users.userid"))
+    created_date = Column(DateTime(timezone=True), server_default=func.now())
+    modified_by = Column(Integer, ForeignKey("t_users.userid"))
+    modified_date = Column(DateTime(timezone=True), onupdate=func.now())
+
+
+class TStoreProductDetails(Base):
+    __tablename__ = "t_store_product_details"
+    __table_args__ = (
+        UniqueConstraint("store_id", "product_id", name="uq_store_product_details"),
+    )
+
+    store_product_detail_id = Column(Integer, primary_key=True, index=True)
+    store_id = Column(Integer, ForeignKey("t_stores.store_id"), nullable=False, index=True)
+    product_id = Column(Integer, ForeignKey("t_products.product_id"), nullable=False, index=True)
+    store_category_id = Column(Integer, ForeignKey("t_store_categories.store_category_id"))
+    product_name = Column(String(200), nullable=False)
+    barcode = Column(String(100))
+    description = Column(Text)
+    unit = Column(String(50))
+    purchase_price = Column(Numeric(12, 2))
+    selling_price = Column(Numeric(12, 2), nullable=False, default=0)
+    mrp = Column(Numeric(12, 2))
+    gst_percentage = Column(Numeric(5, 2), nullable=False, default=0)
+    tax_inclusive = Column(Boolean, nullable=False, default=False)
+    available_online = Column(Boolean, nullable=False, default=True)
+    featured_product = Column(Boolean, nullable=False, default=False)
+    is_active = Column(Boolean, nullable=False, default=True)
+    is_deleted = Column(Boolean, nullable=False, default=False)
+    created_by = Column(Integer, ForeignKey("t_users.userid"))
+    created_date = Column(DateTime(timezone=True), server_default=func.now())
+    modified_by = Column(Integer, ForeignKey("t_users.userid"))
+    modified_date = Column(DateTime(timezone=True), onupdate=func.now())
+
+
+class TStoreCustomers(Base):
+    __tablename__ = "t_store_customers"
+
+    customer_id = Column(Integer, primary_key=True, index=True)
+    mobile = Column(String(20), nullable=False, unique=True, index=True)
+    display_name = Column(String(150))
+    password_hash = Column(String(255))
+    is_active = Column(Boolean, nullable=False, default=True)
+    created_date = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class TStoreOrders(Base):
+    __tablename__ = "t_store_orders"
+
+    order_id = Column(Integer, primary_key=True, index=True)
+    order_number = Column(String(60), nullable=False, unique=True, index=True)
+    store_id = Column(Integer, ForeignKey("t_stores.store_id"), nullable=False, index=True)
+    customer_id = Column(Integer, ForeignKey("t_store_customers.customer_id"), index=True)
+    order_source = Column(String(20), nullable=False)
+    customer_name = Column(String(150), nullable=False)
+    customer_mobile = Column(String(20))
+    customer_email = Column(String(150))
+    status = Column(String(20), nullable=False, default="NEW")
+    payment_method = Column(String(30), nullable=False)
+    payment_status = Column(String(20), nullable=False, default="UNPAID")
+    paid_date = Column(DateTime(timezone=True))
+    fulfillment_type = Column(String(20), nullable=False, default="PICKUP")
+    scheduled_for = Column(DateTime(timezone=True))
+    delivery_address = Column(Text)
+    delivery_provider = Column(String(30))
+    delivery_fee = Column(Numeric(12, 2), nullable=False, default=0)
+    subtotal = Column(Numeric(12, 2), nullable=False)
+    discount_amount = Column(Numeric(12, 2), nullable=False, default=0)
+    tax_amount = Column(Numeric(12, 2), nullable=False, default=0)
+    total_amount = Column(Numeric(12, 2), nullable=False)
+    created_by = Column(Integer, ForeignKey("t_users.userid"))
+    created_date = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+class TStoreOrderItems(Base):
+    __tablename__ = "t_store_order_items"
+
+    order_item_id = Column(Integer, primary_key=True, index=True)
+    order_id = Column(
+        Integer,
+        ForeignKey("t_store_orders.order_id", ondelete="CASCADE"),
+        nullable=False,
+        index=True
+    )
+    product_id = Column(Integer, ForeignKey("t_products.product_id"), nullable=False)
+    product_name = Column(String(200), nullable=False)
+    quantity = Column(Numeric(12, 3), nullable=False)
+    unit_price = Column(Numeric(12, 2), nullable=False)
+    gst_percentage = Column(Numeric(5, 2), nullable=False, default=0)
+    line_total = Column(Numeric(12, 2), nullable=False)
 
 class TProductRequests(Base):
     __tablename__ = "t_product_requests"

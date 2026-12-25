@@ -34,6 +34,9 @@ export class WarehouseService{
     getallwarehousemanagers(){
         return this.api.get("/wm")
     }
+    getallstoremanagers(){
+        return this.api.get("/sm")
+    }
     getstafftowarehouse(warehouse_id: number){
         return this.api.get(`/getstaff/${warehouse_id}`)
     }

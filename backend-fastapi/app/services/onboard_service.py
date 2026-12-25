@@ -9,7 +9,7 @@ def onboard_request(db: Session):
     try:
         store_request = (
             db.query(TStoreOnboardingRequest)
-            .filter(TStoreOnboardingRequest.request_status == 5)
+            .filter(TStoreOnboardingRequest.request_status == "5")
             .order_by(TStoreOnboardingRequest.request_id.asc())
             .all()
         )

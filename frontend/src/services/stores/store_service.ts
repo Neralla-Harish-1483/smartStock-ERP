@@ -22,13 +22,25 @@ export class StoreService{
     storeTypes(){
         return this.api.get("/getst")
     }
-    deletestore(store_id: number){
-        return this.api.post("/dstore",{store_id})
+    deletestore(store_id: number, modified_by: number | null = null){
+        return this.api.post("/dstore",{store_id, modified_by})
     }
     storerequest(userid: any){
         return this.api.get(`/getallstorerequests/${userid}`)
     }
     submitStoreRequest(payload: any){
         return this.api.post("/createrequest",payload)
+    }
+    getstoretypes(){
+        return this.api.get("/getst")
+    }
+    getbusinesstypes(){
+        return this.api.get("/getbt")
+    }
+    getpaymentoptions(){
+        return this.api.get("/getpo")
+    }
+    updateStore(store_id: number, data: any) {
+    return this.api.post(`/updatestore`, { store_id, ...data });
     }
 }

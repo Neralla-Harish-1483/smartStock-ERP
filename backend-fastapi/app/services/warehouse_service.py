@@ -330,6 +330,33 @@ def get_warehouse_managers(db: Session):
         }
 
 
+def get_store_managers(db: Session):
+    try:
+        managers = (
+            db.query(TUsers)
+            .filter(
+                TUsers.role_id == 12,
+                TUsers.is_deleted == False,
+                TUsers.status == True,
+            )
+            .order_by(TUsers.userid.asc())
+            .all()
+        )
+        return {
+            "status": True,
+            "data": [
+                {
+                    "userid": manager.userid,
+                    "username": manager.username,
+                    "firstname": manager.firstname,
+                    "lastname": manager.lastname,
+                }
+                for manager in managers
+            ],
+        }
+    except Exception as e:
+        return {"status": False, "message": str(e), "data": []}
+
 def get_staff_to_warehouse(warehouse_id: int, db: Session):
 
     print("Get staff to warehouse service called")

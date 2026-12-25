@@ -1,0 +1,418 @@
+﻿from jose import JWTError, jwt
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.orm import Session
+
+from app.db_models import TStoreCustomers, TStores, TUsers
+from app.env import get_db
+from app.models.store_orders import (
+    CustomerStoreOrderRequest,
+    StoreCustomerLoginRequest,
+    StoreCustomerRegisterRequest,
+    PosStoreOrderRequest,
+    StoreCategoryCreateRequest,
+    StoreCategoryUpdateRequest,
+    StoreInventoryUpdateRequest,
+    StoreProductCreateRequest,
+    StoreProductUpdateRequest,
+    StoreSettingsUpdateRequest,
+    StoreOrderStatusRequest,
+)
+from app.services.store_orders_service import (
+    create_customer_order,
+    create_pos_order,
+    get_owner_dashboard,
+    get_owner_catalog as get_owner_catalog_data,
+    create_owner_category,
+    create_owner_product,
+    get_owner_customers,
+    get_owner_customer_orders,
+    get_owner_order_details,
+    get_owner_inventory,
+    get_owner_orders,
+    get_owner_reports,
+    get_owner_settings,
+    get_owner_store,
+    get_owner_stores,
+    get_store_customer_orders,
+    login_store_customer,
+    register_store_customer,
+    get_public_store_catalog,
+    delete_owner_category,
+    delete_owner_product,
+    update_owner_category,
+    update_owner_product,
+    update_owner_inventory,
+    update_owner_settings,
+    update_customer_order_status,
+)
+from app.utils.token import ALGORITHM, SECRET_KEY
+
+router = APIRouter()
+bearer = HTTPBearer(auto_error=False)
+
+
+def get_authenticated_user(
+    credentials: HTTPAuthorizationCredentials = Depends(bearer),
+    db: Session = Depends(get_db),
+):
+    if credentials is None:
+        raise HTTPException(status_code=401, detail="Authentication is required.")
+    try:
+        payload = jwt.decode(
+            credentials.credentials,
+            SECRET_KEY,
+            algorithms=[ALGORITHM],
+        )
+        user_id = int(payload.get("userid", 0))
+    except (JWTError, TypeError, ValueError):
+        raise HTTPException(status_code=401, detail="Invalid or expired access token.")
+
+    user = (
+        db.query(TUsers)
+        .filter(
+            TUsers.userid == user_id,
+            TUsers.status.is_(True),
+            TUsers.isactive.is_(True),
+            TUsers.is_deleted.is_(False),
+        )
+        .first()
+    )
+    if user is None:
+        raise HTTPException(status_code=401, detail="Active user account was not found.")
+    return user
+
+
+def get_authenticated_store_customer(
+    credentials: HTTPAuthorizationCredentials = Depends(bearer),
+    db: Session = Depends(get_db),
+):
+    if credentials is None:
+        raise HTTPException(status_code=401, detail="Customer sign-in is required.")
+    try:
+        payload = jwt.decode(
+            credentials.credentials,
+            SECRET_KEY,
+            algorithms=[ALGORITHM],
+        )
+        customer_id = int(payload.get("customer_id", 0))
+    except (JWTError, TypeError, ValueError):
+        raise HTTPException(status_code=401, detail="Invalid or expired customer session.")
+
+    if payload.get("token_type") != "store_customer":
+        raise HTTPException(status_code=401, detail="Invalid customer session.")
+    customer = (
+        db.query(TStoreCustomers)
+        .filter(
+            TStoreCustomers.customer_id == customer_id,
+            TStoreCustomers.is_active.is_(True),
+        )
+        .first()
+    )
+    if customer is None:
+        raise HTTPException(status_code=401, detail="Active customer account was not found.")
+    return customer
+
+
+def get_optional_store_customer(
+    credentials: HTTPAuthorizationCredentials = Depends(bearer),
+    db: Session = Depends(get_db),
+):
+    if credentials is None:
+        return None
+    return get_authenticated_store_customer(credentials, db)
+
+
+@router.post("/public/customer/register")
+def register_customer(
+    request: StoreCustomerRegisterRequest,
+    db: Session = Depends(get_db),
+):
+    return register_store_customer(request, db)
+
+
+@router.post("/public/customer/login")
+def login_customer(
+    request: StoreCustomerLoginRequest,
+    db: Session = Depends(get_db),
+):
+    return login_store_customer(request, db)
+
+@router.get("/public/stores/{store_code}/catalog")
+def get_store_catalog(store_code: str, db: Session = Depends(get_db)):
+    return get_public_store_catalog(store_code, db)
+
+
+@router.post("/public/stores/{store_code}/orders")
+def place_customer_order(
+    store_code: str,
+    request: CustomerStoreOrderRequest,
+    db: Session = Depends(get_db),
+    customer: TStoreCustomers | None = Depends(get_optional_store_customer),
+):
+    store = (
+        db.query(TStores)
+        .filter(
+            TStores.store_code == store_code,
+            TStores.is_active.is_(True),
+            TStores.is_deleted.is_(False),
+            TStores.visible_to_customers.is_(True),
+        )
+        .first()
+    )
+    if store is None:
+        raise HTTPException(status_code=404, detail="Store not found.")
+    return create_customer_order(store, request, db, customer)
+
+
+@router.get("/public/stores/{store_code}/account/orders")
+def get_customer_account_orders(
+    store_code: str,
+    customer: TStoreCustomers = Depends(get_authenticated_store_customer),
+    db: Session = Depends(get_db),
+):
+    store = (
+        db.query(TStores)
+        .filter(
+            TStores.store_code == store_code,
+            TStores.is_active.is_(True),
+            TStores.is_deleted.is_(False),
+            TStores.visible_to_customers.is_(True),
+        )
+        .first()
+    )
+    if store is None:
+        raise HTTPException(status_code=404, detail="Store not found.")
+    return {"data": get_store_customer_orders(store, customer, db)}
+
+@router.get("/stores/mine")
+def get_my_stores(
+    user: TUsers = Depends(get_authenticated_user),
+    db: Session = Depends(get_db),
+):
+    return {"data": get_owner_stores(user, db)}
+
+
+@router.get("/stores/{store_code}/catalog")
+def get_owner_catalog(
+    store_code: str,
+    user: TUsers = Depends(get_authenticated_user),
+    db: Session = Depends(get_db),
+):
+    store = get_owner_store(store_code, user, db)
+    return get_owner_catalog_data(store, db)
+
+
+@router.post("/stores/{store_code}/products")
+def create_store_product(
+    store_code: str,
+    request: StoreProductCreateRequest,
+    user: TUsers = Depends(get_authenticated_user),
+    db: Session = Depends(get_db),
+):
+    store = get_owner_store(store_code, user, db)
+    return create_owner_product(store, request, user, db)
+
+
+@router.put("/stores/{store_code}/products/{product_id}")
+def update_store_product(
+    store_code: str,
+    product_id: int,
+    request: StoreProductUpdateRequest,
+    user: TUsers = Depends(get_authenticated_user),
+    db: Session = Depends(get_db),
+):
+    store = get_owner_store(store_code, user, db)
+    return update_owner_product(
+        store, product_id, request.dict(exclude_unset=True), user, db
+    )
+
+
+@router.delete("/stores/{store_code}/products/{product_id}")
+def delete_store_product(
+    store_code: str,
+    product_id: int,
+    user: TUsers = Depends(get_authenticated_user),
+    db: Session = Depends(get_db),
+):
+    store = get_owner_store(store_code, user, db)
+    return delete_owner_product(store, product_id, db)
+
+
+@router.post("/stores/{store_code}/categories")
+def create_store_category(
+    store_code: str,
+    request: StoreCategoryCreateRequest,
+    user: TUsers = Depends(get_authenticated_user),
+    db: Session = Depends(get_db),
+):
+    store = get_owner_store(store_code, user, db)
+    return create_owner_category(store, request, user, db)
+
+
+@router.put("/stores/{store_code}/categories/{category_id}")
+def update_store_category(
+    store_code: str,
+    category_id: int,
+    request: StoreCategoryUpdateRequest,
+    user: TUsers = Depends(get_authenticated_user),
+    db: Session = Depends(get_db),
+):
+    store = get_owner_store(store_code, user, db)
+    return update_owner_category(
+        store, category_id, request.dict(exclude_unset=True), user, db
+    )
+
+
+@router.delete("/stores/{store_code}/categories/{category_id}")
+def delete_store_category(
+    store_code: str,
+    category_id: int,
+    user: TUsers = Depends(get_authenticated_user),
+    db: Session = Depends(get_db),
+):
+    store = get_owner_store(store_code, user, db)
+    return delete_owner_category(store, category_id, db)
+
+
+@router.get("/stores/{store_code}/dashboard")
+def get_store_dashboard(
+    store_code: str,
+    days: int = Query(default=7, ge=1, le=30),
+    user: TUsers = Depends(get_authenticated_user),
+    db: Session = Depends(get_db),
+):
+    store = get_owner_store(store_code, user, db)
+    return get_owner_dashboard(store, days, db)
+
+
+@router.get("/stores/{store_code}/inventory")
+def get_store_inventory(
+    store_code: str,
+    user: TUsers = Depends(get_authenticated_user),
+    db: Session = Depends(get_db),
+):
+    store = get_owner_store(store_code, user, db)
+    return get_owner_inventory(store, db)
+
+
+@router.put("/stores/{store_code}/inventory/{product_id}")
+def update_store_inventory(
+    store_code: str,
+    product_id: int,
+    request: StoreInventoryUpdateRequest,
+    user: TUsers = Depends(get_authenticated_user),
+    db: Session = Depends(get_db),
+):
+    store = get_owner_store(store_code, user, db)
+    return update_owner_inventory(
+        store,
+        product_id,
+        request.stock_quantity,
+        request.reorder_level,
+        db,
+    )
+
+
+@router.get("/stores/{store_code}/orders")
+def get_store_orders(
+    store_code: str,
+    status: str = Query(default=None, pattern="^(NEW|COMPLETED|CANCELLED)$"),
+    user: TUsers = Depends(get_authenticated_user),
+    db: Session = Depends(get_db),
+):
+    store = get_owner_store(store_code, user, db)
+    return {"data": get_owner_orders(store, status, db)}
+
+
+@router.get("/stores/{store_code}/orders/{order_id}")
+def get_store_order_details(
+    store_code: str,
+    order_id: int,
+    user: TUsers = Depends(get_authenticated_user),
+    db: Session = Depends(get_db),
+):
+    store = get_owner_store(store_code, user, db)
+    return {"data": get_owner_order_details(store, order_id, db)}
+
+
+@router.get("/stores/{store_code}/customers")
+def get_store_customers(
+    store_code: str,
+    user: TUsers = Depends(get_authenticated_user),
+    db: Session = Depends(get_db),
+):
+    store = get_owner_store(store_code, user, db)
+    return {"data": get_owner_customers(store, db)}
+
+
+@router.get("/stores/{store_code}/customers/{customer_mobile}/orders")
+def get_owner_customer_orders_route(
+    store_code: str,
+    customer_mobile: str,
+    user: TUsers = Depends(get_authenticated_user),
+    db: Session = Depends(get_db),
+):
+    store = get_owner_store(store_code, user, db)
+    return {"data": get_owner_customer_orders(store, customer_mobile, db)}
+
+
+@router.get("/stores/{store_code}/reports")
+def get_store_reports(
+    store_code: str,
+    days: int = Query(default=7, ge=1, le=365),
+    user: TUsers = Depends(get_authenticated_user),
+    db: Session = Depends(get_db),
+):
+    store = get_owner_store(store_code, user, db)
+    return get_owner_reports(store, days, db)
+
+
+@router.get("/stores/{store_code}/settings")
+def get_store_settings(
+    store_code: str,
+    user: TUsers = Depends(get_authenticated_user),
+    db: Session = Depends(get_db),
+):
+    store = get_owner_store(store_code, user, db)
+    return get_owner_settings(store)
+
+
+@router.put("/stores/{store_code}/settings")
+def update_store_settings(
+    store_code: str,
+    request: StoreSettingsUpdateRequest,
+    user: TUsers = Depends(get_authenticated_user),
+    db: Session = Depends(get_db),
+):
+    store = get_owner_store(store_code, user, db)
+    return update_owner_settings(store, request.dict(exclude_unset=True), db)
+
+
+@router.post("/stores/{store_code}/pos-orders")
+def create_pos_bill(
+    store_code: str,
+    request: PosStoreOrderRequest,
+    user: TUsers = Depends(get_authenticated_user),
+    db: Session = Depends(get_db),
+):
+    store = get_owner_store(store_code, user, db)
+    return create_pos_order(store, request, user, db)
+
+
+@router.patch("/stores/{store_code}/orders/{order_id}")
+def update_order_status(
+    store_code: str,
+    order_id: int,
+    request: StoreOrderStatusRequest,
+    user: TUsers = Depends(get_authenticated_user),
+    db: Session = Depends(get_db),
+):
+    store = get_owner_store(store_code, user, db)
+    return update_customer_order_status(
+        store,
+        order_id,
+        request.status,
+        db,
+        request.payment_method or "CASH",
+    )

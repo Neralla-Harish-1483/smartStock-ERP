@@ -17,10 +17,15 @@ import { Manufacturer } from '../components/manufacturer/manufacturer';
 import { Departments } from '../components/departments/departments';
 import { Designations } from '../components/designations/designations';
 import { Master } from '../components/master/master';
+import { Storefront } from '../components/storefront/storefront';
+import { StoreOwnerDashboard } from '../components/store-owner-dashboard/store-owner-dashboard';
+import { StorePos } from '../components/store-pos/store-pos';
+import { StoreOwnerManagement } from '../components/store-owner-management/store-owner-management';
 
 export const routes: Routes = [
     { path: '', redirectTo: 'login', pathMatch: 'full' },
     { path: 'login', component: Login },
+    { path: 'shop/:storeCode', component: Storefront },
     {
         path:'',
         component: Layout,
@@ -40,7 +45,17 @@ export const routes: Routes = [
             {path: 'manufacturer', component:Manufacturer},
             {path: 'departments', component: Departments},
             {path: 'designations', component: Designations},
-            {path: 'master', component: Master}
+            {path: 'master', component: Master},
+            {path: 'store-dashboard', component: StoreOwnerDashboard},
+            {path: 'pos', component: StorePos},
+            {path: 'store-products', component: StoreOwnerManagement, data: {storePage: 'products'}},
+            {path: 'store-categories', component: StoreOwnerManagement, data: {storePage: 'categories'}},
+            {path: 'store-inventory', component: StoreOwnerManagement, data: {storePage: 'inventory'}},
+            {path: 'store-orders', component: StoreOwnerManagement, data: {storePage: 'orders'}},
+            {path: 'store-customers', component: StoreOwnerManagement, data: {storePage: 'customers'}},
+            {path: 'store-reports', component: StoreOwnerManagement, data: {storePage: 'reports'}},
+            {path: 'store-qr', component: StoreOwnerManagement, data: {storePage: 'qr'}},
+            {path: 'store-settings', component: StoreOwnerManagement, data: {storePage: 'settings'}},
         ]
     }
 ];

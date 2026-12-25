@@ -1,6 +1,6 @@
 import { Component, OnInit, HostListener, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router, RouterModule, NavigationEnd } from '@angular/router';
+import { Router, RouterModule } from '@angular/router';
 import { AuthService } from '../../services/login.service/auth.service';
 import {GetLoginFromTokenService} from '../../services/auth.service';
 
@@ -16,9 +16,33 @@ export class Home implements OnInit {
   isSidebarOpen: boolean = true;
   showUserMenu: boolean = false;
   userData: any = null;
-  currentPageTitle: string = 'Dashboard';
+  private readonly pageTitles: Record<string, string> = {
+    '/home': 'Dashboard',
+    '/products': 'Products',
+    '/categories': 'Categories',
+    '/users': 'Users',
+    '/roles': 'Roles',
+    '/stores': 'Stores',
+    '/warehouse': 'Warehouses',
+    '/purchasein': 'Purchase In',
+    '/purchaseout': 'Purchase Out',
+    '/onboarding': 'Onboarding',
+    '/landingpage': 'LandingPage',
+    '/approvals': 'Approvals',
+    '/store-dashboard': 'Sales dashboard',
+    '/pos': 'POS billing',
+    '/store-products': 'Products',
+    '/store-categories': 'Categories',
+    '/store-inventory': 'Inventory',
+    '/store-orders': 'Orders',
+    '/store-customers': 'Customers',
+    '/store-reports': 'Reports',
+    '/store-qr': 'QR Management',
+    '/store-settings': 'Settings',
+  };
   isMobile: boolean = false;
   role_id = signal(0)
+  role_name = signal('')
 
   constructor(
     private router: Router,
@@ -34,6 +58,7 @@ export class Home implements OnInit {
     }
 
     this.role_id.set(this.getCurrentUser()?.role_id || 0);
+    this.role_name.set(this.getCurrentUser()?.role_name || '');
 
     console.log("role_id from the home: ",this.role_id());
     
@@ -46,8 +71,9 @@ export class Home implements OnInit {
           username: decodedToken.username,
           firstname: decodedToken.firstname,
           lastname: decodedToken.lastname,
+          name: `${decodedToken.firstname || ''} ${decodedToken.lastname || ''}`.trim(),
           mobilenumber: decodedToken.mobilenumber,
-          role: decodedToken.role,
+          role: decodedToken.role_name || decodedToken.role,
           isactive: decodedToken.isactive
         };
         console.log('User data from token:', this.userData);
@@ -64,19 +90,23 @@ export class Home implements OnInit {
       return;
     }
 
-    // Update page title on route change
-    this.router.events.subscribe(event => {
-      if (event instanceof NavigationEnd) {
-        this.updatePageTitle(event.url);
-      }
-    });
-
     // Check if mobile
     this.checkMobile();
   }
 
+  get currentPageTitle(): string {
+    const path = this.router.url.split('?')[0];
+    if (path === '/store-dashboard' && this.isStoreOwner()) return 'Dashboard';
+    return this.pageTitles[path] || 'Dashboard';
+  }
+
   getCurrentUser() {
     return this.getLoginFromTokenService.currentUser();
+  }
+
+  isStoreOwner(): boolean {
+    const role = this.role_name().toUpperCase().replace(/_/g, ' ');
+    return role === 'SHOP OWNER' || role === 'STORE OWNER';
   }
 
   private decodeToken(token: string): any {
@@ -144,25 +174,6 @@ export class Home implements OnInit {
     } else {
       this.isSidebarOpen = true;
     }
-  }
-
-  private updatePageTitle(url: string): void {
-    const titles: { [key: string]: string } = {
-      '/home': 'Dashboard',
-      '/products': 'Products',
-      '/categories': 'Categories',
-      '/users': 'Users',
-      '/roles': 'Roles',
-      '/stores': 'Stores',
-      '/warehouse': 'Warehouses',
-      '/purchasein': 'Purchase In',
-      '/purchaseout': 'Purchase Out',
-      '/onboarding': 'Onboarding',
-      '/landingpage': 'LandingPage',
-      '/approvals' : 'Approvals'
-    };
-
-    this.currentPageTitle = titles[url] || 'Dashboard';
   }
 
   toggleSidebar(): void {

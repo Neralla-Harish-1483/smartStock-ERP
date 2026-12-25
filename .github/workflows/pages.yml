@@ -1,0 +1,59 @@
+name: Deploy frontend to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build -- --base-href /smartStock-ERP/
+      - name: Configure backend URL
+        env:
+          SMARTSTOCK_API_URL: ${{ vars.SMARTSTOCK_API_URL }}
+        run: |
+          if [ -n "$SMARTSTOCK_API_URL" ]; then
+            node -e 'const fs = require("node:fs"); fs.writeFileSync("frontend/dist/frontend/browser/runtime-config.js", `window.__SMARTSTOCK_API_URL__ = ${JSON.stringify(process.env.SMARTSTOCK_API_URL)};\n`);'
+          else
+            echo "SMARTSTOCK_API_URL is unset; the static site will use its local-development API fallback."
+          fi
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend/dist/frontend/browser
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

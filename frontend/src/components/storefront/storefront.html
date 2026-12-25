@@ -1,0 +1,434 @@
+﻿<div class="shop-page">
+  <div class="promo-bar"><span class="material-icons" aria-hidden="true">local_florist</span> Local favourites, ready when you are</div>
+
+  <header class="shop-header">
+    <a class="brand" [routerLink]="['/shop', storeCode]">
+      <span class="brand-icon material-icons" aria-hidden="true">storefront</span>
+      <span>
+        <strong>{{ catalog?.store?.store_name || 'SmartStock Store' }}</strong>
+        <small>{{ catalog?.store?.city || 'Local shopping' }} · {{ catalog?.store?.operating_hours || 'Open today' }}</small>
+      </span>
+    </a>
+
+    <label class="search-box">
+      <span class="material-icons" aria-hidden="true">search</span>
+      <input [(ngModel)]="searchText" type="search" placeholder="Search products" aria-label="Search products">
+    </label>
+
+    <nav class="shop-nav" aria-label="Shop navigation">
+      <a href="#products" (click)="openShop($event)">Shop</a>
+      <a href="#categories" (click)="openCategories($event)">Categories</a>
+      <a href="#orders" (click)="openOrders($event)">Orders</a>
+      <button class="cart-toggle" type="button" (click)="openCart()"
+        [attr.aria-label]="'Open cart, ' + cartCount + ' items'">
+        <span class="material-icons" aria-hidden="true">shopping_bag</span>
+        <span class="cart-count">{{ cartCount > 99 ? '99+' : cartCount }}</span>
+      </button>
+    </nav>
+
+    <div class="profile-menu-wrap">
+      <button class="login-icon-link" type="button" (click)="toggleProfileMenu($event)"
+        [attr.aria-label]="customerSession ? 'Your account menu' : 'Customer sign in'"
+        [attr.aria-expanded]="accountMenuOpen"
+        [title]="customerSession ? 'Your account' : 'Customer sign in'"><span class="material-icons" aria-hidden="true">person_outline</span></button>
+      <div class="profile-popover" *ngIf="accountMenuOpen" (click)="$event.stopPropagation()">
+        <ng-container *ngIf="customerSession as session">
+        <div class="profile-popover-user">
+          <span class="profile-popover-avatar material-icons" aria-hidden="true">person</span>
+          <span><strong>{{ session.customer.display_name }}</strong><small>{{ session.customer.mobile }}</small></span>
+        </div>
+        <button class="profile-popover-action" type="button" (click)="openAccount()">
+          <span class="material-icons" aria-hidden="true">receipt_long</span> Orders
+          <span class="material-icons profile-popover-arrow" aria-hidden="true">arrow_forward</span>
+        </button>
+        <button class="profile-popover-logout" type="button" (click)="logoutCustomer()">
+          <span class="material-icons" aria-hidden="true">logout</span> Sign out
+        </button>
+        </ng-container>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="loading-state" *ngIf="loading">Loading this store…</div>
+    <div class="error-banner" *ngIf="errorMessage && !loading">{{ errorMessage }}</div>
+
+    <ng-container *ngIf="catalog as shop">
+      <section class="categories-page" id="categories" *ngIf="categoryView === 'categories'">
+        <div class="categories-page-heading">
+          <div>
+            <p class="eyebrow">{{ shop.store.store_name }}</p>
+            <h1>Shop by category</h1>
+            <p>Choose a category to see the products available in this store.</p>
+          </div>
+          <button type="button" class="primary-link" (click)="showAllProducts()">Browse all products <span aria-hidden="true">→</span></button>
+        </div>
+        <div class="store-category-grid">
+          <button
+            type="button"
+            class="store-category-card"
+            *ngFor="let category of shop.categories"
+            (click)="selectCategory(category.name)">
+            <span class="store-category-icon" aria-hidden="true">{{ getCategoryIcon(category.name) }}</span>
+            <span class="store-category-info">
+              <strong>{{ category.name }}</strong>
+              <small>{{ category.product_count }} {{ category.product_count === 1 ? 'product' : 'products' }}</small>
+            </span>
+            <span class="category-arrow" aria-hidden="true">→</span>
+          </button>
+        </div>
+      </section>
+
+      <ng-container *ngIf="categoryView === 'shop'">
+      <ng-template #productCard let-product="product">
+        <article class="product-card">
+          <div class="product-art">
+            <img *ngIf="product.image_url" [src]="product.image_url" [alt]="product.product_name">
+            <span *ngIf="!product.image_url" aria-hidden="true">{{ getProductIcon(product) }}</span>
+            <span class="featured-badge" *ngIf="product.featured">Featured</span>
+          </div>
+          <div class="product-info">
+            <small>{{ product.category_name }}</small>
+            <h3>{{ product.product_name }}</h3>
+            <span class="unit">{{ product.unit || 'each' }}</span>
+            <div class="price-row">
+              <strong>₹{{ formatPrice(product.selling_price) }}</strong>
+              <del *ngIf="product.mrp > product.selling_price">₹{{ formatPrice(product.mrp) }}</del>
+            </div>
+            <div class="product-footer">
+              <span class="out-of-stock" *ngIf="product.available_quantity <= 0">Out of stock</span>
+              <button
+                type="button"
+                class="add-button"
+                *ngIf="product.available_quantity > 0 && getCartQuantity(product.product_id) === 0"
+                (click)="addToCart(product)"
+                [disabled]="!canOrder">
+                Add +
+              </button>
+              <div class="product-quantity-control" *ngIf="getCartQuantity(product.product_id) > 0">
+                <button type="button" (click)="changeQuantity(product.product_id, -1)"
+                  [attr.aria-label]="'Remove one ' + product.product_name">&#8722;</button>
+                <span aria-live="polite">{{ getCartQuantity(product.product_id) }}</span>
+                <button type="button" (click)="changeQuantity(product.product_id, 1)"
+                  [disabled]="getCartQuantity(product.product_id) >= product.available_quantity || !canOrder"
+                  [attr.aria-label]="'Add one ' + product.product_name">+</button>
+              </div>
+            </div>
+          </div>
+        </article>
+      </ng-template>
+
+      <ng-template #productShelf let-title="title" let-products="products">
+        <section class="product-shelf" *ngIf="products.length">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">Shop our selection</p>
+              <h2>{{ title }}</h2>
+            </div>
+            <button type="button" class="text-button" (click)="showAllProducts()">View all</button>
+          </div>
+          <div class="product-grid shelf-grid">
+            <ng-container *ngFor="let product of products">
+              <ng-container
+                *ngTemplateOutlet="productCard; context: { product: product }">
+              </ng-container>
+            </ng-container>
+          </div>
+        </section>
+      </ng-template>
+
+      <section class="hero">
+        <div class="hero-copy">
+          <span class="hero-kicker"><span class="material-icons" aria-hidden="true">near_me</span> Your neighborhood store</span>
+          <h1>Good things<br><em>close to home.</em></h1>
+          <p>{{ shop.store.description || 'Discover everyday essentials and local favourites, then collect your order when it suits you.' }}</p>
+          <div class="hero-actions">
+            <a class="primary-link" href="#products"><span class="material-icons" aria-hidden="true">shopping_bag</span> Shop products <span class="material-icons arrow" aria-hidden="true">arrow_forward</span></a>
+            <button type="button" class="hero-secondary" (click)="openCategories($event)">Explore categories</button>
+          </div>
+          <div class="hero-meta">
+            <span><span class="material-icons" aria-hidden="true">location_on</span>{{ shop.store.address || shop.store.city || 'Your local store' }}</span>
+            <span><span class="material-icons" aria-hidden="true">schedule</span>{{ shop.store.operating_hours || 'Visit us today' }}</span>
+          </div>
+        </div>
+        <div class="hero-visual" aria-hidden="true">
+          <div class="hero-orbit orbit-one"></div>
+          <div class="hero-orbit orbit-two"></div>
+          <div class="hero-sun"></div>
+          <div class="hero-basket"><span class="material-icons">shopping_basket</span></div>
+          <div class="hero-float hero-float-fresh"><span class="material-icons">eco</span><span><strong>Picked for you</strong><small>Local favourites</small></span></div>
+          <div class="hero-float hero-float-pickup"><span class="material-icons">store</span><span><strong>{{ canOrder ? 'Pickup available' : 'Welcome in store' }}</strong><small>{{ shop.store.city || 'Shop close to home' }}</small></span></div>
+          <span class="hero-star star-one">✦</span>
+          <span class="hero-star star-two">✧</span>
+        </div>
+      </section>
+
+      <section class="category-section" id="categories">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Find your favourites</p>
+            <h2>Shop by category</h2>
+          </div>
+          <button type="button" class="text-button" (click)="showAllProducts()">View all</button>
+        </div>
+        <div class="category-list">
+          <button
+            type="button"
+            class="category-chip"
+            [class.selected]="selectedCategory === 'All'"
+            (click)="showAllProducts()">
+            All products <span>{{ shop.products.length }}</span>
+          </button>
+          <button
+            type="button"
+            class="category-chip"
+            *ngFor="let category of shop.categories"
+            [class.selected]="selectedCategory === category.name"
+            (click)="selectCategory(category.name)">
+            {{ category.name }} <span>{{ category.product_count }}</span>
+          </button>
+        </div>
+      </section>
+
+      <ng-container
+        *ngTemplateOutlet="productShelf; context: { title: 'Featured products', products: featuredProducts }">
+      </ng-container>
+      <ng-container
+        *ngTemplateOutlet="productShelf; context: { title: 'Best sellers', products: bestSellerProducts }">
+      </ng-container>
+      <ng-container
+        *ngTemplateOutlet="productShelf; context: { title: 'Recently added', products: recentlyAddedProducts }">
+      </ng-container>
+
+      <div class="product-content">
+        <section class="products-section" id="products">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">{{ selectedCategory === 'All' ? 'From your local store' : selectedCategory }}</p>
+              <h2>{{ selectedCategory === 'All' ? 'Popular products' : selectedCategory }}</h2>
+            </div>
+            <div class="product-result-actions">
+              <button type="button" class="text-button" *ngIf="selectedCategory !== 'All'" (click)="openCategories($event)">← All categories</button>
+              <span class="result-count">{{ visibleProducts.length }} items</span>
+            </div>
+          </div>
+
+          <div class="product-grid" *ngIf="visibleProducts.length; else emptyProducts">
+            <ng-container *ngFor="let product of visibleProducts">
+              <ng-container
+                *ngTemplateOutlet="productCard; context: { product: product }">
+              </ng-container>
+            </ng-container>
+          </div>
+          <ng-template #emptyProducts>
+            <div class="empty-state">
+              {{ searchText.trim() ? 'No products match your search.' : selectedCategory === 'All' ? 'No products are available right now.' : 'No products are available in this category.' }}
+            </div>
+          </ng-template>
+        </section>
+      </div>
+      </ng-container>
+
+      <section class="cart-page" *ngIf="categoryView === 'cart'">
+        <header class="cart-page-heading">
+          <div>
+            <p class="eyebrow">Your basket</p>
+            <h1>Your cart</h1>
+            <p>Review your items and pickup details before placing your order.</p>
+          </div>
+          <button class="continue-shopping" type="button" (click)="openShop($event)">
+            <span class="material-icons" aria-hidden="true">arrow_back</span> Continue shopping
+          </button>
+        </header>
+
+        <section class="cart-empty-page" *ngIf="!cart.length">
+          <span class="material-icons" aria-hidden="true">shopping_bag</span>
+          <h2>Your cart is empty</h2>
+          <p>Browse the store and add a few favourites to get started.</p>
+          <button class="checkout-button" type="button" (click)="openShop($event)">Browse products</button>
+        </section>
+
+        <div class="cart-layout" *ngIf="cart.length">
+          <section class="cart-items-panel">
+            <header class="cart-items-heading">
+              <div><h2>Items in your cart</h2><span>{{ cartCount }} {{ cartCount === 1 ? 'item' : 'items' }}</span></div>
+              <button class="clear-button" type="button" (click)="cart = []; showCheckout = false">Clear cart</button>
+            </header>
+            <article class="cart-item" *ngFor="let item of cart">
+              <div class="cart-item-art">
+                <img *ngIf="item.product.image_url" [src]="item.product.image_url" [alt]="item.product.product_name">
+                <span *ngIf="!item.product.image_url" aria-hidden="true">{{ getProductIcon(item.product) }}</span>
+              </div>
+              <div class="cart-item-main">
+                <small>{{ item.product.category_name }}</small>
+                <h3>{{ item.product.product_name }}</h3>
+                <span class="cart-item-unit">{{ item.product.unit || 'each' }} · ₹{{ formatPrice(item.product.selling_price) }}</span>
+                <span class="cart-item-stock out-of-stock" *ngIf="item.product.available_quantity <= 0">Out of stock</span>
+              </div>
+              <div class="cart-item-actions">
+                <strong class="cart-item-total">₹{{ formatPrice(item.product.selling_price * item.quantity) }}</strong>
+                <div class="quantity-control">
+                  <button type="button" (click)="changeQuantity(item.product.product_id, -1)" [attr.aria-label]="'Decrease ' + item.product.product_name + ' quantity'">−</button>
+                  <span>{{ item.quantity }}</span>
+                  <button type="button" (click)="changeQuantity(item.product.product_id, 1)"
+                    [disabled]="item.quantity >= item.product.available_quantity"
+                    [attr.aria-label]="'Increase ' + item.product.product_name + ' quantity'">+</button>
+                </div>
+                <button class="remove-cart-item" type="button" (click)="changeQuantity(item.product.product_id, -item.quantity)">
+                  <span class="material-icons" aria-hidden="true">delete_outline</span> Remove
+                </button>
+              </div>
+            </article>
+          </section>
+
+          <aside class="cart-summary-panel">
+            <p class="eyebrow">Ready when you are</p>
+            <h2>Order summary</h2>
+            <div class="summary-line"><span>Subtotal</span><strong>₹{{ formatPrice(cartTotal) }}</strong></div>
+            <div class="summary-line"><span>Pickup</span><strong>Free</strong></div>
+            <p class="minimum-order-note" *ngIf="shop.store.minimum_order > cartTotal">
+              Add ₹{{ formatPrice(shop.store.minimum_order - cartTotal) }} more to meet the ₹{{ formatPrice(shop.store.minimum_order) }} minimum order.
+            </p>
+            <p class="pickup-note" *ngIf="!canOrder">This store is not currently accepting online orders.</p>
+            <div class="summary-total"><span>Total</span><strong>₹{{ formatPrice(cartTotal) }}</strong></div>
+            <button class="checkout-button" type="button" (click)="beginCheckout()"
+              [disabled]="!canOrder || cartTotal < shop.store.minimum_order">
+              Continue to checkout
+              <span class="material-icons" aria-hidden="true">arrow_forward</span>
+            </button>
+
+          </aside>
+        </div>
+      </section>
+      <div class="checkout-modal-backdrop" *ngIf="showCheckout" (click)="showCheckout = false">
+        <section class="checkout-dialog" role="dialog" aria-modal="true" aria-labelledby="checkout-title" (click)="$event.stopPropagation()">
+          <header class="checkout-dialog-header">
+            <div><p class="eyebrow">Almost there</p><h2 id="checkout-title">Choose how to receive your order</h2><p>Select store pickup or bike partner delivery.</p></div>
+            <button type="button" class="checkout-dialog-close" (click)="showCheckout = false" aria-label="Close checkout">&#215;</button>
+          </header>
+          <form class="checkout-form" #checkoutForm="ngForm" (ngSubmit)="placeOrder()">
+            <div class="fulfillment-options" role="group" aria-label="Choose fulfillment">
+              <button type="button" class="fulfillment-option" [class.selected]="fulfillmentChoice === 'PICKUP_NOW'" [class.unavailable]="!shop.store.pickup_available" [disabled]="!shop.store.pickup_available" [attr.aria-pressed]="fulfillmentChoice === 'PICKUP_NOW'" (click)="selectFulfillment('PICKUP_NOW')">
+                <span class="fulfillment-option-icon material-icons" aria-hidden="true">storefront</span>
+                <span><strong>Pick up in shop</strong><small>Collect your order at the store.</small></span>
+                <span class="fulfillment-selected-mark material-icons" *ngIf="fulfillmentChoice === 'PICKUP_NOW'" aria-hidden="true">check_circle</span>
+              </button>
+              <button type="button" class="fulfillment-option" [class.selected]="fulfillmentChoice === 'SCHEDULED_PICKUP'" [class.unavailable]="!shop.store.pickup_available" [disabled]="!shop.store.pickup_available" [attr.aria-pressed]="fulfillmentChoice === 'SCHEDULED_PICKUP'" (click)="selectFulfillment('SCHEDULED_PICKUP')">
+                <span class="fulfillment-option-icon material-icons" aria-hidden="true">schedule</span>
+                <span><strong>Schedule pickup</strong><small>Choose when you plan to collect.</small></span>
+                <span class="fulfillment-selected-mark material-icons" *ngIf="fulfillmentChoice === 'SCHEDULED_PICKUP'" aria-hidden="true">check_circle</span>
+              </button>
+              <button type="button" class="fulfillment-option" [class.selected]="fulfillmentChoice === 'DELIVERY'" [class.unavailable]="!shop.store.delivery_available" [disabled]="!shop.store.delivery_available" [attr.aria-pressed]="fulfillmentChoice === 'DELIVERY'" (click)="selectFulfillment('DELIVERY')">
+                <span class="fulfillment-option-icon material-icons" aria-hidden="true">two_wheeler</span>
+                <span><strong>Bike partner delivery</strong><small>{{ shop.store.delivery_available ? 'The store will arrange a bike delivery partner.' : 'Delivery is unavailable from this store.' }}</small></span>
+                <span class="fulfillment-selected-mark material-icons" *ngIf="fulfillmentChoice === 'DELIVERY'" aria-hidden="true">check_circle</span>
+              </button>
+            </div>
+            <label class="checkout-field" *ngIf="fulfillmentChoice === 'SCHEDULED_PICKUP' || fulfillmentChoice === 'DELIVERY'">
+              {{ fulfillmentChoice === 'DELIVERY' ? 'Preferred delivery time (optional)' : 'Pickup date and time' }}
+              <input name="scheduledFor" [(ngModel)]="scheduledForLocal" type="datetime-local" [min]="scheduleMinimum" [required]="fulfillmentChoice === 'SCHEDULED_PICKUP'">
+            </label>
+            <label class="checkout-field" *ngIf="fulfillmentChoice === 'DELIVERY'">
+              Delivery address
+              <textarea name="deliveryAddress" [(ngModel)]="deliveryAddress" required maxlength="1000" rows="3" autocomplete="street-address" placeholder="House number, street, area, city"></textarea>
+            </label>
+            <div class="checkout-contact-fields">
+              <label class="checkout-field">Name<input name="customerName" [(ngModel)]="customerName" required maxlength="150" autocomplete="name"></label>
+              <label class="checkout-field">Mobile number<input name="customerMobile" [(ngModel)]="customerMobile" required minlength="7" maxlength="20" autocomplete="tel"></label>
+              <label class="checkout-field">Email <span>(optional)</span><input name="customerEmail" [(ngModel)]="customerEmail" type="email" maxlength="150" autocomplete="email"></label>
+            </div>
+            <div class="checkout-modal-total">
+              <div><span>Items</span><strong>&#8377;{{ formatPrice(cartTotal) }}</strong></div>
+              <div *ngIf="fulfillmentChoice === 'DELIVERY'"><span>Bike delivery fee</span><strong *ngIf="estimatedDeliveryFee > 0">&#8377;{{ formatPrice(estimatedDeliveryFee) }}</strong><strong *ngIf="estimatedDeliveryFee <= 0">Free</strong></div>
+              <div class="checkout-modal-grand-total"><span>Total</span><strong>&#8377;{{ formatPrice(checkoutTotal) }}</strong></div>
+            </div>
+            <p class="checkout-payment-note">{{ fulfillmentChoice === 'DELIVERY' ? 'Payment is collected when your bike partner delivers the order.' : 'Payment is collected when you pick up your order.' }}</p>
+            <p class="checkout-modal-error" *ngIf="errorMessage" role="alert">{{ errorMessage }}</p>
+            <button class="checkout-button" type="submit" [disabled]="checkoutForm.invalid || submitting || (fulfillmentChoice === 'DELIVERY' && !shop.store.delivery_available)">
+              {{ submitting ? 'Placing order...' : 'Place order' }} <span *ngIf="!submitting">Total: &#8377;{{ formatPrice(checkoutTotal) }}</span>
+            </button>
+          </form>
+        </section>
+      </div>
+      <section class="account-page" *ngIf="categoryView === 'account'">
+        <ng-container *ngIf="customerSession as session; else customerSignIn">
+          <header class="account-heading">
+            <div class="account-avatar"><span class="material-icons" aria-hidden="true">person</span></div>
+            <div><p class="eyebrow">Your customer account</p><h1>Welcome, {{ session.customer.display_name }}</h1><p>{{ session.customer.mobile }}</p></div>
+            <button class="account-logout" type="button" (click)="logoutCustomer()">Sign out</button>
+          </header>
+          <div class="account-orders-heading"><div><h2>Your orders</h2><p>Orders placed while signed in to this account.</p></div><span>{{ accountOrders.length }} {{ accountOrders.length === 1 ? 'order' : 'orders' }}</span></div>
+          <p class="account-error" *ngIf="accountError" role="alert">{{ accountError }}</p>
+          <div class="account-empty" *ngIf="!accountOrders.length"><span class="material-icons" aria-hidden="true">receipt_long</span><h3>No account orders yet</h3><p>Your signed-in orders from this store will appear here.</p><button class="checkout-button" type="button" (click)="openShop($event)">Browse products</button></div>
+          <article class="account-order-card" *ngFor="let order of accountOrders">
+            <header class="account-order-top">
+              <div><small>ORDER</small><h3>{{ order.order_number }}</h3><span>Placed {{ order.created_date | date:'medium' }}</span></div>
+              <span class="order-state" [class.order-state-complete]="order.status === 'COMPLETED'" [class.order-state-cancelled]="order.status === 'CANCELLED'">
+                <span class="material-icons" aria-hidden="true">{{ order.status === 'COMPLETED' ? 'check_circle' : (order.status === 'CANCELLED' ? 'cancel' : 'schedule') }}</span>
+                {{ formatOrderLabel(order.status) }}
+              </span>
+            </header>
+            <section class="account-order-tracking" [class.tracking-complete]="order.status === 'COMPLETED'" [class.tracking-cancelled]="order.status === 'CANCELLED'" aria-label="Order progress">
+              <div class="account-tracking-summary">
+                <span class="material-icons" aria-hidden="true">{{ order.status === 'COMPLETED' ? 'task_alt' : (order.status === 'CANCELLED' ? 'highlight_off' : 'inventory_2') }}</span>
+                <div>
+                  <strong>{{ order.status === 'COMPLETED' ? (order.fulfillment_type === 'DELIVERY' ? 'Order delivered' : 'Order completed') : (order.status === 'CANCELLED' ? 'Order cancelled' : 'Order received by the store') }}</strong>
+                  <small>{{ order.status === 'COMPLETED' ? 'This order is complete.' : (order.status === 'CANCELLED' ? 'This order will not be fulfilled.' : 'The store is preparing your order. Its status will update here.') }}</small>
+                </div>
+              </div>
+              <div class="account-tracking-steps" *ngIf="order.status !== 'CANCELLED'">
+                <div class="account-tracking-step done"><span class="material-icons" aria-hidden="true">check</span><small>Order placed</small></div>
+                <span class="account-tracking-line" [class.done]="order.status === 'COMPLETED'"></span>
+                <div class="account-tracking-step" [class.done]="order.status === 'COMPLETED'"><span class="material-icons" aria-hidden="true">{{ order.status === 'COMPLETED' ? 'check' : 'more_horiz' }}</span><small>{{ order.fulfillment_type === 'DELIVERY' ? 'Delivered' : 'Completed' }}</small></div>
+              </div>
+            </section>
+            <div class="account-order-items">
+              <div class="account-order-item" *ngFor="let item of order.items">
+                <span class="account-item-mark material-icons" aria-hidden="true">shopping_bag</span>
+                <span class="account-item-name">{{ item.product_name }} <small>? {{ item.quantity }}</small></span>
+                <strong>?{{ formatPrice(item.line_total) }}</strong>
+              </div>
+            </div>
+            <div class="account-order-info">
+              <span><small>FULFILMENT</small><strong>{{ formatOrderLabel(order.fulfillment_type) }}</strong></span>
+              <span><small>PAYMENT</small><strong>{{ formatOrderLabel(order.payment_method) }} ? {{ formatOrderLabel(order.payment_status) }}</strong></span>
+              <span *ngIf="order.delivery_address"><small>DELIVERY ADDRESS</small><strong>{{ order.delivery_address }}</strong></span>
+              <span *ngIf="order.scheduled_for"><small>SCHEDULED</small><strong>{{ order.scheduled_for | date:'medium' }}</strong></span>
+            </div>
+            <footer><span>{{ order.items.length }} {{ order.items.length === 1 ? 'item' : 'items' }}</span><strong>Total <b>?{{ formatPrice(order.total_amount) }}</b></strong></footer>
+          </article>
+        </ng-container>
+        <ng-template #customerSignIn>
+          <div class="account-auth-card">
+            <div class="account-auth-mark"><span class="material-icons" aria-hidden="true">storefront</span></div>
+            <p class="eyebrow">{{ catalog?.store?.store_name }}</p>
+            <h1>{{ accountMode === 'login' ? 'Welcome back' : 'Create your account' }}</h1>
+            <p class="account-auth-intro">Sign in to see your orders and make checkout quicker.</p>
+            <form #accountForm="ngForm" (ngSubmit)="submitAccount()">
+              <label *ngIf="accountMode === 'register'">Your name<input name="accountName" [(ngModel)]="accountName" required maxlength="150" autocomplete="name" placeholder="Name"></label>
+              <label>Mobile number<input name="accountMobile" [(ngModel)]="accountMobile" required minlength="7" maxlength="20" autocomplete="tel" placeholder="Mobile number"></label>
+              <label>Password<input name="accountPassword" [(ngModel)]="accountPassword" required [minlength]="accountMode === 'register' ? 8 : 1" maxlength="72" [attr.autocomplete]="accountMode === 'login' ? 'current-password' : 'new-password'" type="password" placeholder="Password"></label>
+              <p class="account-error" *ngIf="accountError" role="alert">{{ accountError }}</p>
+              <button class="checkout-button" type="submit" [disabled]="accountForm.invalid || accountLoading">{{ accountLoading ? 'Please wait…' : accountMode === 'login' ? 'Sign in' : 'Create account' }}</button>
+            </form>
+            <p class="account-switch">{{ accountMode === 'login' ? 'New to this store?' : 'Already have an account?' }} <button type="button" (click)="accountMode = accountMode === 'login' ? 'register' : 'login'; accountError = ''">{{ accountMode === 'login' ? 'Create an account' : 'Sign in' }}</button></p>
+          </div>
+        </ng-template>
+      </section>
+    </ng-container>
+
+    <section class="confirmation" *ngIf="confirmation">
+      <span aria-hidden="true">✓</span>
+      <div>
+        <strong>Your pickup order is placed</strong>
+        <p>Order number <b>{{ confirmation }}</b>. Pay at the store when you collect it.</p>
+      </div>
+      <button type="button" (click)="confirmation = ''" aria-label="Dismiss confirmation">×</button>
+    </section>
+  </main>
+
+  <footer class="shop-footer">
+    <strong>{{ catalog?.store?.store_name || 'SmartStock Store' }}</strong>
+    <span>Shop local. Pick up with ease.</span>
+  </footer>
+</div>
