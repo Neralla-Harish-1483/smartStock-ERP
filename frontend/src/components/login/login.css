@@ -285,20 +285,25 @@
 
 .input-wrapper .toggle-pw {
   display: grid;
-  width: 36px;
-  height: 36px;
-  flex: 0 0 36px;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
   place-items: center;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: #75877c;
+  border: 1px solid #dce9df;
+  border-radius: 12px;
+  background: #f0f6f0;
+  color: #176c4d;
   cursor: pointer;
 }
 
 .input-wrapper .toggle-pw:hover {
-  background: #eef5ef;
-  color: #176c4d;
+  border-color: #b7d8c0;
+  background: #e5f1e6;
+  color: #0c5038;
+}
+
+.input-wrapper .toggle-pw i {
+  font-size: 1rem;
 }
 
 .form-options {
