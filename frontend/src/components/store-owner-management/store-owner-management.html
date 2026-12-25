@@ -76,6 +76,9 @@
       <section class="panel" *ngIf="!productEditorOpen">
         <div class="panel-toolbar">
           <label class="search-field"><span>⌕</span><input [(ngModel)]="searchText" type="search" placeholder="Search products…" aria-label="Search products"></label>
+          <input #productExcelInput type="file" accept=".xlsx" hidden (change)="importProductsFromExcel($event)">
+          <button class="secondary-button import-catalog-button" type="button" (click)="productExcelInput.click()" [disabled]="catalogImporting"><mat-icon>upload_file</mat-icon> {{ catalogImporting ? 'Importing...' : 'Import Excel' }}</button>
+          <button class="secondary-button import-catalog-button" type="button" (click)="downloadProductImportTemplate()"><mat-icon>download</mat-icon> Template</button>
           <button mat-raised-button color="primary" type="button" (click)="startNewProduct()"><mat-icon>add</mat-icon> Add Product</button>
         </div>
         <div class="table-scroll">
@@ -133,6 +136,9 @@
         <section class="panel">
           <div class="panel-toolbar">
             <label class="search-field"><span>⌕</span><input [(ngModel)]="searchText" type="search" placeholder="Search categories…" aria-label="Search categories"></label>
+            <input #categoryExcelInput type="file" accept=".xlsx" hidden (change)="importCategoriesFromExcel($event)">
+            <button class="secondary-button import-catalog-button" type="button" (click)="categoryExcelInput.click()" [disabled]="catalogImporting"><mat-icon>upload_file</mat-icon> {{ catalogImporting ? 'Importing...' : 'Import Excel' }}</button>
+            <button class="secondary-button import-catalog-button" type="button" (click)="downloadCategoryImportTemplate()"><mat-icon>download</mat-icon> Template</button>
             <button mat-raised-button color="primary" type="button" (click)="startNewCategory()"><mat-icon>add</mat-icon> Add Category</button>
           </div>
           <div class="table-scroll">

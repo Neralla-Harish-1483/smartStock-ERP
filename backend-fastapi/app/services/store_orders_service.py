@@ -1,9 +1,13 @@
 ﻿from datetime import datetime, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
+from io import BytesIO
 from typing import Optional, Union
 from uuid import uuid4
+import zipfile
 
 import bcrypt
+from openpyxl import Workbook, load_workbook
+from openpyxl.styles import Font, PatternFill
 
 from fastapi import HTTPException
 from sqlalchemy import and_, case, func, literal_column, or_
@@ -823,6 +827,170 @@ def create_owner_product(
         db.rollback()
         raise
     return _store_product_response(product, inventory, details)
+
+
+
+def _excel_cell_text(value):
+    if value is None:
+        return ""
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    return str(value).strip()
+
+
+def _excel_boolean(value, default: bool):
+    if value is None or str(value).strip() == "":
+        return default
+    if isinstance(value, bool):
+        return value
+    normalized = str(value).strip().lower()
+    if normalized in {"true", "yes", "y", "1", "enabled"}:
+        return True
+    if normalized in {"false", "no", "n", "0", "disabled"}:
+        return False
+    raise ValueError("Use TRUE or FALSE for this value.")
+
+
+def _read_catalog_excel_rows(file_bytes: bytes, required_headers: set[str]):
+    if not file_bytes or len(file_bytes) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Excel files must be smaller than 10 MB.")
+    try:
+        with zipfile.ZipFile(BytesIO(file_bytes)) as archive:
+            if sum(entry.file_size for entry in archive.infolist()) > 50 * 1024 * 1024:
+                raise HTTPException(status_code=400, detail="This Excel file is too large to import.")
+        workbook = load_workbook(BytesIO(file_bytes), read_only=True, data_only=True)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail="Upload a valid .xlsx Excel workbook.") from exc
+
+    try:
+        sheet = workbook.active
+        if (sheet.max_row or 0) > 2001 or (sheet.max_column or 0) > 40:
+            raise HTTPException(status_code=400, detail="Excel imports are limited to 2,000 rows and 40 columns.")
+        values = sheet.iter_rows(values_only=True)
+        header_row = next(values, None)
+        if not header_row:
+            raise HTTPException(status_code=400, detail="The Excel sheet is empty.")
+        headers = [" ".join(str(value or "").strip().lower().replace("_", " ").split()) for value in header_row]
+        missing = required_headers - set(headers)
+        if missing:
+            raise HTTPException(
+                status_code=400,
+                detail="Missing required Excel columns: " + ", ".join(sorted(missing)),
+            )
+        rows = []
+        for row_number, cells in enumerate(values, start=2):
+            if not any(cell is not None and str(cell).strip() for cell in cells):
+                continue
+            row = {
+                header: cells[index] if index < len(cells) else None
+                for index, header in enumerate(headers)
+                if header
+            }
+            rows.append((row_number, row))
+        if not rows:
+            raise HTTPException(status_code=400, detail="The Excel sheet has no product or category rows.")
+        return rows
+    finally:
+        workbook.close()
+
+
+def import_owner_categories(store: TStores, file_bytes: bytes, user: TUsers, db: Session):
+    rows = _read_catalog_excel_rows(file_bytes, {"category name"})
+    imported = 0
+    errors = []
+    for row_number, row in rows:
+        try:
+            request = StoreCategoryCreateRequest(
+                category_name=_excel_cell_text(row.get("category name")),
+                description=_excel_cell_text(row.get("description")) or None,
+            )
+            create_owner_category(store, request, user, db)
+            imported += 1
+        except (HTTPException, ValueError) as exc:
+            detail = exc.detail if isinstance(exc, HTTPException) else str(exc)
+            errors.append({"row": row_number, "detail": detail})
+    return {"imported": imported, "total_rows": len(rows), "errors": errors}
+
+
+def import_owner_products(store: TStores, file_bytes: bytes, user: TUsers, db: Session):
+    rows = _read_catalog_excel_rows(file_bytes, {"product name", "selling price"})
+    categories = {
+        category.category_name.strip().lower(): category.store_category_id
+        for category in db.query(TStoreCategories).filter(
+            TStoreCategories.store_id == store.store_id,
+            TStoreCategories.is_active.is_(True),
+            TStoreCategories.is_deleted.is_(False),
+        ).all()
+    }
+    imported = 0
+    errors = []
+    for row_number, row in rows:
+        try:
+            category_name = _excel_cell_text(row.get("category"))
+            category_id = None
+            if category_name:
+                category_id = categories.get(category_name.lower())
+                if category_id is None:
+                    raise ValueError(f"Category '{category_name}' was not found. Import or create it first.")
+            request = StoreProductCreateRequest(
+                product_name=_excel_cell_text(row.get("product name")),
+                category_id=category_id,
+                barcode=_excel_cell_text(row.get("barcode")) or None,
+                unit=_excel_cell_text(row.get("unit")) or None,
+                description=_excel_cell_text(row.get("description")) or None,
+                purchase_price=row.get("purchase price") if row.get("purchase price") not in (None, "") else None,
+                selling_price=row.get("selling price"),
+                mrp=row.get("mrp") if row.get("mrp") not in (None, "") else None,
+                gst_percentage=row.get("gst %") if row.get("gst %") not in (None, "") else 0,
+                tax_inclusive=_excel_boolean(row.get("tax inclusive"), False),
+                available_online=_excel_boolean(row.get("available online"), True),
+                opening_stock=row.get("opening stock") if row.get("opening stock") not in (None, "") else 0,
+                reorder_level=row.get("reorder level") if row.get("reorder level") not in (None, "") else 0,
+            )
+            create_owner_product(store, request, user, db)
+            imported += 1
+        except (HTTPException, ValueError) as exc:
+            detail = exc.detail if isinstance(exc, HTTPException) else str(exc)
+            errors.append({"row": row_number, "detail": detail})
+    return {"imported": imported, "total_rows": len(rows), "errors": errors}
+
+
+def build_catalog_import_template(kind: str) -> bytes:
+    if kind == "products":
+        title = "Products"
+        headers = [
+            "Product Name", "Category", "Barcode", "Unit", "Description",
+            "Purchase Price", "Selling Price", "MRP", "GST %", "Tax Inclusive",
+            "Available Online", "Opening Stock", "Reorder Level",
+        ]
+    else:
+        title = "Categories"
+        headers = ["Category Name", "Description"]
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = title
+    sheet.append(headers)
+    sheet.freeze_panes = "A2"
+    sheet.auto_filter.ref = sheet.dimensions
+    for cell in sheet[1]:
+        cell.font = Font(bold=True, color="FFFFFF")
+        cell.fill = PatternFill("solid", fgColor="087C4F")
+        sheet.column_dimensions[cell.column_letter].width = max(16, min(30, len(str(cell.value)) + 5))
+    notes = workbook.create_sheet("Instructions")
+    notes.append([f"{title} import template"])
+    if kind == "products":
+        notes.append(["Product Name and Selling Price are required."])
+        notes.append(["Category must match a category already created for this store."])
+        notes.append(["Use TRUE or FALSE for Tax Inclusive and Available Online."])
+    else:
+        notes.append(["Category Name is required. Duplicate names are reported as row errors."])
+    notes.column_dimensions["A"].width = 76
+    output = BytesIO()
+    workbook.save(output)
+    workbook.close()
+    return output.getvalue()
 
 
 def update_owner_product(
