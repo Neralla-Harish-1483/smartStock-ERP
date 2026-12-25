@@ -1,6 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
+import { timeout } from 'rxjs';
 import { Store } from '../../interfaces/stores/store';
 import { GetLoginFromTokenService } from '../../services/auth.service';
 import { StoreService } from '../../services/stores/store_service';
@@ -86,7 +87,7 @@ export class Landingpage implements OnInit {
 
     this.isLoading = true;
     this.loadError = '';
-    this.storeService.getStoreDetails(userId).subscribe({
+    this.storeService.getStoreDetails(userId).pipe(timeout({ first: 15000 })).subscribe({
       next: (response: any) => {
         if (!response?.status) {
           this.loadError = response?.message || 'Unable to load store details.';
@@ -94,15 +95,20 @@ export class Landingpage implements OnInit {
           return;
         }
 
-        this.stores = Array.isArray(response.data)
-          ? response.data.filter((store: Store) => !store.is_deleted)
-          : [];
+        const rows = Array.isArray(response.data)
+          ? response.data
+          : Array.isArray(response.data?.data)
+            ? response.data.data
+            : [];
+        this.stores = rows.filter((store: Store) => !this.toBoolean(store.is_deleted));
         this.updateStoreSummary();
         this.isLoading = false;
       },
       error: (error) => {
         console.error('Unable to load dashboard stores', error);
-        this.loadError = error?.error?.detail || 'Unable to load store details.';
+        this.loadError = error?.name === 'TimeoutError'
+          ? 'The store request timed out. Check that the API is running and try again.'
+          : error?.error?.detail || 'Unable to load store details.';
         this.isLoading = false;
       },
     });
@@ -110,14 +116,14 @@ export class Landingpage implements OnInit {
 
   private updateStoreSummary(): void {
     this.totalStores = this.stores.length;
-    this.activeStores = this.stores.filter((store) => store.is_active).length;
+    this.activeStores = this.stores.filter((store) => this.isStoreActive(store)).length;
     this.inactiveStores = this.totalStores - this.activeStores;
-    this.onlineStores = this.stores.filter((store) => store.accept_online_orders).length;
-    this.deliveryStores = this.stores.filter((store) => store.delivery_available).length;
-    this.pickupStores = this.stores.filter((store) => store.pickup_available).length;
-    this.visibleStores = this.stores.filter((store) => store.visible_to_customers).length;
-    this.autoAcceptStores = this.stores.filter((store) => store.auto_accept_orders).length;
-    this.gstStores = this.stores.filter((store) => store.gst_enabled).length;
+    this.onlineStores = this.stores.filter((store) => this.toBoolean(store.accept_online_orders)).length;
+    this.deliveryStores = this.stores.filter((store) => this.toBoolean(store.delivery_available)).length;
+    this.pickupStores = this.stores.filter((store) => this.toBoolean(store.pickup_available)).length;
+    this.visibleStores = this.stores.filter((store) => this.toBoolean(store.visible_to_customers)).length;
+    this.autoAcceptStores = this.stores.filter((store) => this.toBoolean(store.auto_accept_orders)).length;
+    this.gstStores = this.stores.filter((store) => this.toBoolean(store.gst_enabled)).length;
 
     const typeCounts = new Map<string, number>();
     this.stores.forEach((store) => {
@@ -129,6 +135,16 @@ export class Landingpage implements OnInit {
       count,
       icon: this.getStoreTypeIcon(name, index),
     }));
+  }
+
+  isStoreActive(store: Store): boolean {
+    return this.toBoolean(store.is_active);
+  }
+
+  private toBoolean(value: unknown): boolean {
+    if (typeof value === 'boolean') return value;
+    if (typeof value === 'number') return value !== 0;
+    return ['true', '1', 'yes', 'y', 'active'].includes(String(value ?? '').trim().toLowerCase());
   }
 
   private getStoreTypeIcon(type: string, index: number): string {
@@ -173,7 +189,7 @@ export class Landingpage implements OnInit {
   }
 
   getStoreStatusClass(store: Store): string {
-    return store.is_active ? 'status-delivered' : 'status-cancelled';
+    return this.isStoreActive(store) ? 'status-delivered' : 'status-cancelled';
   }
 
   getStoreServiceSummary(store: Store): string {

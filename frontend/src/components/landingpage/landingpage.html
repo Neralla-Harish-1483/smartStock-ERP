@@ -88,8 +88,8 @@
                   <td>{{ getStoreServiceSummary(store) }}</td>
                   <td>
                     <span class="status-badge" [ngClass]="getStoreStatusClass(store)">
-                      <span class="material-icons status-icon">{{ store.is_active ? 'check_circle' : 'cancel' }}</span>
-                      {{ store.is_active ? 'Active' : 'Inactive' }}
+                      <span class="material-icons status-icon">{{ isStoreActive(store) ? 'check_circle' : 'cancel' }}</span>
+                      {{ isStoreActive(store) ? 'Active' : 'Inactive' }}
                     </span>
                   </td>
                 </tr>
@@ -140,15 +140,15 @@
             <div *ngIf="!isLoading && stores.length === 0" class="empty-state">
               <span class="material-icons">storefront</span><p>No stores found</p>
             </div>
-            <div *ngFor="let store of stores" class="notification-item" [class.unread]="store.is_active">
-              <div class="notification-icon" [style.background]="store.is_active ? '#22c55e' : '#94a3b8'">
-                <span class="material-icons">{{ store.is_active ? 'storefront' : 'store' }}</span>
+            <div *ngFor="let store of stores" class="notification-item" [class.unread]="isStoreActive(store)">
+              <div class="notification-icon" [style.background]="isStoreActive(store) ? '#22c55e' : '#94a3b8'">
+                <span class="material-icons">{{ isStoreActive(store) ? 'storefront' : 'store' }}</span>
               </div>
               <div class="notification-content">
                 <p>{{ store.display_name || store.store_name }}</p>
-                <span class="notification-time">{{ store.store_code }} · {{ store.city || 'Location unavailable' }} · {{ store.is_active ? 'Active' : 'Inactive' }}</span>
+                <span class="notification-time">{{ store.store_code }} · {{ store.city || 'Location unavailable' }} · {{ isStoreActive(store) ? 'Active' : 'Inactive' }}</span>
               </div>
-              <span class="unread-dot" *ngIf="store.is_active"></span>
+              <span class="unread-dot" *ngIf="isStoreActive(store)"></span>
             </div>
           </div>
         </div>
