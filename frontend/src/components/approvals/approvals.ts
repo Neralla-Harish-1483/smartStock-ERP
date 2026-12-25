@@ -176,7 +176,7 @@ export class Approvals implements OnInit {
 
   // Map request_status to status strings
   private statusMap: { [key: number]: ApprovalRequest['status'] } = {
-    1: 'Draft',
+    1: 'Submitted',
     2: 'Submitted',
     3: 'Under Review',
     4: 'Need More Information',
@@ -292,7 +292,15 @@ export class Approvals implements OnInit {
 
   mapStoreRequests(apiData: any[]): ApprovalRequest[] {
     return apiData.map((item: any) => {
-      const status = this.statusMap[item.request_status] || 'Draft';
+      const rawStatus = item.request_status;
+      const numericStatus = Number(rawStatus);
+      const normalizedStatus = typeof rawStatus === 'string' ? rawStatus.trim().toLowerCase() : '';
+      const status = this.statusMap[numericStatus]
+        || (normalizedStatus === 'submitted' ? 'Submitted'
+          : normalizedStatus === 'under review' ? 'Under Review'
+            : normalizedStatus === 'draft' ? 'Draft'
+              : normalizedStatus === 'approved' ? 'Pending at Onboarding'
+                : normalizedStatus === 'rejected' ? 'Rejected' : 'Draft');
       const createdDate = new Date(item.created_date);
       const today = new Date();
       const daysWaiting = Math.floor((today.getTime() - createdDate.getTime()) / (1000 * 60 * 60 * 24));
@@ -351,6 +359,10 @@ export class Approvals implements OnInit {
         justification: item.justification || item.business_justification
       };
     });
+  }
+
+  isPendingApproval(request: ApprovalRequest): boolean {
+    return ['Draft', 'Submitted', 'Under Review'].includes(request.status);
   }
 
   mapSupplierRequests(apiData: any[]): ApprovalRequest[] {
@@ -842,6 +854,12 @@ export class Approvals implements OnInit {
           }
 
           this.closeConfirmModal();
+        } else {
+          this.snackBar.open(
+            res.message || `Failed to ${this.confirmActionType} request.`,
+            'Close',
+            { duration: 4000 }
+          );
         }
 
         this.isActionLoading = false;

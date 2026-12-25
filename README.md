@@ -419,3 +419,14 @@ Invalid commit messages will be rejected automatically.
 - PostgreSQL must be running before testing database APIs.
 - Keep frontend and backend running in separate terminals.
 - Use Swagger (`/docs`) to test backend APIs.
+
+
+## GitHub Pages deployment
+
+The Angular frontend can be published at:
+
+https://neralla-harish-1483.github.io/smartStock-ERP/
+
+The workflow in .github/workflows/pages.yml builds and deploys the frontend when changes reach main. In repository Settings > Pages, select GitHub Actions as the build and deployment source.
+
+GitHub Pages hosts static files only. The FastAPI service and PostgreSQL database must be hosted separately for sign-in, store data, POS billing, and orders to work. Add a repository variable named SMARTSTOCK_API_URL containing the public HTTPS base URL of the FastAPI service. Configure the backend CORS settings to allow the GitHub Pages origin. If the variable is unset, the deployed frontend uses the local development URL http://localhost:8000.

@@ -13,6 +13,7 @@ from app.routes.unit_routes import router as unit_router
 from app.routes.roles import router as roles_router
 from app.routes.users import router as users_router
 from app.routes.stores import router as stores_router
+from app.routes.store_orders import router as store_orders_router
 from app.routes.approval_routes import router as approval_router
 from app.routes.onboard_routes import router as onboard_router
 from app.routes.products_routes import router as products_router
@@ -39,6 +40,36 @@ def create_database_tables():
         connection.execute(text("CREATE SCHEMA IF NOT EXISTS smartstock"))
     db_models.Base.metadata.create_all(bind=engine)
     with engine.begin() as connection:
+        connection.execute(
+            text(
+                "ALTER TABLE smartstock.t_store_onboarding_history "
+                "DROP CONSTRAINT IF EXISTS t_store_onboarding_history_previous_status_fkey"
+            )
+        )
+        connection.execute(
+            text(
+                "ALTER TABLE smartstock.t_store_onboarding_history "
+                "DROP CONSTRAINT IF EXISTS t_store_onboarding_history_current_status_fkey"
+            )
+        )
+        connection.execute(
+            text(
+                "ALTER TABLE smartstock.t_store_onboarding_history "
+                "DROP CONSTRAINT IF EXISTS fk_history_prev_status"
+            )
+        )
+        connection.execute(
+            text(
+                "ALTER TABLE smartstock.t_store_onboarding_history "
+                "DROP CONSTRAINT IF EXISTS fk_history_current_status"
+            )
+        )
+        connection.execute(
+            text(
+                "ALTER TABLE smartstock.t_products "
+                "ADD COLUMN IF NOT EXISTS is_store_local BOOLEAN NOT NULL DEFAULT FALSE"
+            )
+        )
         migrate_approval_statuses(connection)
         migrate_manufacturer_types_to_masters(connection)
         migrate_manufacturer_options_to_masters(connection)
@@ -62,6 +93,7 @@ app.include_router(unit_router)
 app.include_router(roles_router)
 app.include_router(users_router)
 app.include_router(stores_router)
+app.include_router(store_orders_router)
 app.include_router(approval_router)
 app.include_router(onboard_router)
 app.include_router(products_router)

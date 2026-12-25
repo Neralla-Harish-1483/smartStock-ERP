@@ -1,0 +1,469 @@
+﻿import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { Injectable } from '@angular/core';
+import { ApiService } from '../api.service';
+
+export interface StorefrontProduct {
+  product_id: number;
+  product_name: string;
+  barcode?: string | null;
+  description: string | null;
+  category_id: number | null;
+  category_name: string;
+  unit: string | null;
+  purchase_price?: number;
+  selling_price: number;
+  mrp: number;
+  discount_percentage: number;
+  gst_percentage: number;
+  tax_inclusive: boolean;
+  available_online?: boolean;
+  available_quantity: number;
+  featured: boolean;
+  created_at?: string | null;
+  units_sold?: number;
+  image_url: string | null;
+}
+
+export interface StorefrontCatalog {
+  store: {
+    store_name: string;
+    store_code: string;
+    description: string | null;
+    city: string | null;
+    address: string;
+    operating_hours: string | null;
+    pickup_available: boolean;
+    delivery_available: boolean;
+    delivery_charge: number;
+    free_delivery_above: number;
+    accept_online_orders: boolean;
+    minimum_order: number;
+  };
+  categories: Array<{
+    store_category_id?: number | null;
+    name: string;
+    description?: string | null;
+    product_count: number;
+    is_system_category?: boolean;
+  }>;
+  products: StorefrontProduct[];
+}
+
+export interface StoreCustomerSession {
+  access_token: string;
+  token_type: string;
+  customer: {
+    customer_id: number;
+    display_name: string;
+    mobile: string;
+  };
+}
+export interface StoreSummary {
+  store_id: number;
+  store_code: string;
+  store_name: string;
+  pickup_available: boolean;
+}
+
+export interface StoreInventoryProduct {
+  product_id: number;
+  product_name: string;
+  barcode: string | null;
+  category_name: string;
+  unit: string | null;
+  purchase_price: number;
+  stock_quantity: number;
+  reserved_quantity: number;
+  available_quantity: number;
+  reorder_level: number;
+  stock_value: number;
+  status: 'IN STOCK' | 'LOW STOCK' | 'OUT OF STOCK';
+}
+
+export interface StoreOrderSummary {
+  order_id: number;
+  order_number: string;
+  order_source: string;
+  customer_name: string;
+  customer_mobile: string | null;
+  status: string;
+  payment_method: string;
+  payment_status: string;
+  item_count: number;
+  total_amount: number;
+  created_date: string;
+  fulfillment_type?: string;
+  scheduled_for?: string | null;
+  delivery_address?: string | null;
+  delivery_provider?: string | null;
+  delivery_fee?: number;
+}
+
+export interface CustomerStoreOrder {
+  order_id: number;
+  order_number: string;
+  customer_name: string;
+  status: string;
+  fulfillment_type: string;
+  scheduled_for?: string | null;
+  delivery_address?: string | null;
+  delivery_provider?: string | null;
+  delivery_fee: number;
+  payment_method: string;
+  payment_status: string;
+  subtotal: number;
+  discount_amount: number;
+  tax_amount: number;
+  total_amount: number;
+  created_date: string;
+  items: Array<{
+    product_name: string;
+    quantity: number;
+    unit_price: number;
+    gst_percentage: number;
+    line_total: number;
+  }>;
+}
+
+export interface StoreCustomerSummary {
+  customer_name: string;
+  customer_mobile: string;
+  customer_email: string | null;
+  order_count: number;
+  sales_total: number;
+  last_order_date: string;
+}
+
+export interface StoreReport {
+  period_days: number;
+  sales_total: number;
+  order_count: number;
+  items_sold: number;
+  average_order_value: number;
+  tax_total: number;
+  daily_sales: Array<{ date: string; amount: number }>;
+  category_sales: Array<{ category_name: string; sales_total: number }>;
+  product_sales: Array<{ product_name: string; quantity_sold: number; sales_total: number }>;
+  payment_sales: Array<{ payment_method: string; order_count: number; sales_total: number }>;
+  stock_report: StoreInventoryProduct[];
+}
+
+export interface StoreSettings {
+  store_code: string;
+  store_name: string;
+  display_name: string | null;
+  description: string | null;
+  address_line1: string | null;
+  area: string | null;
+  city: string | null;
+  state: string | null;
+  pincode: string | null;
+  contact_number: string | null;
+  operating_hours: string | null;
+  gst_enabled: boolean;
+  pickup_available: boolean;
+  accept_online_orders: boolean;
+  visible_to_customers: boolean;
+  minimum_order: number;
+}
+
+@Injectable({ providedIn: 'root' })
+export class StorefrontService {
+  constructor(
+    private readonly http: HttpClient,
+    private readonly api: ApiService,
+  ) {}
+
+  getPublicCatalog(storeCode: string) {
+    return this.api.get<StorefrontCatalog>(
+      `/public/stores/${encodeURIComponent(storeCode)}/catalog`,
+    );
+  }
+
+  registerStoreCustomer(payload: { display_name: string; mobile: string; password: string }) {
+    return this.api.post<StoreCustomerSession>('/public/customer/register', payload);
+  }
+
+  loginStoreCustomer(payload: { mobile: string; password: string }) {
+    return this.api.post<StoreCustomerSession>('/public/customer/login', payload);
+  }
+
+  getStoreCustomerOrders(storeCode: string, accessToken: string) {
+    return this.http.get<{ data: CustomerStoreOrder[] }>(
+      `${this.api.api}/public/stores/${encodeURIComponent(storeCode)}/account/orders`,
+      { headers: new HttpHeaders({ Authorization: `Bearer ${accessToken}` }) },
+    );
+  }
+  placeCustomerOrder(
+    storeCode: string,
+    payload: {
+      customer_name: string;
+      customer_mobile: string;
+      customer_email?: string;
+      fulfillment_type: 'PICKUP' | 'DELIVERY';
+      scheduled_for?: string;
+      delivery_address?: string;
+      items: Array<{ product_id: number; quantity: number }>;
+    },
+    accessToken?: string,
+  ) {
+    const headers = accessToken
+      ? new HttpHeaders({ Authorization: `Bearer ${accessToken}` })
+      : undefined;
+    const url = `${this.api.api}/public/stores/${encodeURIComponent(storeCode)}/orders`;
+    return accessToken
+      ? this.http.post<{
+      order_number: string;
+      total_amount: number;
+      status: string;
+      }>(url, payload, { headers: headers! })
+      : this.http.post<{
+          order_number: string;
+          total_amount: number;
+          status: string;
+        }>(url, payload);
+  }
+
+  getMyStores() {
+    return this.http.get<{ data: StoreSummary[] }>(
+      `${this.api.api}/stores/mine`,
+      { headers: this.authHeaders() },
+    );
+  }
+
+  getOwnerCatalog(storeCode: string) {
+    return this.http.get<StorefrontCatalog>(
+      `${this.api.api}/stores/${encodeURIComponent(storeCode)}/catalog`,
+      { headers: this.authHeaders() },
+    );
+  }
+
+  createStoreProduct(storeCode: string, payload: CreateStoreProductPayload) {
+    return this.http.post<StorefrontProduct>(
+      `${this.api.api}/stores/${encodeURIComponent(storeCode)}/products`,
+      payload,
+      { headers: this.authHeaders() },
+    );
+  }
+
+  updateStoreProduct(
+    storeCode: string,
+    productId: number,
+    payload: Partial<StoreProductPayload>,
+  ) {
+    return this.http.put<StorefrontProduct>(
+      `${this.api.api}/stores/${encodeURIComponent(storeCode)}/products/${productId}`,
+      payload,
+      { headers: this.authHeaders() },
+    );
+  }
+
+  deleteStoreProduct(storeCode: string, productId: number) {
+    return this.http.delete<{ product_id: number; deleted: boolean }>(
+      `${this.api.api}/stores/${encodeURIComponent(storeCode)}/products/${productId}`,
+      { headers: this.authHeaders() },
+    );
+  }
+
+  createStoreCategory(
+    storeCode: string,
+    payload: { category_name: string; description?: string | null },
+  ) {
+    return this.http.post<StorefrontCatalog['categories'][number]>(
+      `${this.api.api}/stores/${encodeURIComponent(storeCode)}/categories`,
+      payload,
+      { headers: this.authHeaders() },
+    );
+  }
+
+  updateStoreCategory(
+    storeCode: string,
+    categoryId: number,
+    payload: { category_name?: string; description?: string | null },
+  ) {
+    return this.http.put<StorefrontCatalog['categories'][number]>(
+      `${this.api.api}/stores/${encodeURIComponent(storeCode)}/categories/${categoryId}`,
+      payload,
+      { headers: this.authHeaders() },
+    );
+  }
+
+  deleteStoreCategory(storeCode: string, categoryId: number) {
+    return this.http.delete<{ store_category_id: number; deleted: boolean }>(
+      `${this.api.api}/stores/${encodeURIComponent(storeCode)}/categories/${categoryId}`,
+      { headers: this.authHeaders() },
+    );
+  }
+
+  getDashboard(storeCode: string, days: number) {
+    return this.http.get<OwnerDashboard>(
+      `${this.api.api}/stores/${encodeURIComponent(storeCode)}/dashboard?days=${days}`,
+      { headers: this.authHeaders() },
+    );
+  }
+
+  getInventory(storeCode: string) {
+    return this.http.get<{
+      total_products: number;
+      low_stock_count: number;
+      out_of_stock_count: number;
+      stock_value: number;
+      products: StoreInventoryProduct[];
+    }>(`${this.api.api}/stores/${encodeURIComponent(storeCode)}/inventory`, {
+      headers: this.authHeaders(),
+    });
+  }
+
+  updateInventory(
+    storeCode: string,
+    productId: number,
+    payload: { stock_quantity: number; reorder_level: number },
+  ) {
+    return this.http.put(
+      `${this.api.api}/stores/${encodeURIComponent(storeCode)}/inventory/${productId}`,
+      payload,
+      { headers: this.authHeaders() },
+    );
+  }
+
+  getOrders(storeCode: string, status = '') {
+    const query = status ? `?status=${encodeURIComponent(status)}` : '';
+    return this.http.get<{ data: StoreOrderSummary[] }>(
+      `${this.api.api}/stores/${encodeURIComponent(storeCode)}/orders${query}`,
+      { headers: this.authHeaders() },
+    );
+  }
+
+  getOwnerOrderDetails(storeCode: string, orderId: number) {
+    return this.http.get<{ data: CustomerStoreOrder }>(
+      `${this.api.api}/stores/${encodeURIComponent(storeCode)}/orders/${orderId}`,
+      { headers: this.authHeaders() },
+    );
+  }
+
+  getCustomers(storeCode: string) {
+    return this.http.get<{ data: StoreCustomerSummary[] }>(
+      `${this.api.api}/stores/${encodeURIComponent(storeCode)}/customers`,
+      { headers: this.authHeaders() },
+    );
+  }
+
+  getOwnerCustomerOrders(storeCode: string, customerMobile: string) {
+    return this.http.get<{ data: CustomerStoreOrder[] }>(
+      `${this.api.api}/stores/${encodeURIComponent(storeCode)}/customers/${encodeURIComponent(customerMobile)}/orders`,
+      { headers: this.authHeaders() },
+    );
+  }
+
+  getReports(storeCode: string, days: number) {
+    return this.http.get<StoreReport>(
+      `${this.api.api}/stores/${encodeURIComponent(storeCode)}/reports?days=${days}`,
+      { headers: this.authHeaders() },
+    );
+  }
+
+  getSettings(storeCode: string) {
+    return this.http.get<StoreSettings>(
+      `${this.api.api}/stores/${encodeURIComponent(storeCode)}/settings`,
+      { headers: this.authHeaders() },
+    );
+  }
+
+  updateSettings(storeCode: string, settings: Partial<StoreSettings>) {
+    return this.http.put<StoreSettings>(
+      `${this.api.api}/stores/${encodeURIComponent(storeCode)}/settings`,
+      settings,
+      { headers: this.authHeaders() },
+    );
+  }
+
+  createPosBill(
+    storeCode: string,
+    payload: {
+      customer_name?: string;
+      customer_mobile?: string;
+      discount_amount: number;
+      payment_method: 'CASH' | 'UPI';
+      items: Array<{ product_id: number; quantity: number }>;
+    },
+  ) {
+    return this.http.post<{
+      order_number: string;
+      total_amount: number;
+      status: string;
+    }>(
+      `${this.api.api}/stores/${encodeURIComponent(storeCode)}/pos-orders`,
+      payload,
+      { headers: this.authHeaders() },
+    );
+  }
+
+  updateOrderStatus(
+    storeCode: string,
+    orderId: number,
+    status: 'COMPLETED' | 'CANCELLED',
+    paymentMethod?: 'CASH' | 'UPI',
+  ) {
+    return this.http.patch(
+      `${this.api.api}/stores/${encodeURIComponent(storeCode)}/orders/${orderId}`,
+      { status, payment_method: paymentMethod },
+      { headers: this.authHeaders() },
+    );
+  }
+
+  private authHeaders(): HttpHeaders {
+    const token = localStorage.getItem('token');
+    return token
+      ? new HttpHeaders({ Authorization: `Bearer ${token}` })
+      : new HttpHeaders();
+  }
+}
+
+export interface OwnerDashboard {
+  store: { store_name: string; store_code: string };
+  period_days: number;
+  sales_total: number;
+  order_count: number;
+  pending_order_count: number;
+  average_order_value: number;
+  daily_sales: Array<{ date: string; amount: number }>;
+  recent_orders: Array<{
+    order_id: number;
+    order_number: string;
+    customer_name: string;
+    item_count: number;
+    total_amount: number;
+    payment_method: string;
+    status: string;
+    created_date: string;
+  }>;
+  low_stock: Array<{
+    product_name: string;
+    available_quantity: number;
+    reorder_level: number;
+  }>;
+  top_products: Array<{
+    product_name: string;
+    quantity_sold: number;
+    sales_total: number;
+  }>;
+}
+
+export interface StoreProductPayload {
+  product_name: string;
+  category_id: number | null;
+  barcode: string | null;
+  description: string | null;
+  unit: string | null;
+  purchase_price: number | null;
+  selling_price: number;
+  mrp: number | null;
+  gst_percentage: number;
+  tax_inclusive: boolean;
+  available_online: boolean;
+}
+
+export interface CreateStoreProductPayload extends StoreProductPayload {
+  opening_stock?: number;
+  reorder_level?: number;
+}

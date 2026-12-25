@@ -1,1 +1,900 @@
-<p>stores works!</p>
+<div class="store-container">
+
+  <!-- ==================== HEADER ==================== -->
+  <div class="page-header">
+    <div class="header-left">
+      <h1>
+        <span class="material-icons">storefront</span>
+        Store Management
+      </h1>
+      <p class="subtitle">Manage stores, delivery settings &amp; locations</p>
+    </div>
+    <div class="header-right">
+      <button class="btn btn-outline" (click)="loadStores()" [disabled]="isLoading">
+        <span class="material-icons">{{ isLoading ? 'hourglass_empty' : 'refresh' }}</span>
+        {{ isLoading ? 'Loading...' : 'Refresh' }}
+      </button>
+      <button class="btn btn-primary" (click)="createStore()" *ngIf="viewMode === 'list'">
+        <span class="material-icons">add</span> New Store
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== SUCCESS ==================== -->
+  <div *ngIf="successMessage" class="success-banner">
+    <span class="material-icons">check_circle</span>
+    {{ successMessage }}
+  </div>
+
+  <!-- ==================== LOADING ==================== -->
+  <div *ngIf="isLoading && viewMode === 'list'" class="loading-state">
+    <span class="material-icons spinning">refresh</span>
+    <p>Loading stores...</p>
+  </div>
+
+  <!-- ==================== ERROR ==================== -->
+  <div *ngIf="errorMessage && viewMode === 'list'" class="error-state">
+    <span class="material-icons">error_outline</span>
+    <p>{{ errorMessage }}</p>
+    <button class="btn btn-primary" (click)="loadStores()">Retry</button>
+  </div>
+
+  <!-- ==================== LIST VIEW ==================== -->
+  <div *ngIf="viewMode === 'list' && !isLoading && !errorMessage">
+
+    <!-- Quick Metrics -->
+    <div class="quick-metrics">
+      <div class="metric-card">
+        <div class="metric-icon total">
+          <span class="material-icons">storefront</span>
+        </div>
+        <div class="metric-info">
+          <span class="metric-value">{{ totalStores }}</span>
+          <span class="metric-label">Total Stores</span>
+        </div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-icon approved">
+          <span class="material-icons">check_circle</span>
+        </div>
+        <div class="metric-info">
+          <span class="metric-value">{{ activeStores }}</span>
+          <span class="metric-label">Active</span>
+        </div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-icon pending">
+          <span class="material-icons">language</span>
+        </div>
+        <div class="metric-info">
+          <span class="metric-value">{{ onlineStores }}</span>
+          <span class="metric-label">Online Orders</span>
+        </div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-icon draft">
+          <span class="material-icons">local_shipping</span>
+        </div>
+        <div class="metric-info">
+          <span class="metric-value">{{ deliveryStores }}</span>
+          <span class="metric-label">Delivery</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Status Stats (by store_type) -->
+    <div class="status-stats" *ngIf="statusStats | keyvalue as stats">
+      <div class="stat-card" *ngFor="let item of stats"
+           (click)="searchTerm = item.key.toString(); applyFilter()">
+        <div class="stat-dot" [style.background]="getTypeColor(item.key.toString())"></div>
+        <div class="stat-content">
+          <span class="stat-value">{{ item.value }}</span>
+          <span class="stat-label">{{ item.key }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="filters-section">
+      <div class="filters-row">
+        <div class="search-box">
+          <span class="material-icons">search</span>
+          <input
+            type="text"
+            placeholder="Search by store name, code, type, owner, or city..."
+            [(ngModel)]="searchTerm"
+            (ngModelChange)="applyFilter()"
+          >
+        </div>
+        <div class="status-filter-options" role="group" aria-label="Filter stores by status">
+          <label *ngFor="let status of statusFilterOptions" class="status-filter-option">
+            <input type="checkbox" [checked]="statusFilters.includes(status)" (change)="toggleStatusFilter(status)">
+            {{ status }}
+          </label>
+        </div>
+        <button class="reset-btn" (click)="resetFilters()">
+          <span class="material-icons">restart_alt</span> Reset
+        </button>
+      </div>
+    </div>
+
+    <!-- Store Grid -->
+    <div class="table-container">
+      <div class="table-wrapper">
+        <table class="store-table">
+          <thead>
+            <tr>
+              <th>Code</th>
+              <th>Store</th>
+              <th>Type</th>
+              <th>Owner</th>
+              <th>Contact</th>
+              <th>City</th>
+              <th>Status</th>
+              <th>Delivery</th>
+              <th class="actions-header">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let store of filteredStores; trackBy: trackById">
+              <td class="id-cell">{{ store.store_code || '—' }}</td>
+              <td class="name-cell">
+                <strong>{{ store.store_name }}</strong>
+                <div class="sub-name" *ngIf="store.display_name">{{ store.display_name }}</div>
+              </td>
+              <td>
+                <span class="type-badge" [style.background]="getTypeColor(store.store_type) + '22'"
+                      [style.color]="getTypeColor(store.store_type)">
+                  {{ store.store_type }}
+                </span>
+              </td>
+              <td>{{ store.owner_name || store.contact_person || 'N/A' }}</td>
+              <td>{{ store.owner_mobile || store.contact_number || 'N/A' }}</td>
+              <td>{{ store.city || 'N/A' }}</td>
+              <td>
+                <span class="status-badge" [class]="getLandingStatusClass(store.status)">
+                  <span class="material-icons status-icon">{{ getLandingStatusIcon(store.status) }}</span>
+                  {{ store.status }}
+                </span>
+              </td>
+              <td>
+                <span class="delivery-tag" [class.yes]="store.delivery_available" *ngIf="store.source === 'store'; else requestDelivery">
+                  <span class="material-icons">{{ store.delivery_available ? 'check' : 'close' }}</span>
+                  {{ store.delivery_available ? 'Yes' : 'No' }}
+                </span>
+                <ng-template #requestDelivery><span class="request-note">Set during onboarding</span></ng-template>
+              </td>
+              <td class="actions-cell">
+                <button class="btn-icon btn-icon-view" (click)="viewLandingStore(store)" title="View" *ngIf="store.source === 'store'">
+                  <span class="material-icons">visibility</span>
+                </button>
+                <button class="btn-icon btn-icon-edit" (click)="editLandingStore(store)" title="Edit" *ngIf="store.source === 'store'">
+                  <span class="material-icons">edit</span>
+                </button>
+                <button class="btn-icon btn-icon-delete" (click)="deleteLandingStore(store)" title="Delete" *ngIf="store.source === 'store'">
+                  <span class="material-icons">delete</span>
+                </button>
+                <span class="request-note" *ngIf="store.source === 'request'">Approval workflow</span>
+              </td>
+            </tr>
+            <tr *ngIf="filteredStores.length === 0">
+              <td colspan="9" class="empty-cell">
+                <span class="material-icons">storefront</span>
+                <p>No stores found</p>
+                <span>Try adjusting your filters or create a new store</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CREATE / EDIT / VIEW FORM ==================== -->
+  <div *ngIf="viewMode !== 'list'" class="form-view">
+    <div class="form-header">
+      <div class="form-title">
+        <h2>
+          <span class="material-icons">
+            {{ viewMode === 'create' ? 'add_business' : viewMode === 'edit' ? 'edit' : 'visibility' }}
+          </span>
+          {{ viewMode === 'create' ? 'Create New Store' :
+             viewMode === 'edit' ? 'Edit Store' : 'View Store' }}
+        </h2>
+        <span *ngIf="selectedStore" class="form-id">Code: {{ selectedStore.store_code }}</span>
+      </div>
+      <div class="form-actions-header">
+        <button class="btn btn-secondary" (click)="cancelForm()">
+          <span class="material-icons">close</span> Close
+        </button>
+      </div>
+    </div>
+
+    <div *ngIf="errorMessage" class="error-banner" role="alert">
+      <span class="material-icons">error_outline</span>
+      {{ errorMessage }}
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs-container">
+      <div class="tabs">
+        <button class="tab-btn" [class.active]="activeTab === 1" (click)="goToTab(1)">
+          <span class="material-icons">info</span> Basic Details
+        </button>
+        <button class="tab-btn" [class.active]="activeTab === 2" (click)="goToTab(2)">
+          <span class="material-icons">contact_mail</span> Owner &amp; Contact
+        </button>
+        <button class="tab-btn" [class.active]="activeTab === 3" (click)="goToTab(3)">
+          <span class="material-icons">location_on</span> Address &amp; Map
+        </button>
+        <button class="tab-btn" [class.active]="activeTab === 4" (click)="goToTab(4)">
+          <span class="material-icons">local_shipping</span> Delivery
+        </button>
+        <button class="tab-btn" [class.active]="activeTab === 5" (click)="goToTab(5)">
+          <span class="material-icons">schedule</span> Operations
+        </button>
+        <button class="tab-btn" [class.active]="activeTab === 6" (click)="goToTab(6)">
+          <span class="material-icons">payment</span> Payments
+        </button>
+        <button class="tab-btn" [class.active]="activeTab === 7" (click)="goToTab(7)">
+          <span class="material-icons">fact_check</span> Review
+        </button>
+      </div>
+
+      <form [formGroup]="storeForm" class="tab-content">
+
+        <!-- ===== TAB 1: BASIC ===== -->
+        <div *ngIf="activeTab === 1" class="tab-panel">
+          <h3>Basic Details</h3>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Store Name <span class="required">*</span></label>
+              <input type="text" class="form-control" formControlName="store_name"
+                     [readonly]="viewMode === 'view'"
+                     placeholder="Enter store name">
+              <div class="error-message" *ngIf="hasFieldError('', 'store_name')">
+                {{ getFieldError('', 'store_name') }}
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Display Name</label>
+              <input type="text" class="form-control" formControlName="display_name"
+                     [readonly]="viewMode === 'view'"
+                     placeholder="Enter display name">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Store Code <span class="required">*</span></label>
+              <input type="text" class="form-control" formControlName="store_code"
+                     [readonly]="viewMode === 'view'"
+                     placeholder="Enter store code">
+              <div class="error-message" *ngIf="hasFieldError('', 'store_code')">
+                {{ getFieldError('', 'store_code') }}
+              </div>
+            </div>
+            <div class="form-group">
+  <label>Store Type <span class="required">*</span></label>
+  <select class="form-control" formControlName="store_type"
+          [disabled]="viewMode === 'view'">
+    <option value="">-- Select Store Type --</option>
+    <option *ngFor="let t of storeTypes" [value]="t.master_name">
+      {{ t.master_name }}
+    </option>
+  </select>
+  <div class="error-message" *ngIf="hasFieldError('', 'store_type')">
+    {{ getFieldError('', 'store_type') }}
+  </div>
+</div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Business Type</label>
+              <select class="form-control" formControlName="business_type"
+                      [disabled]="viewMode === 'view'">
+                <option value="">-- Select --</option>
+                <option *ngFor="let b of businessTypes" [value]="b.master_name">{{ b.master_name }}</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Warehouse ID <span class="required">*</span></label>
+              <select class="form-control" formControlName="warehouse_id"
+                      [disabled]="viewMode === 'view'">
+                <option [ngValue]="null">-- Select Warehouse --</option>
+                <option *ngFor="let warehouse of warehouses" [ngValue]="warehouse.warehouse_id">
+                  {{ warehouse.warehouse_name }} ({{ warehouse.warehouse_code || warehouse.warehouse_id }})
+                </option>
+              </select>
+              <div class="error-message" *ngIf="hasFieldError('', 'warehouse_id')">
+                {{ getFieldError('', 'warehouse_id') }}
+              </div>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Store Manager ID</label>
+              <select class="form-control" formControlName="store_manager_id"
+                      [disabled]="viewMode === 'view'">
+                <option [ngValue]="null">-- Select Store Manager --</option>
+                <option *ngFor="let manager of storeManagers" [ngValue]="manager.userid">
+                  {{ getStoreManagerLabel(manager) }}
+                </option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Status</label>
+              <label class="check-inline">
+                <input type="checkbox" formControlName="is_active" [disabled]="viewMode === 'view'">
+                Active
+              </label>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group full-width">
+              <label>Description</label>
+              <textarea class="form-control" formControlName="description" rows="3"
+                        [readonly]="viewMode === 'view'"
+                        placeholder="Enter description"></textarea>
+            </div>
+          </div>
+
+          <div class="tab-nav">
+            <span></span>
+            <button type="button" class="btn btn-next" (click)="goToTab(2)">
+              Next <span class="material-icons">chevron_right</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- ===== TAB 2: OWNER & CONTACT ===== -->
+        <div *ngIf="activeTab === 2" class="tab-panel">
+          <h3>Owner &amp; Contact</h3>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Owner Name <span class="required">*</span></label>
+              <input type="text" class="form-control" formControlName="owner_name"
+                     [readonly]="viewMode === 'view'"
+                     placeholder="Enter owner name">
+              <div class="error-message" *ngIf="hasFieldError('', 'owner_name')">
+                {{ getFieldError('', 'owner_name') }}
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Owner Email <span class="required" *ngIf="viewMode === 'create'">*</span></label>
+              <input type="email" class="form-control" formControlName="owner_email"
+                     [readonly]="viewMode === 'view'"
+                     placeholder="Enter owner email">
+              <small class="hint" *ngIf="viewMode === 'create'">Used as the owner's login; the welcome email is sent here.</small>
+              <div class="error-message" *ngIf="hasFieldError('', 'owner_email')">
+                {{ getFieldError('', 'owner_email') }}
+              </div>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Owner Mobile</label>
+              <input type="text" class="form-control" formControlName="owner_mobile"
+                     [readonly]="viewMode === 'view'"
+                     placeholder="Enter 10-digit mobile">
+              <div class="error-message" *ngIf="hasFieldError('', 'owner_mobile')">
+                {{ getFieldError('', 'owner_mobile') }}
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Alternate Mobile</label>
+              <input type="text" class="form-control" formControlName="alternate_mobile"
+                     [readonly]="viewMode === 'view'">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Username</label>
+              <input type="text" class="form-control" formControlName="username"
+                     [readonly]="viewMode === 'view'">
+            </div>
+            <div class="form-group">
+              <label>Contact Person</label>
+              <input type="text" class="form-control" formControlName="contact_person"
+                     [readonly]="viewMode === 'view'">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Contact Number</label>
+              <input type="text" class="form-control" formControlName="contact_number"
+                     [readonly]="viewMode === 'view'">
+            </div>
+            <div class="form-group">
+              <label>Email</label>
+              <input type="email" class="form-control" formControlName="email"
+                     [readonly]="viewMode === 'view'">
+              <div class="error-message" *ngIf="hasFieldError('', 'email')">
+                {{ getFieldError('', 'email') }}
+              </div>
+            </div>
+          </div>
+
+          <div class="tab-nav">
+            <button type="button" class="btn btn-prev" (click)="goToTab(1)">
+              <span class="material-icons">chevron_left</span> Previous
+            </button>
+            <button type="button" class="btn btn-next" (click)="goToTab(3)">
+              Next <span class="material-icons">chevron_right</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- ===== TAB 3: ADDRESS & MAP ===== -->
+        <div *ngIf="activeTab === 3" class="tab-panel">
+          <h3>Address &amp; Location</h3>
+
+          <div class="map-search-box">
+            <span class="material-icons">search</span>
+            <input #mapSearch type="text"
+                   placeholder="Search address or place on map..."
+                   [readonly]="viewMode === 'view'">
+          </div>
+
+          <div class="map-wrap">
+            <div #mapContainer class="map"></div>
+            <small class="map-hint">
+              <span class="material-icons">info</span>
+              Click on the map to drop a pin, or drag the marker to adjust the exact location.
+            </small>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group full-width">
+              <label>Address Line 1 <span class="required">*</span></label>
+              <input type="text" class="form-control" formControlName="address_line1"
+                     [readonly]="viewMode === 'view'">
+              <div class="error-message" *ngIf="hasFieldError('', 'address_line1')">
+                {{ getFieldError('', 'address_line1') }}
+              </div>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Address Line 2</label>
+              <input type="text" class="form-control" formControlName="address_line2"
+                     [readonly]="viewMode === 'view'">
+            </div>
+            <div class="form-group">
+              <label>Area</label>
+              <input type="text" class="form-control" formControlName="area"
+                     [readonly]="viewMode === 'view'">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Landmark</label>
+              <input type="text" class="form-control" formControlName="landmark"
+                     [readonly]="viewMode === 'view'">
+            </div>
+            <div class="form-group">
+              <label>City <span class="required">*</span></label>
+              <input type="text" class="form-control" formControlName="city"
+                     [readonly]="viewMode === 'view'">
+              <div class="error-message" *ngIf="hasFieldError('', 'city')">
+                {{ getFieldError('', 'city') }}
+              </div>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>District</label>
+              <input type="text" class="form-control" formControlName="district"
+                     [readonly]="viewMode === 'view'">
+            </div>
+            <div class="form-group">
+              <label>State <span class="required">*</span></label>
+              <input type="text" class="form-control" formControlName="state"
+                     [readonly]="viewMode === 'view'">
+              <div class="error-message" *ngIf="hasFieldError('', 'state')">
+                {{ getFieldError('', 'state') }}
+              </div>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Country</label>
+              <input type="text" class="form-control" formControlName="country"
+                     [readonly]="viewMode === 'view'">
+            </div>
+            <div class="form-group">
+              <label>Pincode <span class="required">*</span></label>
+              <input type="text" class="form-control" formControlName="pincode"
+                     [readonly]="viewMode === 'view'">
+              <div class="error-message" *ngIf="hasFieldError('', 'pincode')">
+                {{ getFieldError('', 'pincode') }}
+              </div>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Latitude</label>
+              <input type="number" step="any" class="form-control"
+                     formControlName="latitude" [readonly]="viewMode === 'view'">
+            </div>
+            <div class="form-group">
+              <label>Longitude</label>
+              <input type="number" step="any" class="form-control"
+                     formControlName="longitude" [readonly]="viewMode === 'view'">
+            </div>
+          </div>
+
+          <div class="tab-nav">
+            <button type="button" class="btn btn-prev" (click)="goToTab(2)">
+              <span class="material-icons">chevron_left</span> Previous
+            </button>
+            <button type="button" class="btn btn-next" (click)="goToTab(4)">
+              Next <span class="material-icons">chevron_right</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- ===== TAB 4: DELIVERY ===== -->
+        <div *ngIf="activeTab === 4" class="tab-panel">
+          <h3>Delivery &amp; Order Settings</h3>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Delivery Radius (km)</label>
+              <input type="number" class="form-control" formControlName="delivery_radius"
+                     [readonly]="viewMode === 'view'">
+            </div>
+            <div class="form-group">
+              <label>Minimum Order</label>
+              <input type="number" class="form-control" formControlName="minimum_order"
+                     [readonly]="viewMode === 'view'">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Delivery Charge</label>
+              <input type="number" class="form-control" formControlName="delivery_charge"
+                     [readonly]="viewMode === 'view'">
+            </div>
+            <div class="form-group">
+              <label>Free Delivery Above</label>
+              <input type="number" class="form-control" formControlName="free_delivery_above"
+                     [readonly]="viewMode === 'view'">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="check-inline">
+                <input type="checkbox" formControlName="delivery_available"
+                       [disabled]="viewMode === 'view'">
+                Delivery Available
+              </label>
+            </div>
+            <div class="form-group">
+              <label class="check-inline">
+                <input type="checkbox" formControlName="pickup_available"
+                       [disabled]="viewMode === 'view'">
+                Pickup Available
+              </label>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="check-inline">
+                <input type="checkbox" formControlName="accept_online_orders"
+                       [disabled]="viewMode === 'view'">
+                Accept Online Orders
+              </label>
+            </div>
+            <div class="form-group">
+              <label class="check-inline">
+                <input type="checkbox" formControlName="auto_accept_orders"
+                       [disabled]="viewMode === 'view'">
+                Auto Accept Orders
+              </label>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="check-inline">
+                <input type="checkbox" formControlName="visible_to_customers"
+                       [disabled]="viewMode === 'view'">
+                Visible To Customers
+              </label>
+            </div>
+          </div>
+
+          <div class="tab-nav">
+            <button type="button" class="btn btn-prev" (click)="goToTab(3)">
+              <span class="material-icons">chevron_left</span> Previous
+            </button>
+            <button type="button" class="btn btn-next" (click)="goToTab(5)">
+              Next <span class="material-icons">chevron_right</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- ===== TAB 5: OPERATIONS ===== -->
+        <div *ngIf="activeTab === 5" class="tab-panel">
+          <h3>Operations</h3>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Opening Date</label>
+              <input type="date" class="form-control" formControlName="opening_date"
+                     [readonly]="viewMode === 'view'">
+            </div>
+            <div class="form-group">
+              <label>Operating Hours</label>
+              <input type="text" class="form-control" formControlName="operating_hours"
+                     [readonly]="viewMode === 'view'"
+                     placeholder="e.g. 9:00 AM - 9:00 PM">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Opening Time</label>
+              <input type="time" class="form-control" formControlName="opening_time"
+                     [readonly]="viewMode === 'view'">
+            </div>
+            <div class="form-group">
+              <label>Closing Time</label>
+              <input type="time" class="form-control" formControlName="closing_time"
+                     [readonly]="viewMode === 'view'">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Weekly Off</label>
+              <select class="form-control" formControlName="weekly_off"
+                      [disabled]="viewMode === 'view'">
+                <option value="">-- Select --</option>
+                <option *ngFor="let d of weeklyOffOptions" [value]="d">{{ d }}</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>GST</label>
+              <label class="check-inline">
+                <input type="checkbox" formControlName="gst_enabled"
+                       [disabled]="viewMode === 'view'">
+                GST Enabled
+              </label>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="check-inline">
+                <input type="checkbox" formControlName="is_24x7"
+                       [disabled]="viewMode === 'view'">
+                Open 24x7
+              </label>
+            </div>
+          </div>
+
+          <div class="tab-nav">
+            <button type="button" class="btn btn-prev" (click)="goToTab(4)">
+              <span class="material-icons">chevron_left</span> Previous
+            </button>
+            <button type="button" class="btn btn-next" (click)="goToTab(6)">
+              Next <span class="material-icons">chevron_right</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- ===== TAB 6: PAYMENTS ===== -->
+        <div *ngIf="activeTab === 6" class="tab-panel">
+          <h3>Payments &amp; Policies</h3>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Payment Methods</label>
+              <select multiple class="form-control payment-multi" formControlName="payment_methods"
+                      [disabled]="viewMode === 'view'">
+                <option *ngFor="let p of paymentOptions" [value]="p.master_name">{{ p.master_name }}</option>
+              </select>
+              <small class="hint">Hold Ctrl / Cmd to select multiple</small>
+            </div>
+            <div class="form-group">
+              <label>Bank Account</label>
+              <input type="text" class="form-control" formControlName="bank_account"
+                     [readonly]="viewMode === 'view'">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group full-width">
+              <label>Return Policy</label>
+              <textarea class="form-control" formControlName="return_policy" rows="3"
+                        [readonly]="viewMode === 'view'"
+                        placeholder="Enter return policy details"></textarea>
+            </div>
+          </div>
+
+          <div class="tab-nav">
+            <button type="button" class="btn btn-prev" (click)="goToTab(5)">
+              <span class="material-icons">chevron_left</span> Previous
+            </button>
+            <button type="button" class="btn btn-next" (click)="goToTab(7)">
+              Next <span class="material-icons">chevron_right</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- ===== TAB 7: REVIEW ===== -->
+        <div *ngIf="activeTab === 7" class="tab-panel">
+          <h3>Review &amp; Submit</h3>
+
+          <div class="review-grid">
+            <div class="review-section">
+              <h4><span class="material-icons">info</span> Basic Details</h4>
+              <div class="review-item">
+                <span class="review-label">Store Name:</span>
+                <span class="review-value">{{ storeForm.get('store_name')?.value || 'N/A' }}</span>
+              </div>
+              <div class="review-item">
+                <span class="review-label">Store Code:</span>
+                <span class="review-value">{{ storeForm.get('store_code')?.value || 'N/A' }}</span>
+              </div>
+              <div class="review-item">
+                <span class="review-label">Store Type:</span>
+                <span class="review-value">{{ storeForm.get('store_type')?.value || 'N/A' }}</span>
+              </div>
+              <div class="review-item">
+                <span class="review-label">Business Type:</span>
+                <span class="review-value">{{ storeForm.get('business_type')?.value || 'N/A' }}</span>
+              </div>
+            </div>
+
+            <div class="review-section">
+              <h4><span class="material-icons">contact_mail</span> Owner &amp; Contact</h4>
+              <div class="review-item">
+                <span class="review-label">Owner Name:</span>
+                <span class="review-value">{{ storeForm.get('owner_name')?.value || 'N/A' }}</span>
+              </div>
+              <div class="review-item">
+                <span class="review-label">Owner Mobile:</span>
+                <span class="review-value">{{ storeForm.get('owner_mobile')?.value || 'N/A' }}</span>
+              </div>
+              <div class="review-item">
+                <span class="review-label">Email:</span>
+                <span class="review-value">{{ storeForm.get('email')?.value || 'N/A' }}</span>
+              </div>
+            </div>
+
+            <div class="review-section">
+              <h4><span class="material-icons">location_on</span> Address</h4>
+              <div class="review-item">
+                <span class="review-label">Address:</span>
+                <span class="review-value">{{ storeForm.get('address_line1')?.value || 'N/A' }}</span>
+              </div>
+              <div class="review-item">
+                <span class="review-label">City:</span>
+                <span class="review-value">{{ storeForm.get('city')?.value || 'N/A' }}</span>
+              </div>
+              <div class="review-item">
+                <span class="review-label">State:</span>
+                <span class="review-value">{{ storeForm.get('state')?.value || 'N/A' }}</span>
+              </div>
+              <div class="review-item">
+                <span class="review-label">Pincode:</span>
+                <span class="review-value">{{ storeForm.get('pincode')?.value || 'N/A' }}</span>
+              </div>
+            </div>
+
+            <div class="review-section">
+              <h4><span class="material-icons">local_shipping</span> Delivery</h4>
+              <div class="review-item">
+                <span class="review-label">Delivery Available:</span>
+                <span class="review-value">{{ storeForm.get('delivery_available')?.value ? 'Yes' : 'No' }}</span>
+              </div>
+              <div class="review-item">
+                <span class="review-label">Pickup Available:</span>
+                <span class="review-value">{{ storeForm.get('pickup_available')?.value ? 'Yes' : 'No' }}</span>
+              </div>
+              <div class="review-item">
+                <span class="review-label">Delivery Radius:</span>
+                <span class="review-value">{{ storeForm.get('delivery_radius')?.value || 0 }} km</span>
+              </div>
+            </div>
+
+            <div class="review-section">
+              <h4><span class="material-icons">schedule</span> Operations</h4>
+              <div class="review-item">
+                <span class="review-label">Opening Time:</span>
+                <span class="review-value">{{ storeForm.get('opening_time')?.value || 'N/A' }}</span>
+              </div>
+              <div class="review-item">
+                <span class="review-label">Closing Time:</span>
+                <span class="review-value">{{ storeForm.get('closing_time')?.value || 'N/A' }}</span>
+              </div>
+              <div class="review-item">
+                <span class="review-label">Weekly Off:</span>
+                <span class="review-value">{{ storeForm.get('weekly_off')?.value || 'N/A' }}</span>
+              </div>
+              <div class="review-item">
+                <span class="review-label">24x7:</span>
+                <span class="review-value">{{ storeForm.get('is_24x7')?.value ? 'Yes' : 'No' }}</span>
+              </div>
+            </div>
+
+            <div class="review-section">
+              <h4><span class="material-icons">payment</span> Payments</h4>
+              <div class="review-item">
+                <span class="review-label">Payment Methods:</span>
+                <span class="review-value">
+                  {{ (storeForm.get('payment_methods')?.value || []).join(', ') || 'N/A' }}
+                </span>
+              </div>
+              <div class="review-item">
+                <span class="review-label">GST Enabled:</span>
+                <span class="review-value">{{ storeForm.get('gst_enabled')?.value ? 'Yes' : 'No' }}</span>
+              </div>
+            </div>
+          </div>
+
+          <div *ngIf="errorMessage" class="error-banner" role="alert">
+            <span class="material-icons">error_outline</span>
+            Not saved: {{ errorMessage }}
+          </div>
+
+          <div class="review-actions" *ngIf="viewMode !== 'view'">
+            <button type="button" class="btn btn-secondary" (click)="cancelForm()">
+              <span class="material-icons">cancel</span> Cancel
+            </button>
+            <button type="button" class="btn btn-submit" (click)="saveStore()" [disabled]="isLoading">
+              <span class="material-icons">{{ isLoading ? 'hourglass_empty' : 'save' }}</span>
+              {{ isLoading ? 'Saving...' : (viewMode === 'edit' ? 'Update Store' : 'Create Store') }}
+            </button>
+          </div>
+
+          <div class="tab-nav">
+            <button type="button" class="btn btn-prev" (click)="goToTab(6)">
+              <span class="material-icons">chevron_left</span> Previous
+            </button>
+          </div>
+        </div>
+
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== DELETE CONFIRM MODAL ==================== -->
+  <div class="modal-backdrop" *ngIf="deleteTarget" (click)="cancelDelete()">
+    <div class="modal small" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>Confirm Delete</h3>
+        <button class="close" (click)="cancelDelete()">×</button>
+      </div>
+      <div class="modal-body">
+        Are you sure you want to delete
+        <b>{{ deleteTarget.store_name }}</b> ({{ deleteTarget.store_code }})?
+        This action cannot be undone.
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" (click)="cancelDelete()">Cancel</button>
+        <button class="btn btn-danger" (click)="confirmDelete()">Delete</button>
+      </div>
+    </div>
+  </div>
+
+</div>

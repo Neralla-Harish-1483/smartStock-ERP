@@ -45,13 +45,5 @@ CREATE TABLE t_store_onboarding_history
 
     CONSTRAINT fk_history_user
         FOREIGN KEY (action_by)
-        REFERENCES t_users(userid),
-
-    CONSTRAINT fk_history_prev_status
-        FOREIGN KEY (previous_status)
-        REFERENCES t_approval_status(approval_status_id),
-
-    CONSTRAINT fk_history_current_status
-        FOREIGN KEY (current_status)
-        REFERENCES t_approval_status(approval_status_id)
+        REFERENCES t_users(userid)
 );

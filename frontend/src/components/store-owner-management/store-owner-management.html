@@ -1,0 +1,388 @@
+<section class="owner-page">
+  <header class="page-heading" *ngIf="!isCatalogEditor">
+    <div>
+      <p class="eyebrow">Store management</p>
+      <h1>{{ pageTitles[page] }}</h1>
+      <p class="subtitle" *ngIf="page === 'products'">Manage the products and prices for this store.</p>
+      <p class="subtitle" *ngIf="page === 'categories'">Manage store-only categories for your products.</p>
+      <p class="subtitle" *ngIf="page === 'inventory'">Track stock levels and update inventory.</p>
+      <p class="subtitle" *ngIf="page === 'orders'">Manage pickup orders and review POS bills.</p>
+      <p class="subtitle" *ngIf="page === 'customers'">Customers who have ordered from this store.</p>
+      <p class="subtitle" *ngIf="page === 'reports'">Understand sales, products, payments, and stock.</p>
+      <p class="subtitle" *ngIf="page === 'qr'">Customers scan this code to open your store.</p>
+      <p class="subtitle" *ngIf="page === 'settings'">Business details shown to customers.</p>
+    </div>
+    <div class="heading-actions">
+      <select *ngIf="stores.length > 1" [(ngModel)]="storeCode" (ngModelChange)="selectStore()" aria-label="Select store">
+        <option *ngFor="let store of stores" [value]="store.store_code">{{ store.store_name }}</option>
+      </select>
+      <a class="secondary-button" *ngIf="storeCode" [routerLink]="['/shop', storeCode]">View store</a>
+      <a class="primary-button" *ngIf="page === 'orders'" routerLink="/pos">＋ New bill</a>
+    </div>
+  </header>
+
+  <p class="error-banner" *ngIf="errorMessage">{{ errorMessage }}</p>
+  <p class="success-banner" *ngIf="successMessage">{{ successMessage }}</p>
+  <div class="loading" *ngIf="loading">Loading {{ pageTitles[page].toLowerCase() }}…</div>
+  <section class="empty-card" *ngIf="!loading && !stores.length">
+    <h2>No store is linked to this owner account</h2>
+    <p>Ask an administrator to assign your account as the store manager or owner.</p>
+  </section>
+
+  <ng-container *ngIf="!loading && storeCode">
+    @if (page === 'products') {
+      <form class="master-catalog-form" *ngIf="productEditorOpen" (ngSubmit)="saveProduct()">
+        <header class="catalog-form-header">
+          <div class="catalog-form-title">
+            <button class="back-button" type="button" (click)="closeProductEditor()" aria-label="Back to products">←</button>
+            <div><h1>{{ viewingProduct ? 'View Product' : editingProductId === null ? 'Add Product' : 'Edit Product' }}</h1><p>Product Management &gt; {{ viewingProduct ? 'View' : editingProductId === null ? 'Add' : 'Edit' }} Product</p></div>
+          </div>
+          <div class="catalog-form-actions">
+            <ng-container *ngIf="!viewingProduct">
+              <button class="primary-button" type="submit" (click)="saveAndAddAnotherProduct = false" [disabled]="saving">{{ saving ? 'Saving…' : 'Save' }}</button>
+              <button class="secondary-button" type="submit" (click)="saveAndAddAnotherProduct = true" [disabled]="saving">Save &amp; Add New</button>
+              <button class="secondary-button" type="button" (click)="resetProductForm()" [disabled]="saving">Reset</button>
+            </ng-container>
+            <button class="secondary-button" type="button" (click)="closeProductEditor()">{{ viewingProduct ? 'Back' : 'Cancel' }}</button>
+          </div>
+        </header>
+        <section class="catalog-form-section">
+          <header><span class="section-icon">▦</span><div><h2>Product Information</h2><p>Store-specific details and category</p></div></header>
+          <div class="master-form-grid">
+            <label>Product name<input name="productName" [(ngModel)]="productDraft.product_name" placeholder="Enter product name" [readonly]="viewingProduct" required maxlength="200"></label>
+            <label>Category<select name="category" [(ngModel)]="productDraft.category_id" [disabled]="viewingProduct"><option [ngValue]="null">None</option><option *ngFor="let category of catalog?.categories" [ngValue]="category.store_category_id ?? null">{{ category.name }}</option></select></label>
+            <label>Barcode<input name="barcode" [(ngModel)]="productDraft.barcode" placeholder="Enter barcode" [readonly]="viewingProduct"></label>
+            <label>Unit<input name="unit" [(ngModel)]="productDraft.unit" placeholder="e.g. kg, piece" [readonly]="viewingProduct"></label>
+            <label class="wide-field">Description<textarea name="productDescription" [(ngModel)]="productDraft.description" placeholder="Enter product description" rows="3" [readonly]="viewingProduct"></textarea></label>
+          </div>
+        </section>
+        <section class="catalog-form-section">
+          <header><span class="section-icon">₹</span><div><h2>Pricing &amp; Inventory</h2><p>Set prices, tax, and opening stock for this store</p></div></header>
+          <div class="master-form-grid">
+            <label>Purchase price<input name="purchasePrice" type="number" min="0" step="0.01" [(ngModel)]="productDraft.purchase_price" [readonly]="viewingProduct"></label>
+            <label>Selling price<input name="sellingPrice" type="number" min="0" step="0.01" [(ngModel)]="productDraft.selling_price" [readonly]="viewingProduct" required></label>
+            <label>MRP<input name="mrp" type="number" min="0" step="0.01" [(ngModel)]="productDraft.mrp" [readonly]="viewingProduct"></label>
+            <label>GST %<input name="gst" type="number" min="0" max="100" step="0.01" [(ngModel)]="productDraft.gst_percentage" [readonly]="viewingProduct"></label>
+            <label *ngIf="editingProductId !== null">Available stock<input name="currentStock" type="number" [ngModel]="productDraft.current_stock" readonly></label>
+            <label *ngIf="editingProductId === null && !viewingProduct">Opening stock<input name="openingStock" type="number" min="0" step="0.001" [(ngModel)]="productDraft.opening_stock"></label>
+            <label *ngIf="editingProductId === null && !viewingProduct">Reorder level<input name="reorderLevel" type="number" min="0" step="0.001" [(ngModel)]="productDraft.reorder_level"></label>
+            <div class="catalog-checks" [class.read-only]="viewingProduct">
+              <label><input name="taxInclusive" type="checkbox" [(ngModel)]="productDraft.tax_inclusive" [disabled]="viewingProduct"> Price includes tax</label>
+              <label><input name="availableOnline" type="checkbox" [(ngModel)]="productDraft.available_online" [disabled]="viewingProduct"> Available in online store</label>
+            </div>
+          </div>
+        </section>
+      </form>
+      <section class="panel" *ngIf="!productEditorOpen">
+        <div class="panel-toolbar">
+          <label class="search-field"><span>⌕</span><input [(ngModel)]="searchText" type="search" placeholder="Search products…" aria-label="Search products"></label>
+          <button mat-raised-button color="primary" type="button" (click)="startNewProduct()"><mat-icon>add</mat-icon> Add Product</button>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>#</th><th>Product Name</th><th>Category</th><th>Barcode</th><th>Price</th><th>Stock</th><th>Status</th><th class="actions-header">Actions</th></tr></thead>
+            <tbody>
+              <tr *ngFor="let product of products; let i = index">
+                <td>{{ i + 1 }}</td>
+                <td class="catalog-name-cell"><strong>{{ product.product_name }}</strong><small>{{ product.description || '—' }}</small></td>
+                <td>{{ product.category_name }}</td>
+                <td>{{ product.barcode || '—' }}</td>
+                <td>₹{{ formatPrice(product.selling_price) }}</td>
+                <td>{{ product.available_quantity }} {{ product.unit || '' }}</td>
+                <td><span class="status-badge">Active</span></td>
+                <td class="actions-cell">
+                  <button mat-icon-button class="action-icon view" type="button" (click)="viewProduct(product)" title="View product" [attr.aria-label]="'View ' + product.product_name"><mat-icon>visibility</mat-icon></button>
+                  <button mat-icon-button class="action-icon edit" type="button" (click)="editProduct(product)" title="Edit product" [attr.aria-label]="'Edit ' + product.product_name"><mat-icon>edit</mat-icon></button>
+                  <button mat-icon-button class="action-icon delete" type="button" (click)="deleteProduct(product)" title="Delete product" [attr.aria-label]="'Delete ' + product.product_name"><mat-icon>delete</mat-icon></button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="muted" *ngIf="!products.length">No products are assigned to this store. Add one to get started.</p>
+        </div>
+      </section>
+    } @else if (page === 'categories') {
+      <form class="master-catalog-form" *ngIf="categoryEditorOpen" (ngSubmit)="saveCategory()">
+        <header class="catalog-form-header">
+          <div class="catalog-form-title">
+            <button class="back-button" type="button" (click)="closeCategoryEditor()" aria-label="Back to categories">←</button>
+            <div><h1>{{ viewingCategory ? 'View Category' : editingCategoryId === null ? 'Add Category' : 'Edit Category' }}</h1><p>Category Management &gt; {{ viewingCategory ? 'View' : editingCategoryId === null ? 'Add' : 'Edit' }} Category</p></div>
+          </div>
+          <div class="catalog-form-actions">
+            <ng-container *ngIf="!viewingCategory">
+              <button class="primary-button" type="submit" (click)="saveAndAddAnotherCategory = false" [disabled]="saving">{{ saving ? 'Saving…' : 'Save' }}</button>
+              <button class="secondary-button" type="submit" (click)="saveAndAddAnotherCategory = true" [disabled]="saving">Save &amp; Add New</button>
+              <button class="secondary-button" type="button" (click)="resetCategoryForm()" [disabled]="saving">Reset</button>
+            </ng-container>
+            <button class="secondary-button" type="button" (click)="closeCategoryEditor()">{{ viewingCategory ? 'Back' : 'Cancel' }}</button>
+          </div>
+        </header>
+        <section class="catalog-form-section">
+          <header><span class="section-icon">▦</span><div><h2>Category Information</h2><p>Categories and changes apply only to this store</p></div></header>
+          <div class="master-form-grid">
+            <label>Category name<input name="categoryName" [(ngModel)]="categoryDraft.category_name" placeholder="Enter category name" [readonly]="viewingCategory" required maxlength="255"></label>
+            <label class="wide-field">Description<textarea name="categoryDescription" [(ngModel)]="categoryDraft.description" placeholder="Enter category description" rows="3" [readonly]="viewingCategory"></textarea></label>
+            <ng-container *ngIf="viewingCategory">
+              <label>Category type<input [value]="selectedCategory?.is_system_category ? 'Store copy' : 'Store only'" readonly></label>
+              <label>Products assigned<input [value]="selectedCategory?.product_count ?? 0" readonly></label>
+            </ng-container>
+          </div>
+        </section>
+      </form>
+      <ng-container *ngIf="!categoryEditorOpen">
+        <section class="panel">
+          <div class="panel-toolbar">
+            <label class="search-field"><span>⌕</span><input [(ngModel)]="searchText" type="search" placeholder="Search categories…" aria-label="Search categories"></label>
+            <button mat-raised-button color="primary" type="button" (click)="startNewCategory()"><mat-icon>add</mat-icon> Add Category</button>
+          </div>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>#</th><th>Category Name</th><th>Description</th><th>Products</th><th>Type</th><th>Status</th><th class="actions-header">Actions</th></tr></thead>
+              <tbody>
+                <tr *ngFor="let category of categories; let i = index">
+                  <td>{{ i + 1 }}</td>
+                  <td class="catalog-name-cell"><strong>{{ category.name }}</strong></td>
+                  <td>{{ category.description || '—' }}</td>
+                  <td><span class="product-count" [class.has-products]="category.product_count > 0">{{ category.product_count }}</span></td>
+                  <td>{{ category.is_system_category ? 'Store copy' : 'Store only' }}</td>
+                  <td><span class="status-badge">Active</span></td>
+                  <td class="actions-cell">
+                    <button mat-icon-button class="action-icon view" type="button" (click)="viewCategory(category)" title="View category" [attr.aria-label]="'View ' + category.name" [disabled]="category.store_category_id == null"><mat-icon>visibility</mat-icon></button>
+                    <button mat-icon-button class="action-icon edit" type="button" (click)="editCategory(category)" title="Edit category" [attr.aria-label]="'Edit ' + category.name" [disabled]="category.store_category_id == null"><mat-icon>edit</mat-icon></button>
+                    <button mat-icon-button class="action-icon delete" type="button" (click)="deleteCategory(category)" title="Delete category" [attr.aria-label]="'Delete ' + category.name" [disabled]="category.store_category_id == null"><mat-icon>delete</mat-icon></button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <p class="muted" *ngIf="!categories.length">No categories found. Add a category to organize this store's products.</p>
+          </div>
+        </section>
+      </ng-container>
+    } @else if (page === 'inventory') {
+      <div class="metric-grid">
+        <article class="metric-card"><span>Total products</span><strong>{{ inventory.length }}</strong></article>
+        <article class="metric-card amber"><span>Low stock</span><strong>{{ lowStockCount }}</strong></article>
+        <article class="metric-card red"><span>Out of stock</span><strong>{{ outOfStockCount }}</strong></article>
+        <article class="metric-card green"><span>Stock value (cost)</span><strong>₹{{ formatPrice(stockValue) }}</strong></article>
+      </div>
+      <section class="panel">
+        <div class="filter-row">
+          <label class="search-field"><span>⌕</span><input [(ngModel)]="searchText" type="search" placeholder="Search products…" aria-label="Search inventory"></label>
+          <select [(ngModel)]="stockFilter" aria-label="Filter stock"><option value="all">All stock</option><option value="low">Low stock</option><option value="out">Out of stock</option></select>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Product</th><th>Category</th><th>On hand</th><th>Reserved</th><th>Available</th><th>Reorder at</th><th>Status</th><th>Action</th></tr></thead>
+            <tbody>
+              <tr *ngFor="let product of filteredInventory">
+                <td><strong>{{ product.product_name }}</strong><small>{{ product.barcode || '—' }}</small></td>
+                <td>{{ product.category_name }}</td>
+                <td><input class="number-input" type="number" min="0" step="0.001" [(ngModel)]="inventoryDrafts[product.product_id].stock" [attr.aria-label]="'On hand stock for ' + product.product_name"></td>
+                <td>{{ product.reserved_quantity }}</td>
+                <td>{{ product.available_quantity }} {{ product.unit || '' }}</td>
+                <td><input class="number-input" type="number" min="0" step="0.001" [(ngModel)]="inventoryDrafts[product.product_id].reorder" [attr.aria-label]="'Reorder level for ' + product.product_name"></td>
+                <td><span class="status" [class.pending]="product.status !== 'IN STOCK'">{{ product.status }}</span></td>
+                <td><button class="small-button" type="button" (click)="saveInventory(product)" [disabled]="inventoryDrafts[product.product_id].saving">{{ inventoryDrafts[product.product_id].saving ? 'Saving…' : 'Save' }}</button></td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="muted" *ngIf="!filteredInventory.length">No inventory items match this filter.</p>
+        </div>
+      </section>
+    } @else if (page === 'orders') {
+      <section class="panel">
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Order</th><th>Customer</th><th>Type</th><th>Items</th><th>Total</th><th>Payment</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody>
+              <ng-container *ngFor="let order of orders">
+                <tr>
+                  <td><strong>{{ order.order_number }}</strong><small>{{ order.created_date | date:'short' }}</small></td>
+                  <td>{{ order.customer_name }}<small>{{ order.customer_mobile || '?' }}</small></td>
+                  <td>{{ order.order_source }}<small>{{ order.fulfillment_type || 'Not set' }}</small><small *ngIf="order.scheduled_for">Scheduled {{ order.scheduled_for | date:'short' }}</small><small *ngIf="order.delivery_address">{{ order.delivery_provider === 'BIKE_PARTNER' ? 'Bike partner: ' : '' }}{{ order.delivery_address }}</small></td>
+                  <td>{{ order.item_count }}</td>
+                  <td>&#8377;{{ formatPrice(order.total_amount) }}</td>
+                  <td>{{ order.payment_method }} ? {{ order.payment_status }}</td>
+                  <td><span class="status" [class.pending]="order.status === 'NEW'">{{ order.status }}</span></td>
+                  <td class="order-actions-cell">
+                    <div class="order-actions">
+                      <button type="button" class="view-order" [title]="expandedOrderId === order.order_id ? 'Hide products' : 'View products'"
+                        [attr.aria-label]="expandedOrderId === order.order_id ? 'Hide products for order ' + order.order_number : 'View products for order ' + order.order_number"
+                        [attr.aria-expanded]="expandedOrderId === order.order_id" (click)="toggleOrderDetails(order)">
+                        <span class="material-icons" aria-hidden="true">{{ expandedOrderId === order.order_id ? 'expand_less' : 'visibility' }}</span>
+                      </button>
+                      <ng-container *ngIf="order.status === 'NEW'">
+                        <button type="button" class="cash-action" title="Record cash payment" aria-label="Record cash payment" (click)="updateOrder(order, 'COMPLETED', 'CASH')"><span class="material-icons" aria-hidden="true">payments</span></button>
+                        <button type="button" class="upi-action" title="Record UPI payment" aria-label="Record UPI payment" (click)="updateOrder(order, 'COMPLETED', 'UPI')"><span class="material-icons" aria-hidden="true">qr_code_2</span></button>
+                        <button type="button" class="cancel" title="Cancel order" aria-label="Cancel order" (click)="updateOrder(order, 'CANCELLED')"><span class="material-icons" aria-hidden="true">close</span></button>
+                      </ng-container>
+                    </div>
+                  </td>
+                </tr>
+                <tr *ngIf="expandedOrderId === order.order_id">
+                  <td colspan="8" class="order-products-cell">
+                    <section class="order-products-detail">
+                      <header><div><strong>Products in {{ order.order_number }}</strong><small>{{ order.item_count }} {{ order.item_count === 1 ? 'item' : 'items' }}</small></div><span>{{ order.status }} / {{ order.payment_status }}</span></header>
+                      <p class="muted" *ngIf="orderDetailsLoading">Loading products...</p>
+                      <p class="error-banner" *ngIf="orderDetailsError" role="alert">{{ orderDetailsError }}</p>
+                      <p class="muted" *ngIf="!orderDetailsLoading && !orderDetailsError && expandedOrderDetails && !expandedOrderDetails.items.length">No product details are available for this order.</p>
+                      <div class="order-product-list" *ngIf="expandedOrderDetails as details">
+                        <table class="order-products-table">
+                          <thead><tr><th>Product name</th><th>Quantity</th><th>Total amount</th></tr></thead>
+                          <tbody>
+                            <tr *ngFor="let item of details.items">
+                              <td>{{ item.product_name }}</td>
+                              <td>{{ item.quantity }}</td>
+                              <td>&#8377;{{ formatPrice(item.line_total) }}</td>
+                            </tr>
+                          </tbody>
+                          <tfoot><tr><td colspan="2">Order total</td><td>&#8377;{{ formatPrice(details.total_amount) }}</td></tr></tfoot>
+                        </table>
+                      </div>
+                    </section>
+                  </td>
+                </tr>
+              </ng-container>
+            </tbody>
+          </table>
+          <p class="muted" *ngIf="!orders.length">No orders have been placed yet.</p>
+        </div>
+      </section>
+    } @else if (page === 'customers') {
+      <section class="panel">
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Customer</th><th>Mobile</th><th>Email</th><th>Orders</th><th>Total sales</th><th>Last order</th></tr></thead>
+            <tbody>
+              <ng-container *ngFor="let customer of customers">
+                <tr>
+                  <td><strong>{{ customer.customer_name }}</strong></td><td>{{ customer.customer_mobile }}</td>
+                  <td>{{ customer.customer_email || '?' }}</td>
+                  <td>
+                    <div class="customer-order-count">
+                      <strong>{{ customer.order_count }}</strong>
+                      <button type="button" (click)="toggleCustomerOrders(customer)"
+                        [attr.aria-expanded]="expandedCustomerMobile === customer.customer_mobile"
+                        [attr.aria-label]="(expandedCustomerMobile === customer.customer_mobile ? 'Hide' : 'View') + ' orders for ' + customer.customer_name">
+                        <span class="material-icons" aria-hidden="true">{{ expandedCustomerMobile === customer.customer_mobile ? 'expand_less' : 'expand_more' }}</span>
+                        {{ expandedCustomerMobile === customer.customer_mobile ? 'Hide' : 'View' }}
+                      </button>
+                    </div>
+                  </td>
+                  <td>&#8377;{{ formatPrice(customer.sales_total) }}</td><td>{{ customer.last_order_date | date:'mediumDate' }}</td>
+                </tr>
+                <tr *ngIf="expandedCustomerMobile === customer.customer_mobile">
+                  <td colspan="6" class="customer-orders-cell">
+                    <section class="customer-orders-detail">
+                      <header><div><strong>Orders for {{ customer.customer_name }}</strong><small>{{ customer.customer_mobile }}</small></div><span>{{ customerOrders.length }} loaded</span></header>
+                      <p class="muted" *ngIf="customerOrdersLoading">Loading customer orders...</p>
+                      <p class="error-banner" *ngIf="customerOrdersError" role="alert">{{ customerOrdersError }}</p>
+                      <p class="muted" *ngIf="!customerOrdersLoading && !customerOrdersError && !customerOrders.length">No orders found for this customer.</p>
+                      <article class="customer-order-detail-card" *ngFor="let order of customerOrders">
+                        <div class="customer-order-detail-heading">
+                          <div><strong>{{ order.order_number }}</strong><small>{{ order.created_date | date:'medium' }}</small></div>
+                          <span class="status" [class.pending]="order.status === 'NEW'">{{ order.status }}</span>
+                        </div>
+                        <div class="customer-order-detail-items"><span *ngFor="let item of order.items">{{ item.product_name }} x {{ item.quantity }}</span></div>
+                        <footer><span>{{ order.payment_method }} / {{ order.payment_status }} / {{ order.fulfillment_type }}</span><strong>&#8377;{{ formatPrice(order.total_amount) }}</strong></footer>
+                      </article>
+                    </section>
+                  </td>
+                </tr>
+              </ng-container>
+            </tbody>
+          </table>
+          <p class="muted" *ngIf="!customers.length">Customer records will appear after orders include a mobile number.</p>
+        </div>
+      </section>
+    } @else if (page === 'reports') {
+      <div class="report-heading">
+        <div class="period-tabs">
+          <button type="button" [class.active]="days === 1" (click)="setPeriod(1)">Daily</button>
+          <button type="button" [class.active]="days === 7" (click)="setPeriod(7)">Weekly</button>
+          <button type="button" [class.active]="days === 30" (click)="setPeriod(30)">Monthly</button>
+        </div>
+        <button class="secondary-button" type="button" (click)="exportReport()" [disabled]="!report">Export CSV</button>
+      </div>
+      <ng-container *ngIf="report as data">
+        <div class="metric-grid">
+          <article class="metric-card green"><span>Sales</span><strong>₹{{ formatPrice(data.sales_total) }}</strong></article>
+          <article class="metric-card"><span>Orders</span><strong>{{ data.order_count }}</strong></article>
+          <article class="metric-card"><span>Items sold</span><strong>{{ data.items_sold }}</strong></article>
+          <article class="metric-card"><span>Avg. order value</span><strong>₹{{ formatPrice(data.average_order_value) }}</strong></article>
+          <article class="metric-card amber"><span>GST collected</span><strong>₹{{ formatPrice(data.tax_total) }}</strong></article>
+        </div>
+        <section class="report-grid">
+          <article class="panel"><h2>Sales trend</h2><div class="sales-chart"><div class="chart-column" *ngFor="let sale of data.daily_sales"><span>₹{{ formatPrice(sale.amount) }}</span><div class="chart-track"><div class="chart-bar" [style.height.%]="data.sales_total ? sale.amount / data.sales_total * 100 : 0"></div></div><small>{{ sale.date | date:'EEE' }}</small></div></div><p class="muted" *ngIf="!data.daily_sales.length">No paid sales during this period.</p></article>
+          <article class="panel"><h2>Category-wise sales</h2><div class="report-row" *ngFor="let item of data.category_sales"><span>{{ item.category_name }}</span><strong>₹{{ formatPrice(item.sales_total) }}</strong></div><p class="muted" *ngIf="!data.category_sales.length">No sales to report.</p></article>
+          <article class="panel"><h2>Payment-wise sales</h2><div class="report-row" *ngFor="let item of data.payment_sales"><span>{{ item.payment_method }} · {{ item.order_count }} orders</span><strong>₹{{ formatPrice(item.sales_total) }}</strong></div></article>
+          <article class="panel"><h2>Product-wise sales</h2><div class="report-row" *ngFor="let item of data.product_sales"><span>{{ item.product_name }} · {{ item.quantity_sold }} sold</span><strong>₹{{ formatPrice(item.sales_total) }}</strong></div></article>
+        </section>
+      </ng-container>
+    } @else if (page === 'qr') {
+      <section class="qr-layout" *ngIf="settings">
+        <article class="qr-poster">
+          <span class="category-icon">▧</span>
+          <h2>{{ settings.display_name || settings.store_name }}</h2>
+          <p>Scan to order</p>
+          <img *ngIf="qrCodeUrl" [src]="qrCodeUrl" alt="Store QR code">
+          <small>Shop ID: {{ settings.store_code }}</small>
+        </article>
+        <article class="panel qr-actions">
+          <label>Store link<div class="copy-row"><input [value]="storeUrl" readonly aria-label="Store link"><button class="small-button" type="button" (click)="copyStoreUrl()">Copy link</button></div></label>
+          <div class="button-row"><button class="primary-button" type="button" (click)="downloadQr()">Download PNG</button><button class="secondary-button" type="button" (click)="printPoster()">Print poster</button></div>
+          <h2>Placement tips</h2>
+          <ul><li>Place the code at the billing counter and near featured products.</li><li>Print it large enough for phones to scan quickly.</li><li>Every store has its own link; orders remain store-scoped.</li></ul>
+        </article>
+      </section>
+    } @else if (page === 'settings') {
+      <form class="settings-grid" *ngIf="settings" (ngSubmit)="saveSettings()">
+        <section class="panel settings-panel">
+          <h2>Shop profile</h2>
+          <label>Shop name<input name="displayName" [(ngModel)]="settings.display_name" required></label>
+          <label>Description<textarea name="description" [(ngModel)]="settings.description" rows="3"></textarea></label>
+          <label>Address<input name="address" [(ngModel)]="settings.address_line1"></label>
+          <div class="form-row"><label>Area<input name="area" [(ngModel)]="settings.area"></label><label>City<input name="city" [(ngModel)]="settings.city"></label></div>
+          <div class="form-row"><label>State<input name="state" [(ngModel)]="settings.state"></label><label>PIN code<input name="pincode" [(ngModel)]="settings.pincode"></label></div>
+          <label>Contact number<input name="contact" [(ngModel)]="settings.contact_number"></label>
+          <label>Opening hours<input name="hours" [(ngModel)]="settings.operating_hours"></label>
+          <label>Minimum order value<input name="minimumOrder" type="number" min="0" step="0.01" [(ngModel)]="settings.minimum_order"></label>
+        </section>
+        <section class="panel settings-panel">
+          <h2>Store availability</h2>
+          <label class="check-row"><input name="gst" type="checkbox" [(ngModel)]="settings.gst_enabled"> GST enabled</label>
+          <label class="check-row"><input name="pickup" type="checkbox" [(ngModel)]="settings.pickup_available"> Pickup available</label>
+          <label class="check-row"><input name="orders" type="checkbox" [(ngModel)]="settings.accept_online_orders"> Accept online orders</label>
+          <label class="check-row"><input name="visible" type="checkbox" [(ngModel)]="settings.visible_to_customers"> Visible to customers</label>
+          <p class="muted">Store ID: {{ settings.store_code }}</p>
+          <a routerLink="/store-qr">Manage QR code</a>
+          <button class="primary-button save-button" type="submit" [disabled]="saving">{{ saving ? 'Saving…' : 'Save changes' }}</button>
+        </section>
+      </form>
+    }
+  </ng-container>
+
+  <div class="order-action-backdrop" *ngIf="pendingOrderAction as action" (click)="closeOrderAction()">
+    <section class="order-action-dialog" role="dialog" aria-modal="true" aria-labelledby="order-action-title" (click)="$event.stopPropagation()">
+      <button class="order-action-close" type="button" (click)="closeOrderAction()" [disabled]="orderActionSaving" aria-label="Close dialog">&#215;</button>
+      <div class="order-action-icon" [class.cancel-icon]="action.status === 'CANCELLED'">
+        <span class="material-icons" aria-hidden="true">{{ action.status === 'CANCELLED' ? 'warning_amber' : (action.method === 'UPI' ? 'qr_code_2' : 'payments') }}</span>
+      </div>
+      <p class="eyebrow">Order {{ action.order.order_number }}</p>
+      <h2 id="order-action-title">{{ action.status === 'CANCELLED' ? 'Cancel this order?' : 'Confirm payment received' }}</h2>
+      <p class="order-action-copy" *ngIf="action.status === 'CANCELLED'">This will cancel the order and return its reserved items to available stock.</p>
+      <p class="order-action-copy" *ngIf="action.status === 'COMPLETED'">Record {{ action.method }} payment and mark this order as completed.</p>
+      <div class="order-action-summary">
+        <span><small>Customer</small><strong>{{ action.order.customer_name }}</strong></span>
+        <span><small>Order total</small><strong>&#8377;{{ formatPrice(action.order.total_amount) }}</strong></span>
+      </div>
+      <p class="order-action-error" *ngIf="orderActionError" role="alert">{{ orderActionError }}</p>
+      <div class="order-action-buttons">
+        <button class="secondary-button" type="button" (click)="closeOrderAction()" [disabled]="orderActionSaving">Go back</button>
+        <button class="primary-button" [class.danger-button]="action.status === 'CANCELLED'" type="button" (click)="confirmOrderAction()" [disabled]="orderActionSaving">
+          {{ orderActionSaving ? 'Updating order...' : (action.status === 'CANCELLED' ? 'Yes, cancel order' : 'Confirm ' + action.method + ' payment') }}
+        </button>
+      </div>
+    </section>
+  </div>
+</section>

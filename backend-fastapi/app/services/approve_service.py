@@ -27,9 +27,13 @@ def request_status_approve(request: StatusResponse, db: Session):
 
         # Save previous status
         previous_status = store_request.request_status
+        try:
+            previous_status_id = int(previous_status)
+        except (TypeError, ValueError):
+            previous_status_id = None
 
         # Update request
-        store_request.request_status = request.request_status
+        store_request.request_status = str(request.request_status)
         store_request.modified_by = request.modified_by
         store_request.modified_date = request.modified_date
 
@@ -46,7 +50,7 @@ def request_status_approve(request: StatusResponse, db: Session):
 
             action_type=request.action_type,
 
-            previous_status=previous_status,
+            previous_status=previous_status_id,
 
             current_status=request.request_status,
 

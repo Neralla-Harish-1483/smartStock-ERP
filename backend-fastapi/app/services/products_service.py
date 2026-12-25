@@ -8,7 +8,10 @@ def get_all_products(db: Session):
     try:
         products = (
             db.query(TProducts)
-            .filter(TProducts.is_deleted == False)
+            .filter(
+                TProducts.is_deleted == False,
+                TProducts.is_store_local.is_(False),
+            )
             .order_by(TProducts.product_id)
             .all()
         )
@@ -284,7 +287,8 @@ def update_product(
             db.query(TProducts)
             .filter(
                 TProducts.product_id == request.product_id,
-                TProducts.is_deleted == False
+                TProducts.is_deleted == False,
+                TProducts.is_store_local.is_(False),
             )
             .first()
         )
@@ -480,7 +484,10 @@ def delete_product(request: DeleteProductResponse, db: Session):
     try:
         product = (
             db.query(TProducts)
-            .filter(TProducts.product_id == request.product_id)
+            .filter(
+                TProducts.product_id == request.product_id,
+                TProducts.is_store_local.is_(False),
+            )
             .first()
         )
 

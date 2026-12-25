@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from typing import Optional,List
 from datetime import datetime
 from datetime import date
@@ -56,6 +56,7 @@ class CreateRequestResponse(BaseModel):
 
     # Store Information
     store_name: str
+    store_code: Optional[str] = None
     display_name: Optional[str] = None
     store_type: str
     business_type: Optional[str] = None
@@ -88,8 +89,8 @@ class CreateRequestResponse(BaseModel):
     country: str
     pincode: str
 
-    latitude: Optional[int] = None
-    longitude: Optional[int] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
 
     # Delivery Settings
     delivery_radius: Optional[float] = None
@@ -102,15 +103,15 @@ class CreateRequestResponse(BaseModel):
 
     # Working Hours
     expected_opening_date: Optional[date] = None
-    opening_time: Optional[str]
-    closing_time: Optional[str]
+    opening_time: Optional[str] = None
+    closing_time: Optional[str] = None
     operating_hours: Optional[str] = None
     weekly_off: Optional[str] = None
     is_24x7: bool = False
 
     # GST & Payment
     gst_enabled: bool = False
-    payment_methods: List[str]
+    payment_methods: List[str] = []
     bank_account: Optional[str] = None
 
     # Customer Settings
@@ -119,9 +120,9 @@ class CreateRequestResponse(BaseModel):
     auto_accept_orders: bool = False
     return_policy: Optional[str] = None
 
-    # Request Mapping
-    request_id: int
-    request_number: str
+    # Request Mapping (only set when the store comes from an onboarding request)
+    request_id: Optional[int] = None
+    request_number: Optional[str] = None
 
     # Audit
     created_by: int
@@ -131,3 +132,27 @@ class CreateRequestResponse(BaseModel):
 
     is_active: bool = True
     is_deleted: bool = False
+
+    # HTML inputs send "" when cleared, which is not a valid number/date/time
+    @field_validator(
+        "store_manager_id", "latitude", "longitude", "delivery_radius",
+        "minimum_order", "delivery_charge", "free_delivery_above",
+        "expected_opening_date", "opening_time", "closing_time",
+        mode="before",
+    )
+    @classmethod
+    def blank_to_none(cls, value):
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
+
+class UpdateStoreRequest(CreateRequestResponse):
+
+    store_id: int
+
+
+class DeleteStoreRequest(BaseModel):
+
+    store_id: int
+    modified_by: Optional[int] = None

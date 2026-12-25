@@ -649,3 +649,102 @@ SmartStock ERP Team
         html_content,    # html_content parameter
         plain_content    # plain_content parameter
     )
+
+
+def send_store_onboarded_email(
+    recipient_email: str,
+    owner_name: str,
+    store_name: str,
+    store_code: str,
+    temporary_password: str | None = None
+):
+    """
+    Tell a store owner that the store is live.
+
+    temporary_password is None when the owner already had an account; the
+    existing password is then left unchanged and not mentioned.
+    """
+
+    subject = f"Your store {store_name} has been onboarded successfully".replace("\n", " ").replace("\r", " ")
+    login_url = os.getenv("FRONTEND_URL", "http://localhost:4200").rstrip("/") + "/login"
+
+    if temporary_password:
+        password_row = f"""
+                <tr><td style="padding:6px 0;color:#64748b;">Temporary password</td>
+                    <td style="padding:6px 0;font-weight:bold;">{escape(temporary_password)}</td></tr>"""
+        password_line = f"Temporary password: {temporary_password}"
+        account_note = (
+            "This is a temporary password. For your security, please change it as soon as "
+            "possible using the \"Forgot password?\" link on the login page, and do not "
+            "share it with anyone."
+        )
+    else:
+        password_row = ""
+        password_line = "Password: your existing SmartStock ERP password"
+        account_note = (
+            "This store has been added to your existing account. "
+            "Please sign in with your current password."
+        )
+
+    html_content = f"""
+    <!DOCTYPE html>
+    <html>
+    <body style="margin:0;padding:24px;background:#f1f5f9;font-family:Arial,sans-serif;line-height:1.6;color:#1e293b;">
+        <div style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:8px;overflow:hidden;">
+            <div style="background:#0f172a;color:#ffffff;padding:24px 32px;">
+                <div style="font-size:20px;font-weight:bold;">SmartStock ERP</div>
+                <div style="color:#cbd5e1;">Store onboarding confirmation</div>
+            </div>
+            <div style="padding:32px;">
+                <p>Dear {escape(owner_name)},</p>
+                <p>We are pleased to inform you that your store
+                   <strong>{escape(store_name)}</strong> has been onboarded successfully
+                   on SmartStock ERP.</p>
+                <div style="background:#f8fafc;border-left:4px solid #2563eb;padding:16px 20px;">
+                <strong>Your store and login details</strong>
+                <table style="width:100%;">
+                <tr><td style="padding:6px 0;color:#64748b;">Store name</td>
+                    <td style="padding:6px 0;">{escape(store_name)}</td></tr>
+                <tr><td style="padding:6px 0;color:#64748b;">Store code</td>
+                    <td style="padding:6px 0;">{escape(store_code)}</td></tr>
+                <tr><td style="padding:6px 0;color:#64748b;">Username</td>
+                    <td style="padding:6px 0;">{escape(recipient_email)}</td></tr>{password_row}
+                </table>
+                </div>
+                <p>{escape(account_note)}</p>
+                <p style="text-align:center;margin:28px 0;">
+                    <a href="{escape(login_url)}" style="background:#2563eb;color:#ffffff;padding:12px 28px;border-radius:6px;text-decoration:none;font-weight:bold;">Log in to SmartStock ERP</a>
+                </p>
+                <p>If you were not expecting this email, please contact your SmartStock ERP administrator.</p>
+                <p>Kind regards,<br><strong>SmartStock ERP Team</strong></p>
+            </div>
+            <div style="padding:16px 32px;background:#f8fafc;color:#64748b;font-size:12px;text-align:center;">
+                This is an automated message. Please do not reply to this email.
+            </div>
+        </div>
+    </body>
+    </html>
+    """
+
+    plain_content = f"""Dear {owner_name},
+
+We are pleased to inform you that your store {store_name} has been onboarded successfully on SmartStock ERP.
+
+Store name: {store_name}
+Store code: {store_code}
+Username: {recipient_email}
+{password_line}
+
+{account_note}
+
+Log in: {login_url}
+
+If you were not expecting this email, please contact your SmartStock ERP administrator.
+
+Kind regards,
+SmartStock ERP Team
+
+This is an automated message. Please do not reply to this email.
+"""
+
+    return send_email(recipient_email, subject, html_content, plain_content)

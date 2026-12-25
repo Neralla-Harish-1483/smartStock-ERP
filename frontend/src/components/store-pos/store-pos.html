@@ -1,0 +1,128 @@
+<section class="pos-page">
+  <header class="pos-heading">
+    <div>
+      <p class="eyebrow">Counter sales</p>
+      <h1>POS billing</h1>
+      <p>Scan, add products, and charge the customer at the counter.</p>
+    </div>
+    <div class="pos-links">
+      <select *ngIf="stores.length > 1" [(ngModel)]="storeCode" (ngModelChange)="selectStore()" aria-label="Select store">
+        <option *ngFor="let store of stores" [value]="store.store_code">{{ store.store_name }}</option>
+      </select>
+      <a routerLink="/store-dashboard">Sales dashboard</a>
+    </div>
+  </header>
+
+  <p class="error-banner" *ngIf="errorMessage">{{ errorMessage }}</p>
+  <div class="receipt-banner" *ngIf="lastReceipt">
+    <div><strong>Bill completed</strong><span>{{ lastReceipt.orderNumber }} · ₹{{ formatPrice(lastReceipt.total) }}</span></div>
+    <button type="button" (click)="lastReceipt = null" aria-label="Dismiss receipt">×</button>
+  </div>
+  <div class="loading" *ngIf="loading">Loading products…</div>
+
+  <div class="pos-layout" *ngIf="catalog as shop">
+    <main class="product-browser">
+      <div class="pos-browser-heading">
+        <div><p class="eyebrow">Browse items</p><h2>Products</h2></div>
+        <span>{{ products.length }} {{ products.length === 1 ? 'product' : 'products' }}</span>
+      </div>
+      <label class="pos-search">
+        <span aria-hidden="true">⌕</span>
+        <input
+          [(ngModel)]="searchText"
+          type="search"
+          placeholder="Search name or scan barcode…"
+          aria-label="Search product name or barcode">
+      </label>
+
+      <div class="category-tabs">
+        <button type="button" [class.active]="selectedCategory === 'All'" (click)="selectCategory('All')">All</button>
+        <button
+          type="button"
+          *ngFor="let category of shop.categories"
+          [class.active]="selectedCategory === category.name"
+          (click)="selectCategory(category.name)">
+          {{ category.name }}
+        </button>
+      </div>
+
+      <div class="pos-product-grid" *ngIf="products.length; else noProducts">
+        <button
+          type="button"
+          class="pos-product"
+          *ngFor="let product of products"
+          (click)="addProduct(product)"
+          [disabled]="product.available_quantity <= 0">
+          <span class="product-emoji">{{ getProductIcon(product) }}</span>
+          <span class="pos-product-info">
+            <strong>{{ product.product_name }}</strong>
+            <span>₹{{ formatPrice(product.selling_price) }} <i>·</i> {{ product.available_quantity }} {{ product.unit || 'in stock' }}</span>
+          </span>
+          <span class="material-icons pos-add-icon" aria-hidden="true">add_circle</span>
+        </button>
+      </div>
+      <ng-template #noProducts><div class="empty-products">No matching products.</div></ng-template>
+    </main>
+
+    <aside class="bill-panel">
+      <header class="bill-heading">
+        <div>
+          <p class="eyebrow">Current sale</p>
+          <h2>Order summary <span>{{ bill.length }}</span></h2>
+        </div>
+        <button type="button" class="clear-bill" [disabled]="!bill.length" (click)="clearBill()">Clear bill</button>
+      </header>
+
+      <div class="bill-empty" *ngIf="!bill.length">
+        <span aria-hidden="true">🧾</span>
+        <strong>No items yet</strong>
+        <small>Tap a product or scan a barcode to add it.</small>
+      </div>
+
+      <div class="bill-lines" *ngIf="bill.length">
+        <div class="bill-line" *ngFor="let line of bill">
+          <div class="bill-product">
+            <strong>{{ line.product.product_name }}</strong>
+            <small>₹{{ formatPrice(line.product.selling_price) }} each</small>
+          </div>
+          <div class="quantity-control">
+            <button type="button" (click)="changeQuantity(line.product.product_id, -1)" aria-label="Decrease quantity">−</button>
+            <span>{{ line.quantity }}</span>
+            <button
+              type="button"
+              (click)="changeQuantity(line.product.product_id, 1)"
+              [disabled]="line.quantity >= line.product.available_quantity"
+              aria-label="Increase quantity">+</button>
+          </div>
+          <strong>₹{{ formatPrice(line.product.selling_price * line.quantity) }}</strong>
+        </div>
+      </div>
+
+      <section class="customer-fields">
+        <header><strong>Customer details</strong><span>Optional</span></header>
+        <label><span class="material-icons" aria-hidden="true">person_outline</span><input [(ngModel)]="customerName" placeholder="Customer name" aria-label="Customer name"></label>
+        <label><span class="material-icons" aria-hidden="true">call</span><input [(ngModel)]="customerMobile" placeholder="Mobile number" aria-label="Customer mobile number" maxlength="20"></label>
+      </section>
+
+      <label class="discount-field">
+        <span>Bill discount (₹)</span>
+        <input [(ngModel)]="discountAmount" type="number" min="0" [max]="subtotal" step="0.01">
+      </label>
+
+      <dl class="bill-totals">
+        <div><dt>Subtotal</dt><dd>₹{{ formatPrice(subtotal) }}</dd></div>
+        <div><dt>GST</dt><dd>₹{{ formatPrice(taxTotal) }}</dd></div>
+        <div class="grand-total"><dt>Grand total</dt><dd>₹{{ formatPrice(total) }}</dd></div>
+      </dl>
+
+      <div class="payment-methods" aria-label="Payment method">
+        <button type="button" [class.selected]="paymentMethod === 'CASH'" (click)="paymentMethod = 'CASH'"><span class="material-icons" aria-hidden="true">payments</span>Cash</button>
+        <button type="button" [class.selected]="paymentMethod === 'UPI'" (click)="paymentMethod = 'UPI'"><span class="material-icons" aria-hidden="true">qr_code_2</span>UPI</button>
+      </div>
+      <button class="charge-button" type="button" (click)="charge()" [disabled]="!bill.length || submitting">
+        {{ submitting ? 'Processing…' : 'Charge ₹' + formatPrice(total) }}
+      </button>
+      <p class="payment-footnote">Payment is recorded as collected at the counter.</p>
+    </aside>
+  </div>
+</section>

@@ -1150,7 +1150,7 @@ export class Onboarding implements OnInit {
         this.isSubmitting = false;
         if (res.status) {
           this.updateRequestStatus('Completed', 7, 100);
-          this.snackBar.open('✅ Store onboarding completed successfully!', 'Close', {
+          this.snackBar.open(res.message || 'Store onboarding completed successfully!', 'Close', {
             duration: 5000,
             panelClass: ['success-snackbar']
           });

@@ -112,7 +112,7 @@
         <option value="manufacturer">Manufacturer</option>
       </select>
       <select [(ngModel)]="filterStatus" (change)="applyFilters()">
-        <option value="submitted">Status</option>
+        <option value="all">All statuses</option>
         <option *ngFor="let status of statusStats | keyvalue" [value]="status.key">
           {{ status.key }}
         </option>
@@ -192,13 +192,13 @@
               <button class="btn-icon btn-icon-view" (click)="viewRequest(request)" title="View Details">
                 <span class="material-icons">visibility</span>
               </button>
-              <button class="btn-icon btn-icon-approve" (click)="openConfirmModal(request, 'approve')" title="Approve" *ngIf="request.status === 'Submitted' || request.status === 'Under Review'">
-                <span class="material-icons">check</span>
+              <button class="btn-action btn-action-approve" (click)="openConfirmModal(request, 'approve')" title="Approve" *ngIf="isPendingApproval(request)">
+                <span class="material-icons">check</span><span>Approve</span>
               </button>
-              <button class="btn-icon btn-icon-reject" (click)="openConfirmModal(request, 'reject')" title="Reject" *ngIf="request.status === 'Submitted' || request.status === 'Under Review'">
-                <span class="material-icons">close</span>
+              <button class="btn-action btn-action-reject" (click)="openConfirmModal(request, 'reject')" title="Reject" *ngIf="isPendingApproval(request)">
+                <span class="material-icons">close</span><span>Reject</span>
               </button>
-              <button class="btn-icon btn-icon-info" (click)="openConfirmModal(request, 'info')" title="Need More Info" *ngIf="request.status === 'Submitted' || request.status === 'Under Review'">
+              <button class="btn-icon btn-icon-info" (click)="openConfirmModal(request, 'info')" title="Need More Info" *ngIf="isPendingApproval(request)">
                 <span class="material-icons">info</span>
               </button>
             </td>

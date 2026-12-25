@@ -1,0 +1,198 @@
+﻿<main class="dashboard-page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Store management</p>
+      <h1><span class="material-icons" aria-hidden="true">storefront</span> Store dashboard</h1>
+      <p class="subtitle">Sales, orders, and inventory activity at a glance.</p>
+    </div>
+    <div class="header-actions">
+      <label *ngIf="stores.length > 1" class="store-select">
+        <span class="material-icons" aria-hidden="true">store</span>
+        <select [(ngModel)]="storeCode" (ngModelChange)="selectStore()" aria-label="Select store">
+          <option *ngFor="let store of stores" [value]="store.store_code">{{ store.store_name }}</option>
+        </select>
+      </label>
+      <a class="button button-secondary" *ngIf="storeCode" [routerLink]="['/shop', storeCode]">
+        <span class="material-icons" aria-hidden="true">open_in_new</span>
+        View store
+      </a>
+      <a class="button button-primary" routerLink="/pos">
+        <span class="material-icons" aria-hidden="true">add</span>
+        New bill
+      </a>
+    </div>
+  </header>
+
+  <p class="error-banner" *ngIf="errorMessage" role="alert">
+    <span class="material-icons" aria-hidden="true">error_outline</span>
+    {{ errorMessage }}
+  </p>
+  <div class="loading-state" *ngIf="loading" role="status">
+    <span class="material-icons spinning" aria-hidden="true">refresh</span>
+    Loading store activity...
+  </div>
+  <section class="empty-state" *ngIf="!loading && !stores.length">
+    <span class="material-icons" aria-hidden="true">storefront</span>
+    <h2>No store is linked to this owner account</h2>
+    <p>Ask an administrator to assign your account as the store manager or owner.</p>
+  </section>
+
+  <ng-container *ngIf="dashboard as data">
+    <section class="dashboard-summary">
+      <div class="store-identity">
+        <span class="store-icon material-icons" aria-hidden="true">store</span>
+        <div>
+          <p class="eyebrow">Current store</p>
+          <h2>{{ data.store.store_name }}</h2>
+          <span class="store-code">{{ data.store.store_code }}</span>
+        </div>
+      </div>
+      <div class="period-control">
+        <span class="period-label">Sales period</span>
+        <div class="period-tabs" role="group" aria-label="Sales period">
+          <button type="button" [class.active]="days === 1" [attr.aria-pressed]="days === 1" (click)="selectPeriod(1)">Today</button>
+          <button type="button" [class.active]="days === 7" [attr.aria-pressed]="days === 7" (click)="selectPeriod(7)">7 days</button>
+          <button type="button" [class.active]="days === 30" [attr.aria-pressed]="days === 30" (click)="selectPeriod(30)">30 days</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="metric-grid" aria-label="Store summary">
+      <article class="metric-card sales-metric">
+        <div class="metric-icon"><span class="material-icons" aria-hidden="true">payments</span></div>
+        <div class="metric-copy">
+          <span class="metric-label">Sales · {{ days === 1 ? 'Today' : 'selected period' }}</span>
+          <strong>₹{{ formatPrice(data.sales_total) }}</strong>
+          <small>Paid sales</small>
+        </div>
+      </article>
+      <article class="metric-card orders-metric">
+        <div class="metric-icon"><span class="material-icons" aria-hidden="true">receipt_long</span></div>
+        <div class="metric-copy">
+          <span class="metric-label">Orders</span>
+          <strong>{{ data.order_count }}</strong>
+          <small>{{ days === 1 ? 'Today' : 'In the selected period' }}</small>
+        </div>
+      </article>
+      <article class="metric-card pending-metric">
+        <div class="metric-icon"><span class="material-icons" aria-hidden="true">shopping_bag</span></div>
+        <div class="metric-copy">
+          <span class="metric-label">Pickup orders to action</span>
+          <strong>{{ data.pending_order_count }}</strong>
+          <small>Awaiting collection</small>
+        </div>
+      </article>
+      <article class="metric-card average-metric">
+        <div class="metric-icon"><span class="material-icons" aria-hidden="true">insights</span></div>
+        <div class="metric-copy">
+          <span class="metric-label">Average completed order</span>
+          <strong>₹{{ formatPrice(data.average_order_value) }}</strong>
+          <small>Based on completed orders</small>
+        </div>
+      </article>
+    </section>
+
+    <section class="dashboard-grid">
+      <article class="panel sales-panel">
+        <header class="panel-heading">
+          <div>
+            <p class="eyebrow">Performance</p>
+            <h2>Sales overview</h2>
+            <p>Completed and paid orders by day</p>
+          </div>
+          <strong class="panel-total">₹{{ formatPrice(data.sales_total) }}</strong>
+        </header>
+        <div class="sales-chart" *ngIf="data.daily_sales.length; else noSales">
+          <div class="chart-column" *ngFor="let sale of data.daily_sales">
+            <span class="chart-value">₹{{ formatPrice(sale.amount) }}</span>
+            <div class="chart-track">
+              <div class="chart-bar" [style.height.%]="barHeight(sale.amount)"></div>
+            </div>
+            <small>{{ sale.date | date:'EEE' }}</small>
+          </div>
+        </div>
+        <ng-template #noSales>
+          <div class="inline-empty"><span class="material-icons" aria-hidden="true">bar_chart</span>No paid sales during this period.</div>
+        </ng-template>
+      </article>
+
+      <article class="panel top-products">
+        <header class="panel-heading">
+          <div>
+            <p class="eyebrow">Highlights</p>
+            <h2>Top-selling products</h2>
+            <p>Ranked by quantity sold</p>
+          </div>
+          <span class="heading-icon material-icons" aria-hidden="true">inventory_2</span>
+        </header>
+        <div class="inline-empty" *ngIf="!data.top_products.length">
+          <span class="material-icons" aria-hidden="true">insights</span>No completed sales yet.
+        </div>
+        <div class="product-row" *ngFor="let product of data.top_products; let i = index">
+          <span class="product-rank">{{ i + 1 }}</span>
+          <div class="product-copy"><strong>{{ product.product_name }}</strong><small>{{ product.quantity_sold }} sold</small></div>
+          <b>₹{{ formatPrice(product.sales_total) }}</b>
+        </div>
+      </article>
+
+      <article class="panel orders-panel">
+        <header class="panel-heading">
+          <div>
+            <p class="eyebrow">Activity</p>
+            <h2>Recent orders</h2>
+            <p>Customer pickup and POS bills</p>
+          </div>
+          <span class="heading-icon material-icons" aria-hidden="true">receipt_long</span>
+        </header>
+        <div class="table-scroll" *ngIf="data.recent_orders.length; else noOrders">
+          <table>
+            <thead>
+              <tr><th>Order</th><th>Customer</th><th>Items</th><th>Total</th><th>Status</th><th>Actions</th></tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let order of data.recent_orders">
+                <td><strong>{{ order.order_number }}</strong><small>{{ order.created_date | date:'short' }}</small></td>
+                <td>{{ order.customer_name }}</td>
+                <td>{{ order.item_count }}</td>
+                <td class="order-total">₹{{ formatPrice(order.total_amount) }}</td>
+                <td><span class="status" [class.pending]="order.status === 'NEW'">{{ order.status }}</span></td>
+                <td>
+                  <div class="order-actions" *ngIf="order.status === 'NEW'">
+                    <button type="button" (click)="updateOrder(order.order_id, 'COMPLETED', 'CASH')"
+                      [disabled]="updatingOrderIds.has(order.order_id)">Cash</button>
+                    <button type="button" (click)="updateOrder(order.order_id, 'COMPLETED', 'UPI')"
+                      [disabled]="updatingOrderIds.has(order.order_id)">UPI</button>
+                    <button type="button" class="cancel" (click)="updateOrder(order.order_id, 'CANCELLED')"
+                      [disabled]="updatingOrderIds.has(order.order_id)">Cancel</button>
+                  </div>
+                  <span class="muted" *ngIf="order.status !== 'NEW'">—</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <ng-template #noOrders>
+          <div class="inline-empty"><span class="material-icons" aria-hidden="true">receipt_long</span>No orders have been placed yet.</div>
+        </ng-template>
+      </article>
+
+      <article class="panel low-stock-panel">
+        <header class="panel-heading">
+          <div>
+            <p class="eyebrow">Inventory</p>
+            <h2>Low-stock alerts</h2>
+            <p>At or below reorder level</p>
+          </div>
+          <span class="alert-count">{{ data.low_stock.length }}</span>
+        </header>
+        <div class="inline-empty" *ngIf="!data.low_stock.length">
+          <span class="material-icons" aria-hidden="true">task_alt</span>All tracked products are above reorder levels.
+        </div>
+        <div class="stock-row" *ngFor="let item of data.low_stock">
+          <span class="material-icons stock-icon" aria-hidden="true">warning_amber</span>
+          <div><strong>{{ item.product_name }}</strong><span>{{ item.available_quantity }} left · reorder at {{ item.reorder_level }}</span></div>
+        </div>
+      </article>
+    </section>
+  </ng-container>
+</main>

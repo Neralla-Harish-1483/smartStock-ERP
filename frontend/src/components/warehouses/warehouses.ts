@@ -2224,23 +2224,46 @@ export class Warehouses implements OnInit {
       //   }
       // });
     } else {
-      // Create new store
-      this.storeService.createStore(payload).subscribe({
+      // New stores must enter approval before they can be onboarded.
+      const requestPayload = {
+        request_number: this.generateRequestNumber(),
+        warehouse_id: formData.warehouse_id,
+        requested_by: currentUser?.userid || 0,
+        store_name: formData.store_name,
+        store_type: formData.store_type,
+        contact_person: formData.contact_person || '',
+        contact_number: formData.contact_number,
+        email: formData.email || null,
+        address_line1: formData.address_line1,
+        address_line2: formData.address_line2 || null,
+        city: formData.city,
+        state: formData.state,
+        country: formData.country || 'India',
+        pincode: formData.pincode,
+        expected_opening_date: formData.opening_date,
+        operating_hours: formData.operating_hours || null,
+        proposed_store_manager: formData.store_manager_id || null,
+        business_justification: formData.description || 'Store setup request submitted for approval.',
+        request_status: 2,
+        created_by: currentUser?.userid || 0,
+        created_date: new Date().toISOString()
+      };
+
+      this.storeService.submitStoreRequest(requestPayload).subscribe({
         next: (res: any) => {
           this.isSaving = false;
           if (res.status) {
-            this.snackBar.open('Store created successfully', 'Close', { duration: 3000 });
+            this.snackBar.open('Store request submitted successfully. It will move to onboarding after approval.', 'Close', { duration: 5000 });
             this.closeStoreModal();
-            this.totalStores++;
-            this.loadallstores();
+            this.loadStoreRequests();
             this.cdr.detectChanges();
           } else {
-            this.snackBar.open(res.message || 'Failed to create store', 'Close', { duration: 3000 });
+            this.snackBar.open(res.message || 'Failed to submit store request', 'Close', { duration: 3000 });
           }
         },
         error: () => {
           this.isSaving = false;
-          this.snackBar.open('Error creating store. Please try again.', 'Close', { duration: 3000 });
+          this.snackBar.open('Error submitting store request. Please try again.', 'Close', { duration: 3000 });
         }
       });
     }

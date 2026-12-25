@@ -256,9 +256,14 @@ export class Login {
             { duration: 3000 }
           );
 
-          console.log("Routing started");
-          this.router.navigate(['/landingpage']);
-          console.log("Routing Failed");
+          const roleName = (this.authService.currentUser()?.role_name ?? '')
+            .toUpperCase()
+            .replace(/_/g, ' ');
+          this.router.navigate([
+            roleName === 'SHOP OWNER' || roleName === 'STORE OWNER'
+              ? '/store-dashboard'
+              : '/landingpage',
+          ]);
           
         } else {
           this.snackBar.open(

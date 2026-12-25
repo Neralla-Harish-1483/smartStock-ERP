@@ -1,8 +1,14 @@
+import re
+import bcrypt
 from sqlalchemy.orm import Session
-from sqlalchemy import text,desc
+from sqlalchemy import text,desc,func
 from datetime import datetime
-from app.models.storesModels.stores import StoreRequestResponse,CreateRequestResponse
-from app.db_models import TStores,TStoreOnboardingRequest,TStoreOnboardingHistory,TUsers
+from app.models.storesModels.stores import StoreRequestResponse,CreateRequestResponse,UpdateStoreRequest,DeleteStoreRequest
+from app.db_models import TStores,TStoreOnboardingRequest,TStoreOnboardingHistory,TUsers,TMasterTypes,TMasters,TWarehouse,TRoles
+from app.utils.mail import send_store_onboarded_email
+
+DEFAULT_STORE_OWNER_PASSWORD = "Test@123"
+STORE_OWNER_ROLES = ("SHOP OWNER", "STORE OWNER")
 
 def get_all_stores(userid: int, db: Session):
     print("Fetching all stores from the database...")
@@ -93,7 +99,7 @@ def create_staff_request(request: StoreRequestResponse, db: Session):
                 TStoreOnboardingRequest.store_name == request.store_name.strip(),
                 TStoreOnboardingRequest.warehouse_id == request.warehouse_id,
                 TStoreOnboardingRequest.is_deleted == False,
-                TStoreOnboardingRequest.request_status.in_([2, 3, 5, 6])
+                TStoreOnboardingRequest.request_status.in_(["2", "3", "5", "6"])
             )
             .first()
         )
@@ -136,7 +142,7 @@ def create_staff_request(request: StoreRequestResponse, db: Session):
             operating_hours=request.operating_hours,
             proposed_store_manager=request.proposed_store_manager,
             justification=request.business_justification,
-            request_status=request.request_status,
+            request_status=str(request.request_status),
             created_by=request.created_by,
             created_date=datetime.now(),
             is_deleted=False
@@ -185,103 +191,221 @@ def create_staff_request(request: StoreRequestResponse, db: Session):
             "message": str(e)
         }
 
+def _validate_store(request: CreateRequestResponse, db: Session, store_id: int | None = None):
+    """Return an error message if the store cannot be saved, otherwise None."""
+
+    warehouse = (
+        db.query(TWarehouse.warehouse_id)
+        .filter(TWarehouse.warehouse_id == request.warehouse_id)
+        .first()
+    )
+    if not warehouse:
+        return f"Warehouse {request.warehouse_id} does not exist."
+
+    if request.store_manager_id is not None:
+        manager = (
+            db.query(TUsers.userid)
+            .filter(TUsers.userid == request.store_manager_id)
+            .first()
+        )
+        if not manager:
+            return f"Store manager {request.store_manager_id} does not exist."
+
+    same_name = db.query(TStores.store_id).filter(
+        TStores.store_name == request.store_name,
+        TStores.warehouse_id == request.warehouse_id,
+        TStores.is_deleted == False
+    )
+    if store_id is not None:
+        same_name = same_name.filter(TStores.store_id != store_id)
+    if same_name.first():
+        return "Store already exists."
+
+    # store_code is unique in the database, including deleted stores
+    store_code = (request.store_code or "").strip()
+    if store_code:
+        same_code = db.query(TStores.store_id).filter(TStores.store_code == store_code)
+        if store_id is not None:
+            same_code = same_code.filter(TStores.store_id != store_id)
+        if same_code.first():
+            return f"Store code {store_code} is already in use."
+
+    return None
+
+
+def _store_values(request: CreateRequestResponse):
+    """Columns that are editable from the store form."""
+
+    fields = (
+        "store_name", "display_name", "store_type", "business_type", "description",
+        "warehouse_id", "store_manager_id",
+        "owner_name", "owner_email", "owner_mobile", "alternate_mobile", "username",
+        "contact_person", "contact_number", "email",
+        "address_line1", "address_line2", "area", "landmark",
+        "city", "district", "state", "country", "pincode",
+        "delivery_radius", "delivery_available", "pickup_available",
+        "minimum_order", "delivery_charge", "free_delivery_above",
+        "opening_time", "closing_time", "operating_hours", "weekly_off", "is_24x7",
+        "gst_enabled", "bank_account",
+        "visible_to_customers", "accept_online_orders", "auto_accept_orders",
+        "return_policy", "is_active",
+    )
+    values = {field: getattr(request, field) for field in fields}
+
+    values["opening_date"] = request.expected_opening_date
+    values["opening_time"] = _parse_store_time(request.opening_time, "Opening time")
+    values["closing_time"] = _parse_store_time(request.closing_time, "Closing time")
+    # These are text columns in t_stores
+    values["payment_methods"] = ",".join(request.payment_methods)
+    values["latitude"] = None if request.latitude is None else str(request.latitude)
+    values["longitude"] = None if request.longitude is None else str(request.longitude)
+
+    return values
+
+
+def _parse_store_time(value: str | None, field_name: str):
+    """Convert onboarding time strings into values accepted by SQL TIME columns."""
+    if value is None or not str(value).strip():
+        return None
+    if hasattr(value, "hour") and hasattr(value, "minute"):
+        return value
+
+    normalized = str(value).strip()
+    for time_format in ("%I:%M %p", "%I:%M%p", "%H:%M", "%H:%M:%S"):
+        try:
+            return datetime.strptime(normalized, time_format).time()
+        except ValueError:
+            continue
+    raise ValueError(f"{field_name} must use a valid time, such as 09:00 AM.")
+
+
+class StoreOwnerError(Exception):
+    """The store owner's login cannot be created; the message is shown to the user."""
+
+
+def _is_store_owner_role(role):
+    name = (role.role_name or "").strip().upper().replace("_", " ") if role else ""
+    return name in STORE_OWNER_ROLES
+
+
+def _get_or_create_store_owner(email: str, store: TStores, request: CreateRequestResponse, db: Session):
+    """Return (user, created). Does not commit, so it is saved together with the store."""
+
+    user = (
+        db.query(TUsers)
+        .filter(func.lower(TUsers.username) == email.lower())
+        .first()
+    )
+
+    if user:
+        # One owner can have several stores; never reset an existing password.
+        if user.is_deleted:
+            raise StoreOwnerError(f"The user account {email} was deleted. Use a different owner email.")
+        if not _is_store_owner_role(user.role_master):
+            raise StoreOwnerError(
+                f"{email} already belongs to a user who is not a store owner. Use a different owner email."
+            )
+        return user, False
+
+    role = next(
+        (
+            r for r in db.query(TRoles).order_by(TRoles.role_id).all()
+            if r.is_active and not r.is_deleted and _is_store_owner_role(r)
+        ),
+        None
+    )
+    if not role:
+        raise StoreOwnerError("The SHOP_OWNER role does not exist. Create it under Roles first.")
+
+    owner_name = (request.owner_name or request.contact_person or request.store_name).strip()
+    firstname, _, lastname = owner_name.partition(" ")
+
+    user = TUsers(
+        employee_code=f"STORE-{store.store_id:05d}",
+        username=email,
+        firstname=firstname,
+        lastname=lastname.strip() or None,
+        mobilenumber=request.owner_mobile or request.contact_number or None,
+        password=bcrypt.hashpw(
+            DEFAULT_STORE_OWNER_PASSWORD.encode(),
+            bcrypt.gensalt()
+        ).decode(),
+        role_id=role.role_id,
+        warehouse_id=request.warehouse_id,
+        date_of_joining=datetime.now().date(),
+        status=True,
+        created_by=request.created_by,
+        createddate=datetime.now(),
+        remarks="Created automatically during store onboarding"
+    )
+    db.add(user)
+    db.flush()
+
+    return user, True
+
+
 def create_store(request: CreateRequestResponse, db: Session):
+
     print("Create Store is calling...")
 
     try:
 
-        # Check Duplicate Store
-        existing_store = (
-            db.query(TStores)
+        if not request.request_id:
+            return {
+                "status": False,
+                "message": "A store must be submitted and approved before onboarding can create it."
+            }
+
+        error = _validate_store(request, db)
+        if error:
+            print(f"Store NOT created: {error}")
+            return {
+                "status": False,
+                "message": error
+            }
+
+        approved_request = (
+            db.query(TStoreOnboardingRequest)
             .filter(
-                TStores.store_name == request.store_name,
-                TStores.warehouse_id == request.warehouse_id,
-                TStores.is_deleted == False
+                TStoreOnboardingRequest.request_id == request.request_id,
+                TStoreOnboardingRequest.is_deleted == False
             )
             .first()
         )
-
-        if existing_store:
+        if not approved_request or str(approved_request.request_status).strip() not in {"5", "6"}:
             return {
                 "status": False,
-                "message": "Store already exists."
+                "message": "Only an approved store request can proceed to onboarding."
             }
 
-        # Generate Store Code
-        last_store = (
-            db.query(TStores.store_id)
-            .order_by(TStores.store_id.desc())
-            .first()
-        )
+        # The owner's email is the login username. The warehouse form only has "email".
+        owner_email = (request.owner_email or request.email or "").strip()
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", owner_email):
+            raise StoreOwnerError("A valid owner email is required to create the store owner's login.")
 
-        next_id = (last_store[0] + 1) if last_store else 1
-        store_code = f"STR-{next_id:05d}"
+        store_code = (request.store_code or "").strip()
+
+        if not store_code:
+            # Generate Store Code
+            last_store = (
+                db.query(TStores.store_id)
+                .order_by(TStores.store_id.desc())
+                .first()
+            )
+
+            next_id = (last_store[0] + 1) if last_store else 1
+            store_code = f"STR-{next_id:05d}"
 
         # Create Store
         store = TStores(
-
-            store_name=request.store_name,
-            display_name=request.display_name,
+            **_store_values(request),
             store_code=store_code,
-            store_type=request.store_type,
-            business_type=request.business_type,
-            description=request.description,
 
-            warehouse_id=request.warehouse_id,
-            store_manager_id=request.store_manager_id,
+            # 0 / missing means the store was not created from a request
+            request_id=request.request_id or None,
+            request_number=request.request_number if request.request_id else None,
 
-            owner_name=request.owner_name,
-            owner_email=request.owner_email,
-            owner_mobile=request.owner_mobile,
-            alternate_mobile=request.alternate_mobile,
-            username=request.username,
-
-            contact_person=request.contact_person,
-            contact_number=request.contact_number,
-            email=request.email,
-
-            address_line1=request.address_line1,
-            address_line2=request.address_line2,
-            area=request.area,
-            landmark=request.landmark,
-            city=request.city,
-            district=request.district,
-            state=request.state,
-            country=request.country,
-            pincode=request.pincode,
-
-            latitude=request.latitude,
-            longitude=request.longitude,
-
-            delivery_radius=request.delivery_radius,
-            delivery_available=request.delivery_available,
-            pickup_available=request.pickup_available,
-
-            minimum_order=request.minimum_order,
-            delivery_charge=request.delivery_charge,
-            free_delivery_above=request.free_delivery_above,
-
-            opening_date=request.expected_opening_date,
-            opening_time=request.opening_time,
-            closing_time=request.closing_time,
-            operating_hours=request.operating_hours,
-            weekly_off=request.weekly_off,
-            is_24x7=request.is_24x7,
-
-            gst_enabled=request.gst_enabled,
-            payment_methods=request.payment_methods,
-            bank_account=request.bank_account,
-
-            visible_to_customers=request.visible_to_customers,
-            accept_online_orders=request.accept_online_orders,
-            auto_accept_orders=request.auto_accept_orders,
-            return_policy=request.return_policy,
-
-            request_id=request.request_id,
-            request_number=request.request_number,
-
-            is_active=request.is_active,
-            is_deleted=request.is_deleted,
+            is_deleted=False,
 
             created_by=request.created_by,
             created_date=request.created_date,
@@ -289,8 +413,12 @@ def create_store(request: CreateRequestResponse, db: Session):
             modified_date=request.modified_date
         )
 
+        store.owner_email = owner_email
+
         db.add(store)
         db.flush()
+
+        owner, owner_created = _get_or_create_store_owner(owner_email, store, request, db)
 
         # Update Onboarding Request
         onboarding_request = (
@@ -306,7 +434,7 @@ def create_store(request: CreateRequestResponse, db: Session):
             previous_status = onboarding_request.request_status
 
             onboarding_request.store_id = store.store_id
-            onboarding_request.request_status = 7   # Completed
+            onboarding_request.request_status = "7"   # Completed
             onboarding_request.modified_by = request.modified_by
             onboarding_request.modified_date = datetime.now()
 
@@ -341,23 +469,254 @@ def create_store(request: CreateRequestResponse, db: Session):
 
             )
 
+            db.add(history)
 
-        db.add(history)
         db.commit()
         db.refresh(store)
-        db.refresh(history)
+
+        result = {
+            "status": True,
+            "message": "Store created successfully.",
+            "store_id": store.store_id,
+            "store_code": store.store_code,
+            "owner_userid": owner.userid,
+            "owner_created": owner_created
+        }
+        email_args = {
+            "recipient_email": owner.username,
+            "owner_name": " ".join(filter(None, [owner.firstname, owner.lastname])),
+            "store_name": store.store_name,
+            "store_code": store.store_code,
+            "temporary_password": DEFAULT_STORE_OWNER_PASSWORD if owner_created else None
+        }
+
+    except StoreOwnerError as e:
+        db.rollback()
+        print(f"Store NOT created: {e}")
+
+        return {
+            "status": False,
+            "message": str(e)
+        }
+
+    except Exception as e:
+        db.rollback()
+        print(f"Store NOT created: {e}")
+
+        return {
+            "status": False,
+            "message": str(e)
+        }
+
+    # The store is already saved, so a mail problem must not report it as failed.
+    result["email_sent"] = send_store_onboarded_email(**email_args)
+    result["message"] += (
+        f" Login details were emailed to {email_args['recipient_email']}."
+        if result["email_sent"]
+        else f" But the email to {email_args['recipient_email']} could not be sent."
+    )
+    return result
+
+
+def update_store(request: UpdateStoreRequest, db: Session):
+    try:
+        store = (
+            db.query(TStores)
+            .filter(
+                TStores.store_id == request.store_id,
+                TStores.is_deleted == False
+            )
+            .first()
+        )
+
+        if not store:
+            return {
+                "status": False,
+                "message": "Store not found."
+            }
+
+        error = _validate_store(request, db, store_id=store.store_id)
+        if error:
+            print(f"Store NOT updated: {error}")
+            return {
+                "status": False,
+                "message": error
+            }
+
+        for field, value in _store_values(request).items():
+            setattr(store, field, value)
+
+        store_code = (request.store_code or "").strip()
+        if store_code:
+            store.store_code = store_code
+
+        store.modified_by = request.modified_by
+        store.modified_date = datetime.now()
+
+        db.commit()
 
         return {
             "status": True,
-            "message": "Store created successfully.",
+            "message": "Store updated successfully.",
             "store_id": store.store_id,
             "store_code": store.store_code
         }
 
     except Exception as e:
         db.rollback()
+        print(f"Store NOT updated: {e}")
 
         return {
             "status": False,
             "message": str(e)
+        }
+
+
+def delete_store(request: DeleteStoreRequest, db: Session):
+    try:
+        store = (
+            db.query(TStores)
+            .filter(
+                TStores.store_id == request.store_id,
+                TStores.is_deleted == False
+            )
+            .first()
+        )
+
+        if not store:
+            return {
+                "status": False,
+                "message": "Store not found."
+            }
+
+        # Soft delete: orders and onboarding history still reference the store
+        store.is_deleted = True
+        store.modified_by = request.modified_by
+        store.modified_date = datetime.now()
+
+        db.commit()
+
+        return {
+            "status": True,
+            "message": "Store deleted successfully."
+        }
+
+    except Exception as e:
+        db.rollback()
+        print(f"Store NOT deleted: {e}")
+
+        return {
+            "status": False,
+            "message": str(e)
+        }
+
+
+def get_store_types(db: Session):
+    print("Fetching store types from the database...")
+
+    try:
+        store_types = (
+            db.query(TMasters)
+            .filter(
+                TMasters.master_type_id == 17,
+                TMasters.is_active == True,
+                TMasters.is_deleted == False,
+            )
+            .order_by(TMasters.master_name.asc())
+            .all()
+        )
+
+        store_types_list = [
+            {
+                "master_id": st.master_id,
+                "master_name": st.master_name,
+                "master_code": st.master_code,
+                "master_description": st.master_description,
+                "is_active": st.is_active,
+            }
+            for st in store_types
+        ]
+
+        return {
+            "status": True,
+            "data": store_types_list,
+        }
+
+    except Exception as e:
+        return {
+            "status": False,
+            "message": str(e),
+        }
+
+def get_business_types(db: Session):
+    print("Fetching business types from the database...")
+
+    try:
+        business_types = (
+            db.query(TMasters)
+            .filter(
+                TMasters.master_type_id == 18,
+                TMasters.is_active == True,
+                TMasters.is_deleted == False,
+            )
+            .order_by(TMasters.master_name.asc())
+            .all()
+        )
+
+        business_types_list = [
+            {
+                "master_id": bt.master_id,
+                "master_name": bt.master_name,
+                "master_code": bt.master_code,
+                "master_description": bt.master_description,
+                "is_active": bt.is_active,
+            }
+            for bt in business_types
+        ]
+
+        return {
+            "status": True,
+            "data": business_types_list,
+        }
+
+    except Exception as e:
+        return {
+            "status": False,
+            "message": str(e),
+        }
+def get_payment_options(db: Session):
+    print("Fetching payment options from the database...")
+
+    try:
+        payment_options = (
+            db.query(TMasters)
+            .filter(
+                TMasters.master_type_id == 19,
+                TMasters.is_active == True,
+                TMasters.is_deleted == False,
+            )
+            .order_by(TMasters.master_name.asc())
+            .all()
+        )
+
+        payment_options_list = [
+            {
+                "master_id": po.master_id,
+                "master_name": po.master_name,
+                "master_code": po.master_code,
+                "master_description": po.master_description,
+                "is_active": po.is_active,
+            }
+            for po in payment_options
+        ]
+
+        return {
+            "status": True,
+            "data": payment_options_list,
+        }
+
+    except Exception as e:
+        return {
+            "status": False,
+            "message": str(e),
         }
