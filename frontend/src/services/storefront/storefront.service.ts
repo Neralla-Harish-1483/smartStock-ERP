@@ -186,6 +186,11 @@ export class StorefrontService {
     );
   }
 
+  imageUrl(path: string | null): string | null {
+    if (!path) return null;
+    return path.startsWith('http') ? path : `${this.api.api}${path}`;
+  }
+
   registerStoreCustomer(payload: { display_name: string; mobile: string; password: string }) {
     return this.api.post<StoreCustomerSession>('/public/customer/register', payload);
   }
@@ -244,10 +249,13 @@ export class StorefrontService {
     );
   }
 
-  createStoreProduct(storeCode: string, payload: CreateStoreProductPayload) {
+  createStoreProduct(storeCode: string, payload: CreateStoreProductPayload, image: File | null = null) {
+    const body = new FormData();
+    body.append('product_data', JSON.stringify(payload));
+    if (image) body.append('image', image, image.name);
     return this.http.post<StorefrontProduct>(
       `${this.api.api}/stores/${encodeURIComponent(storeCode)}/products`,
-      payload,
+      body,
       { headers: this.authHeaders() },
     );
   }
@@ -273,10 +281,14 @@ export class StorefrontService {
     storeCode: string,
     productId: number,
     payload: Partial<StoreProductPayload>,
+    image: File | null = null,
   ) {
+    const body = new FormData();
+    body.append('product_data', JSON.stringify(payload));
+    if (image) body.append('image', image, image.name);
     return this.http.put<StorefrontProduct>(
       `${this.api.api}/stores/${encodeURIComponent(storeCode)}/products/${productId}`,
-      payload,
+      body,
       { headers: this.authHeaders() },
     );
   }
@@ -501,6 +513,7 @@ export interface StoreProductPayload {
   gst_percentage: number;
   tax_inclusive: boolean;
   available_online: boolean;
+  image_url: string | null;
 }
 
 export interface CreateStoreProductPayload extends StoreProductPayload {

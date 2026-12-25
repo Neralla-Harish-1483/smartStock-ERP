@@ -214,6 +214,16 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 
 /* Shared store action color */
 :host { --store-action: #087c4f; --store-action-hover: #066a43; --store-action-soft: #e8f7ee; }
+.store-product-image-field { display: grid; gap: 9px; }
+.store-product-image-label { color: #53645a; font-size: 12px; font-weight: 650; }
+.store-product-image-picker { display: flex; align-items: center; gap: 10px; width: fit-content; max-width: 100%; padding: 12px 14px; border: 1px dashed #9db9a4; border-radius: 10px; color: #28764a; background: #f7fbf7; cursor: pointer; }
+.store-product-image-picker mat-icon { flex: 0 0 auto; }
+.store-product-image-picker span { font-size: 12px; }
+.store-product-image-picker input { display: none; }
+.store-product-image-preview { position: relative; width: 150px; height: 150px; overflow: hidden; border: 1px solid #dce8de; border-radius: 12px; background: #f6f8f6; }
+.store-product-image-preview img { width: 100%; height: 100%; object-fit: cover; }
+.remove-store-product-image { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 50%; color: #fff; background: #b64036; cursor: pointer; }
+.remove-store-product-image mat-icon { font-size: 19px; }
 .primary-button, .small-button, .order-actions button, .order-actions .cash-action, .order-actions .upi-action, .order-actions .cancel, .order-actions .view-order, .order-action-buttons .danger-button, .catalog-form-actions .primary-button { border-color: var(--store-action); background: var(--store-action); color: #fff; }
 .primary-button:hover:not(:disabled), .small-button:hover:not(:disabled), .order-actions button:hover:not(:disabled), .order-action-buttons .danger-button:hover:not(:disabled), .catalog-form-actions .primary-button:hover:not(:disabled) { border-color: var(--store-action-hover); background: var(--store-action-hover); color: #fff; }
 .secondary-button, .catalog-form-actions .secondary-button { border-color: var(--store-action); background: #fff; color: var(--store-action); }

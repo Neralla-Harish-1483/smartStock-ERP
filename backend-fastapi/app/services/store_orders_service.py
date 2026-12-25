@@ -1,6 +1,7 @@
 ﻿from datetime import datetime, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
 from io import BytesIO
+import json
 from typing import Optional, Union
 from uuid import uuid4
 import zipfile
@@ -41,6 +42,20 @@ _CENT = Decimal("0.01")
 
 def _money(value: Decimal) -> Decimal:
     return value.quantize(_CENT, rounding=ROUND_HALF_UP)
+
+
+def _primary_product_image(value):
+    if not value:
+        return None
+    if isinstance(value, list):
+        images = value
+    else:
+        try:
+            decoded = json.loads(value)
+            images = decoded if isinstance(decoded, list) else [decoded]
+        except (TypeError, ValueError):
+            images = [value]
+    return images[0] if images else None
 
 
 def _store_customer_session(customer: TStoreCustomers):
@@ -376,7 +391,7 @@ def get_public_store_catalog(store_code: str, db: Session, public_only: bool = T
                     details.created_date if details else product.created_date
                 ),
                 "units_sold": float(sales_by_product.get(product.product_id, 0) or 0),
-                "image_url": product.product_images,
+                "image_url": _primary_product_image(product.product_images),
             }
         )
 
@@ -734,6 +749,7 @@ def _store_product_response(
         "tax_inclusive": bool(details.tax_inclusive),
         "available_online": bool(details.available_online),
         "available_quantity": float(inventory.available_quantity or 0),
+        "image_url": _primary_product_image(product.product_images),
     }
 
 
@@ -781,6 +797,7 @@ def create_owner_product(
         gst_percentage=request.gst_percentage,
         tax_inclusive=request.tax_inclusive,
         available_online=request.available_online,
+        product_images=json.dumps([request.image_url] if request.image_url else []),
         status="active",
         is_deleted=False,
         is_store_local=True,
@@ -1002,6 +1019,9 @@ def update_owner_product(
 ):
     initialize_store_catalog(store, db)
     product, inventory, details = _get_store_product(store, product_id, db)
+    if "image_url" in changes:
+        image_url = changes.pop("image_url")
+        product.product_images = json.dumps([image_url] if image_url else [])
     if "product_name" in changes and changes["product_name"] is not None:
         name = changes["product_name"].strip()
         if not name:

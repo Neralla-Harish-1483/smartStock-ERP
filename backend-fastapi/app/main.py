@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
 from app import db_models
@@ -30,8 +31,11 @@ from app.services.master_service import (
     migrate_units_to_masters,
 )
 from app.services.approval_status_service import migrate_approval_statuses
+from app.services.product_image_storage import UPLOADS_ROOT
 
 app = FastAPI()
+UPLOADS_ROOT.mkdir(parents=True, exist_ok=True)
+app.mount("/uploads", StaticFiles(directory=UPLOADS_ROOT), name="uploads")
 
 
 @app.on_event("startup")
