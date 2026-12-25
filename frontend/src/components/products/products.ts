@@ -1402,10 +1402,7 @@ export class Products implements OnInit, AfterViewInit {
       tags: this.product.tags
     };
 
-    const newImages = this.product.product_images.filter(img => img instanceof File);
-    if (newImages.length > 0) {
-      data.product_images = newImages;
-    }
+    data.product_images = this.product.product_images.filter((img): img is string => typeof img === 'string');
 
     return data;
   }
@@ -1428,6 +1425,7 @@ export class Products implements OnInit, AfterViewInit {
     this.cdr.detectChanges();
     
     const formData = this.prepareDataForApi();
+    const imageFiles = this.product.product_images.filter((img): img is File => img instanceof File);
     
     if (this.viewMode === 'edit' && this.product.product_id) {
       const payload = {
@@ -1435,7 +1433,7 @@ export class Products implements OnInit, AfterViewInit {
         ...formData
       };
       
-      this.productService.updateProduct(payload).subscribe({
+      this.productService.updateProduct(payload, imageFiles).subscribe({
         next: (res: any) => {
           this.isSaving = false;
           if (res.status) {
@@ -1465,7 +1463,7 @@ export class Products implements OnInit, AfterViewInit {
         }
       });
     } else {
-      this.productService.createProduct(formData).subscribe({
+      this.productService.createProduct(formData, imageFiles).subscribe({
         next: (res: any) => {
           this.isSaving = false;
           if (res.status) {
@@ -1572,7 +1570,7 @@ export class Products implements OnInit, AfterViewInit {
     if (image instanceof File) {
       return URL.createObjectURL(image);
     }
-    return image as string;
+    return this.productService.imageUrl(image as string);
   }
 
   getCategoryName(id: number | null | undefined): string {

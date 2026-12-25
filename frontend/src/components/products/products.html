@@ -589,15 +589,15 @@
                 <label class="field-label">Product Images</label>
                 <div class="file-upload-wrapper">
                   <input type="file" id="productImages" accept="image/*" (change)="onFileChange($event)" class="file-input" multiple />
-                  <div class="file-drop-zone">
+                  <label for="productImages" class="file-drop-zone">
                     <mat-icon>cloud_upload</mat-icon>
                     <span>Drop images here or click to browse</span>
                     <span class="file-hint">JPG, PNG, JPEG, WEBP (Max 5MB each)</span>
-                  </div>
+                  </label>
                   <div class="image-preview-grid" *ngIf="product.product_images && product.product_images.length > 0">
                     <div class="image-preview-item" *ngFor="let image of product.product_images; let i = index">
                       <img [src]="getImagePreview(image)" alt="Product image" class="product-image-preview" />
-                      <button class="remove-image-btn" (click)="removeImage(i)">
+                      <button type="button" class="remove-image-btn" (click)="removeImage(i)">
                         <mat-icon>close</mat-icon>
                       </button>
                     </div>

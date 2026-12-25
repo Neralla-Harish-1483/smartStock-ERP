@@ -54,6 +54,18 @@
             <label>Barcode<input name="barcode" [(ngModel)]="productDraft.barcode" placeholder="Enter barcode" [readonly]="viewingProduct"></label>
             <label>Unit<input name="unit" [(ngModel)]="productDraft.unit" placeholder="e.g. kg, piece" [readonly]="viewingProduct"></label>
             <label class="wide-field">Description<textarea name="productDescription" [(ngModel)]="productDraft.description" placeholder="Enter product description" rows="3" [readonly]="viewingProduct"></textarea></label>
+            <div class="store-product-image-field wide-field">
+              <span class="store-product-image-label">Product image</span>
+              <label class="store-product-image-picker" *ngIf="!viewingProduct">
+                <mat-icon>cloud_upload</mat-icon>
+                <span>Choose an image (JPG, PNG, WEBP, GIF, up to 5 MB)</span>
+                <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" (change)="selectProductImage($event)">
+              </label>
+              <div class="store-product-image-preview" *ngIf="getProductImagePreview() as imagePreview">
+                <img [src]="imagePreview" [alt]="productDraft.product_name || 'Product image preview'">
+                <button *ngIf="!viewingProduct" type="button" class="remove-store-product-image" (click)="removeProductImage()" aria-label="Remove product image"><mat-icon>close</mat-icon></button>
+              </div>
+            </div>
           </div>
         </section>
         <section class="catalog-form-section">

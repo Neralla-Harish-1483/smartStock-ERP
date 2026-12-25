@@ -35,6 +35,7 @@ interface ProductDraft extends CreateStoreProductPayload {
   opening_stock: number;
   reorder_level: number;
   current_stock: number | null;
+  image_file: File | null;
 }
 
 interface CategoryDraft {
@@ -90,6 +91,8 @@ export class StoreOwnerManagement implements OnInit {
   errorMessage = '';
   successMessage = '';
   productEditorOpen = false;
+  private previewFile: File | null = null;
+  private previewUrl: string | null = null;
   viewingProduct = false;
   editingProductId: number | null = null;
   productDraft = this.emptyProductDraft();
@@ -282,9 +285,11 @@ export class StoreOwnerManagement implements OnInit {
       gst_percentage: product.gst_percentage,
       tax_inclusive: product.tax_inclusive,
       available_online: product.available_online ?? true,
+      image_url: product.image_url ?? null,
       opening_stock: 0,
       reorder_level: 0,
       current_stock: product.available_quantity,
+      image_file: null,
     };
     this.productEditorOpen = true;
     this.errorMessage = '';
@@ -300,6 +305,44 @@ export class StoreOwnerManagement implements OnInit {
     this.editingProductId = null;
     this.viewingProduct = false;
     this.saveAndAddAnotherProduct = false;
+  }
+
+  selectProductImage(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    input.value = '';
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)) {
+      this.errorMessage = 'Choose a JPG, PNG, WEBP, or GIF image.';
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      this.errorMessage = 'Product images must be 5 MB or smaller.';
+      return;
+    }
+    this.productDraft.image_file = file;
+    this.updateImagePreviewUrl(file);
+    this.errorMessage = '';
+  }
+
+  getProductImagePreview(): string | null {
+    if (this.productDraft.image_file) return this.updateImagePreviewUrl(this.productDraft.image_file);
+    this.updateImagePreviewUrl(null);
+    return this.storefrontService.imageUrl(this.productDraft.image_url);
+  }
+
+  removeProductImage(): void {
+    this.productDraft.image_file = null;
+    this.productDraft.image_url = null;
+    this.updateImagePreviewUrl(null);
+  }
+
+  private updateImagePreviewUrl(file: File | null): string | null {
+    if (this.previewFile === file) return this.previewUrl;
+    if (this.previewUrl) URL.revokeObjectURL(this.previewUrl);
+    this.previewFile = file;
+    this.previewUrl = file ? URL.createObjectURL(file) : null;
+    return this.previewUrl;
   }
 
   resetProductForm(): void {
@@ -326,11 +369,12 @@ export class StoreOwnerManagement implements OnInit {
         ...productPayload,
         opening_stock: this.productDraft.opening_stock,
         reorder_level: this.productDraft.reorder_level,
-      })
+      }, this.productDraft.image_file)
       : this.storefrontService.updateStoreProduct(
         this.storeCode,
         this.editingProductId,
         productPayload,
+        this.productDraft.image_file,
       );
     request.subscribe({
       next: () => {
@@ -817,9 +861,11 @@ export class StoreOwnerManagement implements OnInit {
       gst_percentage: 0,
       tax_inclusive: false,
       available_online: true,
+      image_url: null,
       opening_stock: 0,
       reorder_level: 0,
       current_stock: null,
+      image_file: null,
     };
   }
 
@@ -836,6 +882,7 @@ export class StoreOwnerManagement implements OnInit {
       gst_percentage: this.productDraft.gst_percentage,
       tax_inclusive: this.productDraft.tax_inclusive,
       available_online: this.productDraft.available_online,
+      image_url: this.productDraft.image_url,
     };
   }
 

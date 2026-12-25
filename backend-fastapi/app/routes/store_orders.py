@@ -1,9 +1,10 @@
 ﻿from io import BytesIO
 from jose import JWTError, jwt
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
+from typing import Optional
 
 from app.db_models import TStoreCustomers, TStores, TUsers
 from app.env import get_db
@@ -51,6 +52,7 @@ from app.services.store_orders_service import (
     update_owner_settings,
     update_customer_order_status,
 )
+from app.services.product_image_storage import save_product_image
 from app.utils.token import ALGORITHM, SECRET_KEY
 
 router = APIRouter()
@@ -209,12 +211,19 @@ def get_owner_catalog(
 
 
 @router.post("/stores/{store_code}/products")
-def create_store_product(
+async def create_store_product(
     store_code: str,
-    request: StoreProductCreateRequest,
+    product_data: str = Form(...),
+    image: Optional[UploadFile] = File(default=None),
     user: TUsers = Depends(get_authenticated_user),
     db: Session = Depends(get_db),
 ):
+    try:
+        request = StoreProductCreateRequest.parse_raw(product_data)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Invalid product data.") from exc
+    if image is not None and image.filename:
+        request.image_url = await save_product_image(image)
     store = get_owner_store(store_code, user, db)
     return create_owner_product(store, request, user, db)
 
@@ -247,13 +256,20 @@ def import_store_products_excel(
 
 
 @router.put("/stores/{store_code}/products/{product_id}")
-def update_store_product(
+async def update_store_product(
     store_code: str,
     product_id: int,
-    request: StoreProductUpdateRequest,
+    product_data: str = Form(...),
+    image: Optional[UploadFile] = File(default=None),
     user: TUsers = Depends(get_authenticated_user),
     db: Session = Depends(get_db),
 ):
+    try:
+        request = StoreProductUpdateRequest.parse_raw(product_data)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Invalid product data.") from exc
+    if image is not None and image.filename:
+        request.image_url = await save_product_image(image)
     store = get_owner_store(store_code, user, db)
     return update_owner_product(
         store, product_id, request.dict(exclude_unset=True), user, db

@@ -20,11 +20,20 @@ export class ProductService{
     getSubCategories(product_id: number){
         return this.api.get(`/getsubcat/${product_id}`)
     }
-    createProduct(payload: any){
-        return this.api.post("/createproduct",payload)
+    createProduct(payload: any, images: File[] = []){
+        const form = new FormData();
+        form.append('product_data', JSON.stringify(payload));
+        images.forEach(image => form.append('images', image, image.name));
+        return this.api.post("/createproduct",form)
     }
-    updateProduct(payload: any){
-        return this.api.put("/updateproduct",payload)
+    updateProduct(payload: any, images: File[] = []){
+        const form = new FormData();
+        form.append('product_data', JSON.stringify(payload));
+        images.forEach(image => form.append('images', image, image.name));
+        return this.api.put("/updateproduct",form)
+    }
+    imageUrl(path: string): string {
+        return path.startsWith('http') ? path : `${this.api.api}${path}`;
     }
     deleteProduct(payload: any){
         return this.api.put(`/deleteproduct`,payload)

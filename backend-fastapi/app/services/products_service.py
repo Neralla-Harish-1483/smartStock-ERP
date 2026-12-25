@@ -1,7 +1,41 @@
+import json
 from sqlalchemy.orm import Session
 from app.models.products.products import (CreateProductResponse,UpdateProductResponse,DeleteProductResponse)
 from app.db_models import TProducts,TCategory
 from datetime import datetime
+
+
+def _product_images(value):
+    if not value:
+        return []
+    if isinstance(value, list):
+        return value
+    try:
+        decoded = json.loads(value)
+        return decoded if isinstance(decoded, list) else [decoded]
+    except (TypeError, ValueError):
+        return [value]
+
+
+def _product_tags(value):
+    if not value:
+        return []
+    if isinstance(value, list):
+        return value
+    try:
+        decoded = json.loads(value)
+        return decoded if isinstance(decoded, list) else [decoded]
+    except (TypeError, ValueError):
+        return [tag.strip() for tag in value.split(",") if tag.strip()]
+
+
+def _product_response(product):
+    data = {column.name: getattr(product, column.name) for column in product.__table__.columns}
+    data["product_images"] = _product_images(product.product_images)
+    data["tags"] = _product_tags(product.tags)
+    return data
+
+
 def get_all_products(db: Session):
     print("Get all products is calling")
 
@@ -17,7 +51,7 @@ def get_all_products(db: Session):
         )
         return {
             "status" : True,
-            "data" : products
+            "data" : [_product_response(product) for product in products]
         }
     except Exception as e:
         return {
@@ -240,8 +274,8 @@ def create_product(request: CreateProductResponse, db: Session):
 
             remarks=request.remarks,
 
-            tags=request.tags,
-            product_images=request.product_images,
+            tags=json.dumps(request.tags or []),
+            product_images=json.dumps(request.product_images or []),
 
             created_by=request.created_by,
             created_date=datetime.now(),
@@ -259,7 +293,7 @@ def create_product(request: CreateProductResponse, db: Session):
         return {
             "status": True,
             "message": "Product created successfully.",
-            "data": product
+            "data": _product_response(product)
         }
 
     except Exception as e:
@@ -450,8 +484,8 @@ def update_product(
 
         product.remarks = request.remarks
 
-        product.tags = request.tags
-        product.product_images = request.product_images
+        product.tags = json.dumps(request.tags or [])
+        product.product_images = json.dumps(request.product_images or [])
 
         product.modified_by = request.modified_by
         product.modified_date = datetime.now()
@@ -466,7 +500,7 @@ def update_product(
         return {
             "status": True,
             "message": "Product updated successfully.",
-            "data": product
+            "data": _product_response(product)
         }
 
     except Exception as e:

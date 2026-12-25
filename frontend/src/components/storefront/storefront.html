@@ -1,5 +1,18 @@
 ﻿<div class="shop-page">
-  <div class="promo-bar"><span class="material-icons" aria-hidden="true">local_florist</span> Local favourites, ready when you are</div>
+  <div class="promo-bar" aria-label="Store announcements">
+    <button type="button" class="promo-control" (click)="showPreviousPromo()" aria-label="Previous announcement">
+      <span class="material-icons" aria-hidden="true">chevron_left</span>
+    </button>
+    <span class="material-icons promo-mark" aria-hidden="true">local_florist</span>
+    <div class="promo-viewport" aria-live="off">
+      <div class="promo-track" [style.transform]="'translateY(-' + activePromoIndex * 20 + 'px)'">
+        <span class="promo-message" *ngFor="let message of promoMessages">{{ message }}</span>
+      </div>
+    </div>
+    <button type="button" class="promo-control" (click)="showNextPromo()" aria-label="Next announcement">
+      <span class="material-icons" aria-hidden="true">chevron_right</span>
+    </button>
+  </div>
 
   <header class="shop-header">
     <a class="brand" [routerLink]="['/shop', storeCode]">
@@ -10,10 +23,27 @@
       </span>
     </a>
 
-    <label class="search-box">
-      <span class="material-icons" aria-hidden="true">search</span>
-      <input [(ngModel)]="searchText" type="search" placeholder="Search products" aria-label="Search products">
-    </label>
+    <div class="search-wrap" (click)="$event.stopPropagation()">
+      <label class="search-box">
+        <span class="material-icons" aria-hidden="true">search</span>
+        <input [ngModel]="searchText" (ngModelChange)="onSearchChanged($event)"
+          (focus)="searchSuggestionsOpen = true" (keydown.enter)="selectFirstSearchSuggestion($event)"
+          (keydown.escape)="searchSuggestionsOpen = false" type="search" placeholder="Search products"
+          aria-label="Search products" aria-autocomplete="list" autocomplete="off">
+      </label>
+      <div class="search-suggestions" *ngIf="searchSuggestionsOpen && searchText.trim()">
+        <button type="button" class="search-suggestion" *ngFor="let product of searchSuggestions"
+          (click)="selectSearchSuggestion(product)">
+          <span class="search-suggestion-art">
+            <img *ngIf="product.image_url" [src]="product.image_url" [alt]="">
+            <span *ngIf="!product.image_url" aria-hidden="true">{{ getProductIcon(product) }}</span>
+          </span>
+          <span class="search-suggestion-info"><strong>{{ product.product_name }}</strong><small>{{ product.category_name }} · ₹{{ formatPrice(product.selling_price) }}</small></span>
+          <span class="material-icons search-suggestion-arrow" aria-hidden="true">arrow_forward</span>
+        </button>
+        <p class="search-suggestions-empty" *ngIf="!searchSuggestions.length">No matching products.</p>
+      </div>
+    </div>
 
     <nav class="shop-nav" aria-label="Shop navigation">
       <a href="#products" (click)="openShop($event)">Shop</a>
@@ -86,6 +116,9 @@
             <img *ngIf="product.image_url" [src]="product.image_url" [alt]="product.product_name">
             <span *ngIf="!product.image_url" aria-hidden="true">{{ getProductIcon(product) }}</span>
             <span class="featured-badge" *ngIf="product.featured">Featured</span>
+            <button type="button" class="quick-view-button" (click)="openProductDetails(product)">
+              <span class="material-icons" aria-hidden="true">visibility</span> Quick view
+            </button>
           </div>
           <div class="product-info">
             <small>{{ product.category_name }}</small>
@@ -139,12 +172,23 @@
 
       <section class="hero">
         <div class="hero-copy">
-          <span class="hero-kicker"><span class="material-icons" aria-hidden="true">near_me</span> Your neighborhood store</span>
-          <h1>Good things<br><em>close to home.</em></h1>
-          <p>{{ shop.store.description || 'Discover everyday essentials and local favourites, then collect your order when it suits you.' }}</p>
+          <ng-container *ngFor="let heroSlide of heroSlides; let i = index">
+            <ng-container *ngIf="activeHeroIndex === i">
+              <span class="hero-kicker"><span class="material-icons" aria-hidden="true">near_me</span> {{ heroSlide.badge }}</span>
+              <div class="hero-message" aria-live="off">
+                <h1>{{ heroSlide.title }}<br><em>{{ heroSlide.accent }}</em></h1>
+                <p>{{ heroSlide.description || shop.store.description || 'Discover everyday essentials and local favourites, then collect your order when it suits you.' }}</p>
+              </div>
+            </ng-container>
+          </ng-container>
           <div class="hero-actions">
             <a class="primary-link" href="#products"><span class="material-icons" aria-hidden="true">shopping_bag</span> Shop products <span class="material-icons arrow" aria-hidden="true">arrow_forward</span></a>
             <button type="button" class="hero-secondary" (click)="openCategories($event)">Explore categories</button>
+          </div>
+          <div class="hero-rotation-controls" aria-label="Hero announcements">
+            <button type="button" class="hero-rotation-arrow" (click)="showPreviousHero()" aria-label="Previous hero announcement"><span class="material-icons" aria-hidden="true">chevron_left</span></button>
+            <button type="button" class="hero-rotation-dot" *ngFor="let slide of heroSlides; let i = index" [class.active]="activeHeroIndex === i" (click)="selectHeroSlide(i)" [attr.aria-label]="'Show hero announcement ' + (i + 1)" [attr.aria-current]="activeHeroIndex === i ? 'true' : null"></button>
+            <button type="button" class="hero-rotation-arrow" (click)="showNextHero()" aria-label="Next hero announcement"><span class="material-icons" aria-hidden="true">chevron_right</span></button>
           </div>
           <div class="hero-meta">
             <span><span class="material-icons" aria-hidden="true">location_on</span>{{ shop.store.address || shop.store.city || 'Your local store' }}</span>
@@ -171,25 +215,33 @@
           </div>
           <button type="button" class="text-button" (click)="showAllProducts()">View all</button>
         </div>
-        <div class="category-list">
+        <div class="category-card-list">
           <button
             type="button"
-            class="category-chip"
+            class="category-card"
             [class.selected]="selectedCategory === 'All'"
             (click)="showAllProducts()">
-            All products <span>{{ shop.products.length }}</span>
+            <span class="category-card-art all-category-art"><span class="material-icons" aria-hidden="true">shopping_basket</span></span>
+            <span class="category-card-copy"><strong>All products</strong><small>{{ shop.products.length }} items</small></span>
+            <span class="material-icons category-card-arrow" aria-hidden="true">arrow_forward</span>
           </button>
           <button
             type="button"
-            class="category-chip"
+            class="category-card"
             *ngFor="let category of shop.categories"
             [class.selected]="selectedCategory === category.name"
             (click)="selectCategory(category.name)">
-            {{ category.name }} <span>{{ category.product_count }}</span>
+            <span class="category-card-art">
+              <img *ngIf="getCategoryPreviewImage(category.name) as categoryImage" [src]="categoryImage" [alt]="">
+              <span *ngIf="!getCategoryPreviewImage(category.name)" aria-hidden="true">{{ getCategoryIcon(category.name) }}</span>
+            </span>
+            <span class="category-card-copy"><strong>{{ category.name }}</strong><small>{{ category.product_count }} {{ category.product_count === 1 ? 'item' : 'items' }}</small></span>
+            <span class="material-icons category-card-arrow" aria-hidden="true">arrow_forward</span>
           </button>
         </div>
       </section>
 
+      <ng-container *ngIf="!searchText.trim()">
       <ng-container
         *ngTemplateOutlet="productShelf; context: { title: 'Featured products', products: featuredProducts }">
       </ng-container>
@@ -199,13 +251,14 @@
       <ng-container
         *ngTemplateOutlet="productShelf; context: { title: 'Recently added', products: recentlyAddedProducts }">
       </ng-container>
+      </ng-container>
 
       <div class="product-content">
         <section class="products-section" id="products">
           <div class="section-heading">
             <div>
               <p class="eyebrow">{{ selectedCategory === 'All' ? 'From your local store' : selectedCategory }}</p>
-              <h2>{{ selectedCategory === 'All' ? 'Popular products' : selectedCategory }}</h2>
+              <h2>{{ searchText.trim() ? 'Search results' : selectedCategory === 'All' ? 'Popular products' : selectedCategory }}</h2>
             </div>
             <div class="product-result-actions">
               <button type="button" class="text-button" *ngIf="selectedCategory !== 'All'" (click)="openCategories($event)">← All categories</button>
@@ -225,6 +278,39 @@
               {{ searchText.trim() ? 'No products match your search.' : selectedCategory === 'All' ? 'No products are available right now.' : 'No products are available in this category.' }}
             </div>
           </ng-template>
+        </section>
+      </div>
+
+      <div class="product-quick-view-backdrop" *ngIf="selectedProduct as product"
+        (click)="closeProductDetails()">
+        <section class="product-quick-view" role="dialog" aria-modal="true"
+          [attr.aria-label]="product.product_name + ' details'" (click)="$event.stopPropagation()">
+          <button type="button" class="quick-view-close" (click)="closeProductDetails()" aria-label="Close product details">
+            <span class="material-icons" aria-hidden="true">close</span>
+          </button>
+          <div class="quick-view-art">
+            <img *ngIf="product.image_url" [src]="product.image_url" [alt]="product.product_name">
+            <span *ngIf="!product.image_url" aria-hidden="true">{{ getProductIcon(product) }}</span>
+            <span class="featured-badge" *ngIf="product.featured">Featured</span>
+          </div>
+          <div class="quick-view-content">
+            <p class="eyebrow">{{ product.category_name }}</p>
+            <h2>{{ product.product_name }}</h2>
+            <p class="quick-view-description">{{ product.description || 'A local store favourite, ready to add to your basket.' }}</p>
+            <p class="quick-view-stock" [class.out-of-stock]="product.available_quantity <= 0">
+              <span class="material-icons" aria-hidden="true">{{ product.available_quantity > 0 ? 'check_circle' : 'remove_shopping_cart' }}</span>
+              {{ product.available_quantity > 0 ? product.available_quantity + ' ' + (product.unit || 'items') + ' available' : 'Currently out of stock' }}
+            </p>
+            <div class="quick-view-purchase">
+              <div class="quick-view-price"><strong>₹{{ formatPrice(product.selling_price) }}</strong><del *ngIf="product.mrp > product.selling_price">₹{{ formatPrice(product.mrp) }}</del></div>
+              <button type="button" class="add-button quick-view-add" *ngIf="product.available_quantity > 0 && getCartQuantity(product.product_id) === 0" (click)="addToCart(product)" [disabled]="!canOrder">Add to cart</button>
+              <div class="product-quantity-control" *ngIf="getCartQuantity(product.product_id) > 0">
+                <button type="button" (click)="changeQuantity(product.product_id, -1)" [attr.aria-label]="'Remove one ' + product.product_name">−</button>
+                <span aria-live="polite">{{ getCartQuantity(product.product_id) }}</span>
+                <button type="button" (click)="changeQuantity(product.product_id, 1)" [disabled]="getCartQuantity(product.product_id) >= product.available_quantity || !canOrder" [attr.aria-label]="'Add one ' + product.product_name">+</button>
+              </div>
+            </div>
+          </div>
         </section>
       </div>
       </ng-container>

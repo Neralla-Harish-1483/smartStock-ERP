@@ -77,6 +77,7 @@ class StoreProductCreateRequest(BaseModel):
     gst_percentage: Decimal = Field(default=Decimal("0"), ge=0, le=100, max_digits=5, decimal_places=2)
     tax_inclusive: bool = False
     available_online: bool = True
+    image_url: Optional[str] = None
     opening_stock: Decimal = Field(default=Decimal("0"), ge=0, max_digits=12, decimal_places=3)
     reorder_level: Decimal = Field(default=Decimal("0"), ge=0, max_digits=12, decimal_places=3)
 
@@ -93,6 +94,7 @@ class StoreProductUpdateRequest(BaseModel):
     gst_percentage: Optional[Decimal] = Field(default=None, ge=0, le=100, max_digits=5, decimal_places=2)
     tax_inclusive: Optional[bool] = None
     available_online: Optional[bool] = None
+    image_url: Optional[str] = None
 
 
 class StoreCategoryCreateRequest(BaseModel):

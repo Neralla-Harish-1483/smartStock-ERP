@@ -27,11 +27,41 @@ interface CartItem {
   ],
 })
 export class Storefront implements OnInit {
+  readonly heroSlides = [
+    {
+      badge: 'Your neighborhood store',
+      title: 'Good things',
+      accent: 'close to home.',
+      description: '',
+    },
+    {
+      badge: 'Fresh picks for you',
+      title: 'Find your',
+      accent: 'everyday favourites.',
+      description: 'Browse the products available at your local store.',
+    },
+    {
+      badge: 'Easy local shopping',
+      title: 'Your local shop,',
+      accent: 'just a tap away.',
+      description: 'Choose your products and add them to your basket online.',
+    },
+  ];
+  activeHeroIndex = 0;
+  readonly promoMessages = [
+    'Local favourites, ready when you are',
+    'Browse everyday essentials from your neighbourhood store',
+    'Find your favourites and add them to your cart',
+    'Discover more products from your local store',
+  ];
+  activePromoIndex = 0;
   categoryView: 'shop' | 'categories' | 'cart' | 'account' = 'shop';
   storeCode = '';
   catalog: StorefrontCatalog | null = null;
+  selectedProduct: StorefrontProduct | null = null;
   cart: CartItem[] = [];
   searchText = '';
+  searchSuggestionsOpen = false;
   selectedCategory = 'All';
   loading = true;
   submitting = false;
@@ -64,6 +94,10 @@ export class Storefront implements OnInit {
   ) {}
 
   ngOnInit(): void {
+    const promoTimer = window.setInterval(() => this.showNextPromo(), 4500);
+    const heroTimer = window.setInterval(() => this.showNextHero(), 6500);
+    this.destroyRef.onDestroy(() => window.clearInterval(promoTimer));
+    this.destroyRef.onDestroy(() => window.clearInterval(heroTimer));
     this.storeCode = this.route.snapshot.paramMap.get('storeCode') ?? '';
     this.restoreCustomerSession();
     if (!this.storeCode) {
@@ -78,7 +112,13 @@ export class Storefront implements OnInit {
 
     this.storefrontService.getPublicCatalog(this.storeCode).subscribe({
       next: (catalog) => {
-        this.catalog = catalog;
+        this.catalog = {
+          ...catalog,
+          products: catalog.products.map((product) => ({
+            ...product,
+            image_url: this.storefrontService.imageUrl(product.image_url),
+          })),
+        };
         this.loading = false;
         this.changeDetector.markForCheck();
         if (this.route.snapshot.fragment?.startsWith('category:')) {
@@ -93,9 +133,41 @@ export class Storefront implements OnInit {
     });
   }
 
+  showNextPromo(): void {
+    this.activePromoIndex = (this.activePromoIndex + 1) % this.promoMessages.length;
+    this.changeDetector.markForCheck();
+  }
+
+  showPreviousPromo(): void {
+    this.activePromoIndex =
+      (this.activePromoIndex - 1 + this.promoMessages.length) % this.promoMessages.length;
+  }
+
+  showNextHero(): void {
+    this.activeHeroIndex = (this.activeHeroIndex + 1) % this.heroSlides.length;
+    this.changeDetector.markForCheck();
+  }
+
+  showPreviousHero(): void {
+    this.activeHeroIndex =
+      (this.activeHeroIndex - 1 + this.heroSlides.length) % this.heroSlides.length;
+  }
+
+  selectHeroSlide(index: number): void {
+    this.activeHeroIndex = index;
+  }
+
+  openProductDetails(product: StorefrontProduct): void {
+    this.selectedProduct = product;
+  }
+
+  closeProductDetails(): void {
+    this.selectedProduct = null;
+  }
+
   get visibleProducts(): StorefrontProduct[] {
     const query = this.searchText.trim().toLowerCase();
-    return (this.catalog?.products ?? []).filter((product) => {
+    const products = (this.catalog?.products ?? []).filter((product) => {
       const matchesCategory =
         this.selectedCategory === 'All' ||
         product.category_name === this.selectedCategory;
@@ -105,6 +177,31 @@ export class Storefront implements OnInit {
         product.category_name.toLowerCase().includes(query);
       return matchesCategory && matchesQuery;
     });
+    if (query) return products;
+
+    const shelfIds = new Set([
+      ...this.featuredProducts,
+      ...this.bestSellerProducts,
+      ...this.recentlyAddedProducts,
+    ].map((product) => product.product_id));
+    return products.filter((product) => !shelfIds.has(product.product_id));
+  }
+
+  get searchSuggestions(): StorefrontProduct[] {
+    const query = this.searchText.trim().toLowerCase();
+    if (!query) return [];
+    return (this.catalog?.products ?? [])
+      .filter((product) =>
+        product.product_name.toLowerCase().includes(query) ||
+        product.category_name.toLowerCase().includes(query),
+      )
+      .sort((a, b) => {
+        const aStarts = a.product_name.toLowerCase().startsWith(query);
+        const bStarts = b.product_name.toLowerCase().startsWith(query);
+        return Number(bStarts) - Number(aStarts) ||
+          a.product_name.localeCompare(b.product_name);
+      })
+      .slice(0, 8);
   }
 
   get featuredProducts(): StorefrontProduct[] {
@@ -114,15 +211,24 @@ export class Storefront implements OnInit {
   }
 
   get bestSellerProducts(): StorefrontProduct[] {
+    const featuredIds = new Set(this.featuredProducts.map((product) => product.product_id));
     return this.shelfProducts
-      .filter((product) => (product.units_sold ?? 0) > 0)
+      .filter((product) =>
+        !featuredIds.has(product.product_id) && (product.units_sold ?? 0) > 0,
+      )
       .sort((a, b) => (b.units_sold ?? 0) - (a.units_sold ?? 0))
       .slice(0, 8);
   }
 
   get recentlyAddedProducts(): StorefrontProduct[] {
+    const priorShelfIds = new Set([
+      ...this.featuredProducts,
+      ...this.bestSellerProducts,
+    ].map((product) => product.product_id));
     return [...this.shelfProducts]
-      .filter((product) => !!product.created_at)
+      .filter((product) =>
+        !priorShelfIds.has(product.product_id) && !!product.created_at,
+      )
       .sort(
         (a, b) =>
           new Date(b.created_at!).getTime() - new Date(a.created_at!).getTime(),
@@ -131,15 +237,34 @@ export class Storefront implements OnInit {
   }
 
   private get shelfProducts(): StorefrontProduct[] {
-    const query = this.searchText.trim().toLowerCase();
     return (this.catalog?.products ?? []).filter(
       (product) =>
         (this.selectedCategory === 'All' ||
-          product.category_name === this.selectedCategory) &&
-        (!query ||
-          product.product_name.toLowerCase().includes(query) ||
-          product.category_name.toLowerCase().includes(query)),
+          product.category_name === this.selectedCategory),
     );
+  }
+
+  onSearchChanged(value: string): void {
+    this.searchText = value;
+    this.searchSuggestionsOpen = !!value.trim();
+  }
+
+  selectSearchSuggestion(product: StorefrontProduct): void {
+    this.searchText = product.product_name;
+    this.searchSuggestionsOpen = false;
+    this.selectedCategory = 'All';
+    this.categoryView = 'shop';
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      fragment: 'products',
+    });
+  }
+
+  selectFirstSearchSuggestion(event: Event): void {
+    const firstSuggestion = this.searchSuggestions[0];
+    if (!firstSuggestion) return;
+    event.preventDefault();
+    this.selectSearchSuggestion(firstSuggestion);
   }
 
   openShop(event: Event): void {
@@ -187,6 +312,12 @@ export class Storefront implements OnInit {
   @HostListener('document:click')
   closeProfileMenu(): void {
     this.accountMenuOpen = false;
+    this.searchSuggestionsOpen = false;
+  }
+
+  @HostListener('document:keydown.escape')
+  closeProductDetailsOnEscape(): void {
+    this.closeProductDetails();
   }
 
   submitAccount(): void {
@@ -427,6 +558,15 @@ export class Storefront implements OnInit {
     if (category.includes('laptop') || category.includes('computer')) return '💻';
     if (category.includes('tablet')) return '📟';
     return '🛍️';
+  }
+
+  getCategoryPreviewImage(categoryName: string): string | null {
+    const normalizedCategory = categoryName.trim().toLowerCase();
+    return this.catalog?.products.find(
+      (product) =>
+        product.category_name.trim().toLowerCase() === normalizedCategory &&
+        !!product.image_url,
+    )?.image_url ?? null;
   }
 
   private applyFragment(fragment: string | null): void {
