@@ -7,10 +7,14 @@
         src="https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?w=800&h=600&fit=crop&crop=center&auto=format" 
         alt="Smart Stock ERP - Complete inventory lifecycle management"
         loading="lazy"
-        title="Smart Stock ERP: Procurement → Inventory → Sales → Analytics"
         (error)="handleImageError($event)"
       >
       <div class="image-overlay">
+        <div class="image-copy">
+          <span class="image-kicker">Inventory, made clearer</span>
+          <h1>Your whole operation,<br>in one place.</h1>
+          <p>Keep stock, purchasing, and sales moving together.</p>
+        </div>
         <div class="lifecycle-badge">
           <i class="fas fa-sync-alt"></i>
           <span>Complete Lifecycle</span>
@@ -29,13 +33,12 @@
       <!-- Normal Login Mode -->
       @if(!loginforgotToggling()){
         <div class="logo-header">
-          <i class="fas fa-cubes" style="color: #3b82f6; font-size: 1.8rem;"></i>
+          <span class="brand-mark"><i class="fas fa-cubes"></i></span>
           <span class="brand">SmartStock ERP</span>
         </div>
         <h2>Welcome back</h2>
         <div class="subhead">
-          <i class="fas fa-chevron-right"></i>
-          sign in to your inventory dashboard
+          Sign in to manage your inventory, orders, and team.
         </div>
 
         <!-- username / email -->
@@ -99,7 +102,7 @@
               autocomplete="current-password"
               [class.error]="passwordError"
             >
-            <button class="toggle-pw" type="button" aria-label="Toggle password visibility" (click)="togglePasswordVisibility()">
+            <button class="toggle-pw" type="button" [attr.aria-label]="passwordVisible ? 'Hide password' : 'Show password'" [attr.title]="passwordVisible ? 'Hide password' : 'Show password'" [attr.aria-pressed]="passwordVisible" (click)="togglePasswordVisibility()">
               <i class="fas" [class.fa-eye]="!passwordVisible" [class.fa-eye-slash]="passwordVisible"></i>
             </button>
           </div>
@@ -129,13 +132,12 @@
       <!-- Forgot Password Mode -->
       @else {
         <div class="logo-header">
-          <i class="fas fa-cubes" style="color: #3b82f6; font-size: 1.8rem;"></i>
+          <span class="brand-mark"><i class="fas fa-cubes"></i></span>
           <span class="brand">SmartStock ERP</span>
         </div>
         <h2>Reset Password</h2>
         <div class="subhead">
-          <i class="fas fa-chevron-right"></i>
-          Enter your email to reset your password
+          Enter your work email to reset your password.
         </div>
 
         <!-- Email for forgot password -->
@@ -202,6 +204,9 @@
               <button
                 type="button"
                 class="toggle-pw"
+                [attr.aria-label]="passwordVisible ? 'Hide password' : 'Show password'"
+                [attr.title]="passwordVisible ? 'Hide password' : 'Show password'"
+                [attr.aria-pressed]="passwordVisible"
                 (click)="passwordVisible = !passwordVisible"
               >
                 <i
@@ -233,6 +238,9 @@
               <button
                 type="button"
                 class="toggle-pw"
+                [attr.aria-label]="confirmPasswordVisible ? 'Hide password' : 'Show password'"
+                [attr.title]="confirmPasswordVisible ? 'Hide password' : 'Show password'"
+                [attr.aria-pressed]="confirmPasswordVisible"
                 (click)="confirmPasswordVisible = !confirmPasswordVisible"
               >
                 <i
