@@ -1,423 +1,163 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { MatSnackBar } from '@angular/material/snack-bar';
-import { jwtDecode } from 'jwt-decode';
+import { timeout } from 'rxjs';
+import { Store } from '../../interfaces/stores/store';
+import { GetLoginFromTokenService } from '../../services/auth.service';
+import { StoreService } from '../../services/stores/store_service';
 
-export interface Order {
-  order_id: number;
-  order_no: string;
-  date: string;
-  status: 'delivered' | 'processing' | 'pending' | 'shipped' | 'cancelled';
-  amount: number;
-  items: number;
-}
-
-export interface Notification {
-  id: number;
-  message: string;
-  date: string;
-  read: boolean;
-  type: 'order' | 'payment' | 'shipment' | 'general';
-}
-
-export interface ProductCategory {
-  id: number;
+interface StoreTypeSummary {
   name: string;
   icon: string;
   count: number;
 }
 
-export interface RecentProduct {
-  id: number;
-  name: string;
-  category: string;
-  price: number;
-  image: string;
-}
 @Component({
   selector: 'app-landingpage',
-  imports: [CommonModule, FormsModule],
+  standalone: true,
+  imports: [CommonModule],
   templateUrl: './landingpage.html',
   styleUrl: './landingpage.css',
 })
-export class Landingpage {
-   // User Data
-  userData: any = {};
-  
-  // Summary Stats
-  totalOrders: number = 25;
-  ordersInTransit: number = 4;
-  deliveredOrders: number = 20;
-  pendingOrders: number = 1;
-  outstandingAmount: number = 12450;
-  notificationsCount: number = 5;
-  
-  // Orders
-  recentOrders: Order[] = [];
-  
-  // Notifications
-  notifications: Notification[] = [];
-  unreadNotifications: number = 0;
-  
-  // Categories
-  categories: ProductCategory[] = [];
-  
-  // Recent Products
-  recentProducts: RecentProduct[] = [];
-  
-  // Account Summary
-  accountSummary = {
-    customerName: 'Harish',
-    customerId: 'CUS00015',
-    registeredSince: '2024',
-    customerType: 'Premium',
-    creditLimit: 500000,
-    availableCredit: 375000
+export class Landingpage implements OnInit {
+  userData = {
+    name: '',
+    role: '',
+    employeeCode: '',
   };
-  
-  // Warehouse Info
-  warehouseInfo = {
-    name: 'Hyderabad Central Warehouse',
-    stockStatus: 'Available',
-    dispatchDate: 'Today'
-  };
-  
-  // Quick Actions
+
+  stores: Store[] = [];
+  storeTypes: StoreTypeSummary[] = [];
+  isLoading = false;
+  loadError = '';
+
+  totalStores = 0;
+  activeStores = 0;
+  inactiveStores = 0;
+  onlineStores = 0;
+  deliveryStores = 0;
+  pickupStores = 0;
+  visibleStores = 0;
+  autoAcceptStores = 0;
+  gstStores = 0;
+
+  get cityCount(): number {
+    return new Set(this.stores.map((store) => store.city?.trim()).filter(Boolean)).size;
+  }
+
+  get stateCount(): number {
+    return new Set(this.stores.map((store) => store.state?.trim()).filter(Boolean)).size;
+  }
+
   quickActions = [
-    { label: 'Place New Order', icon: 'add_shopping_cart', route: '/orders/create', color: '#3b82f6' },
-    { label: 'My Orders', icon: 'inventory_2', route: '/orders', color: '#22c55e' },
-    { label: 'Payments', icon: 'payment', route: '/payments', color: '#f59e0b' },
-    { label: 'Invoices', icon: 'receipt', route: '/invoices', color: '#8b5cf6' },
-    { label: 'Download Statements', icon: 'file_download', route: '/statements', color: '#ec4899' },
-    { label: 'Contact Support', icon: 'support_agent', route: '/support', color: '#06b6d4' },
-    { label: 'My Profile', icon: 'person', route: '/profile', color: '#64748b' }
+    { label: 'Stores', icon: 'storefront', route: '/stores', color: '#3b82f6' },
+    { label: 'Products', icon: 'inventory_2', route: '/products', color: '#22c55e' },
+    { label: 'Warehouses', icon: 'warehouse', route: '/warehouse', color: '#f59e0b' },
+    { label: 'Onboarding', icon: 'how_to_reg', route: '/onboarding', color: '#8b5cf6' },
   ];
-  
-  // Shipment Tracking
-  trackOrderNumber: string = '';
-  
-  // Payment Summary
-  paymentSummary = {
-    outstandingBalance: 12450,
-    lastPayment: 35000,
-    nextDueDate: '2026-08-15'
-  };
 
   constructor(
     private router: Router,
-    private snackBar: MatSnackBar
+    private storeService: StoreService,
+    private authService: GetLoginFromTokenService,
   ) {}
 
   ngOnInit(): void {
     this.loadUserData();
-    this.loadRecentOrders();
-    this.loadNotifications();
-    this.loadCategories();
-    this.loadRecentProducts();
+    this.loadStores();
   }
 
-  /**
-   * Load user data from token
-   */
-  loadUserData(): void {
-    const token = localStorage.getItem('token');
-    if (token) {
-      try {
-        const decoded = this.decodeToken(token);
-        this.userData = {
-          name: decoded.firstname || 'Customer',
-          email: decoded.username || '',
-          customerId: decoded.customer_id || 'CUS00015',
-          role: decoded.role || 'Customer',
-          registeredSince: '2024',
-          customerType: 'Premium'
-        };
-        this.accountSummary.customerName = decoded.firstname || 'Customer';
-        this.accountSummary.customerId = decoded.customer_id || 'CUS00015';
-      } catch (error) {
-        console.error('Error decoding token:', error);
-      }
-    }
-  }
+  private loadUserData(): void {
+    const user = this.authService.currentUser();
+    if (!user) return;
 
-  /**
-   * Decode JWT token
-   */
-  private decodeToken(token: string): any {
-    try {
-      const parts = token.split('.');
-      if (parts.length !== 3) {
-        throw new Error('Invalid token format');
-      }
-      const payload = parts[1];
-      const decoded = atob(payload);
-      return JSON.parse(decoded);
-    } catch (error) {
-      console.error('Error decoding token:', error);
-      return null;
-    }
-  }
-
-  /**
-   * Load recent orders
-   */
-  loadRecentOrders(): void {
-    this.recentOrders = [
-      {
-        order_id: 1001,
-        order_no: 'ORD-1001',
-        date: '2026-07-31',
-        status: 'delivered',
-        amount: 15000,
-        items: 3
-      },
-      {
-        order_id: 1002,
-        order_no: 'ORD-1002',
-        date: '2026-07-30',
-        status: 'processing',
-        amount: 8200,
-        items: 2
-      },
-      {
-        order_id: 1003,
-        order_no: 'ORD-1003',
-        date: '2026-07-28',
-        status: 'pending',
-        amount: 3500,
-        items: 1
-      },
-      {
-        order_id: 1004,
-        order_no: 'ORD-1004',
-        date: '2026-07-25',
-        status: 'shipped',
-        amount: 25000,
-        items: 5
-      },
-      {
-        order_id: 1005,
-        order_no: 'ORD-1005',
-        date: '2026-07-22',
-        status: 'delivered',
-        amount: 12000,
-        items: 4
-      }
-    ];
-  }
-
-  /**
-   * Load notifications
-   */
-  loadNotifications(): void {
-    this.notifications = [
-      {
-        id: 1,
-        message: 'Your order ORD-1002 has been shipped.',
-        date: '2026-07-31T10:30:00',
-        read: false,
-        type: 'shipment'
-      },
-      {
-        id: 2,
-        message: 'Invoice INV-1254 is ready for download.',
-        date: '2026-07-31T09:15:00',
-        read: false,
-        type: 'general'
-      },
-      {
-        id: 3,
-        message: 'Payment of ₹15,000 received for order ORD-1001.',
-        date: '2026-07-30T16:45:00',
-        read: false,
-        type: 'payment'
-      },
-      {
-        id: 4,
-        message: 'Warehouse has dispatched your shipment.',
-        date: '2026-07-30T14:20:00',
-        read: true,
-        type: 'shipment'
-      },
-      {
-        id: 5,
-        message: 'New product catalog available for Q3 2026.',
-        date: '2026-07-29T11:00:00',
-        read: true,
-        type: 'general'
-      }
-    ];
-    this.unreadNotifications = this.notifications.filter(n => !n.read).length;
-  }
-
-  /**
-   * Load categories
-   */
-  loadCategories(): void {
-    this.categories = [
-      { id: 1, name: 'Electrical', icon: 'bolt', count: 45 },
-      { id: 2, name: 'Hardware', icon: 'handyman', count: 32 },
-      { id: 3, name: 'Gas Equipment', icon: 'propane_tank', count: 18 },
-      { id: 4, name: 'Industrial Tools', icon: 'build', count: 27 },
-      { id: 5, name: 'Safety Equipment', icon: 'safety_check', count: 15 },
-      { id: 6, name: 'Accessories', icon: 'extension', count: 23 }
-    ];
-  }
-
-  /**
-   * Load recently viewed products
-   */
-  loadRecentProducts(): void {
-    this.recentProducts = [
-      {
-        id: 1,
-        name: 'Industrial Valve',
-        category: 'Hardware',
-        price: 2500,
-        image: ''
-      },
-      {
-        id: 2,
-        name: 'Gas Meter',
-        category: 'Gas Equipment',
-        price: 4500,
-        image: ''
-      },
-      {
-        id: 3,
-        name: 'Copper Pipe',
-        category: 'Hardware',
-        price: 850,
-        image: ''
-      },
-      {
-        id: 4,
-        name: 'Pressure Regulator',
-        category: 'Gas Equipment',
-        price: 3200,
-        image: ''
-      }
-    ];
-  }
-
-  /**
-   * Get status badge class
-   */
-  getStatusClass(status: string): string {
-    const classes: { [key: string]: string } = {
-      'delivered': 'status-delivered',
-      'processing': 'status-processing',
-      'pending': 'status-pending',
-      'shipped': 'status-shipped',
-      'cancelled': 'status-cancelled'
+    this.userData = {
+      name: [user.firstname, user.lastname].filter(Boolean).join(' ') || user.username,
+      role: user.role_name || 'User',
+      employeeCode: user.employee_code || String(user.userid),
     };
-    return classes[status] || 'status-pending';
   }
 
-  /**
-   * Get status label
-   */
-  getStatusLabel(status: string): string {
-    return status.charAt(0).toUpperCase() + status.slice(1);
-  }
+  private loadStores(): void {
+    const userId = this.authService.currentUser()?.userid;
+    if (!userId) {
+      this.loadError = 'Please sign in again to load your store details.';
+      return;
+    }
 
-  /**
-   * Get order status icon
-   */
-  getStatusIcon(status: string): string {
-    const icons: { [key: string]: string } = {
-      'delivered': 'check_circle',
-      'processing': 'hourglass_empty',
-      'pending': 'pending',
-      'shipped': 'local_shipping',
-      'cancelled': 'cancel'
-    };
-    return icons[status] || 'pending';
-  }
+    this.isLoading = true;
+    this.loadError = '';
+    this.storeService.getStoreDetails(userId).pipe(timeout({ first: 15000 })).subscribe({
+      next: (response: any) => {
+        if (!response?.status) {
+          this.loadError = response?.message || 'Unable to load store details.';
+          this.isLoading = false;
+          return;
+        }
 
-  /**
-   * Format date
-   */
-  formatDate(date: string): string {
-    return new Date(date).toLocaleDateString('en-IN', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric'
+        const rows = Array.isArray(response.data)
+          ? response.data
+          : Array.isArray(response.data?.data)
+            ? response.data.data
+            : [];
+        this.stores = rows.filter((store: Store) => !this.toBoolean(store.is_deleted));
+        this.updateStoreSummary();
+        this.isLoading = false;
+      },
+      error: (error) => {
+        console.error('Unable to load dashboard stores', error);
+        this.loadError = error?.name === 'TimeoutError'
+          ? 'The store request timed out. Check that the API is running and try again.'
+          : error?.error?.detail || 'Unable to load store details.';
+        this.isLoading = false;
+      },
     });
   }
 
-  /**
-   * Format currency
-   */
-  formatCurrency(amount: number): string {
-    return '₹' + amount.toLocaleString('en-IN');
+  private updateStoreSummary(): void {
+    this.totalStores = this.stores.length;
+    this.activeStores = this.stores.filter((store) => this.isStoreActive(store)).length;
+    this.inactiveStores = this.totalStores - this.activeStores;
+    this.onlineStores = this.stores.filter((store) => this.toBoolean(store.accept_online_orders)).length;
+    this.deliveryStores = this.stores.filter((store) => this.toBoolean(store.delivery_available)).length;
+    this.pickupStores = this.stores.filter((store) => this.toBoolean(store.pickup_available)).length;
+    this.visibleStores = this.stores.filter((store) => this.toBoolean(store.visible_to_customers)).length;
+    this.autoAcceptStores = this.stores.filter((store) => this.toBoolean(store.auto_accept_orders)).length;
+    this.gstStores = this.stores.filter((store) => this.toBoolean(store.gst_enabled)).length;
+
+    const typeCounts = new Map<string, number>();
+    this.stores.forEach((store) => {
+      const type = store.store_type?.trim() || 'Unspecified';
+      typeCounts.set(type, (typeCounts.get(type) || 0) + 1);
+    });
+    this.storeTypes = Array.from(typeCounts.entries()).map(([name, count], index) => ({
+      name,
+      count,
+      icon: this.getStoreTypeIcon(name, index),
+    }));
   }
 
-  /**
-   * Track shipment
-   */
-  trackShipment(): void {
-    if (!this.trackOrderNumber) {
-      this.snackBar.open('Please enter an order number', 'Close', { duration: 3000 });
-      return;
-    }
-    this.snackBar.open(`Tracking order: ${this.trackOrderNumber}`, 'Close', { duration: 3000 });
+  isStoreActive(store: Store): boolean {
+    return this.toBoolean(store.is_active);
   }
 
-  /**
-   * Navigate to quick action
-   */
-  navigateTo(route: string): void {
-    this.router.navigate([route]);
+  private toBoolean(value: unknown): boolean {
+    if (typeof value === 'boolean') return value;
+    if (typeof value === 'number') return value !== 0;
+    return ['true', '1', 'yes', 'y', 'active'].includes(String(value ?? '').trim().toLowerCase());
   }
 
-  /**
-   * View order details
-   */
-  viewOrder(order: Order): void {
-    this.router.navigate(['/orders', order.order_id]);
+  private getStoreTypeIcon(type: string, index: number): string {
+    const value = type.toLowerCase();
+    if (value.includes('super') || value.includes('market') || value.includes('retail')) return 'storefront';
+    if (value.includes('grocery') || value.includes('food')) return 'shopping_basket';
+    if (value.includes('pharmacy') || value.includes('medical')) return 'medical_services';
+    if (value.includes('warehouse') || value.includes('distribution')) return 'warehouse';
+    if (value.includes('electronics')) return 'devices';
+    const icons = ['store', 'business', 'local_mall', 'domain'];
+    return icons[index % icons.length];
   }
 
-  /**
-   * Mark all notifications as read
-   */
-  markAllAsRead(): void {
-    this.notifications.forEach(n => n.read = true);
-    this.unreadNotifications = 0;
-    this.snackBar.open('All notifications marked as read', 'Close', { duration: 2000 });
-  }
-
-  /**
-   * Get notification icon
-   */
-  getNotificationIcon(type: string): string {
-    const icons: { [key: string]: string } = {
-      'order': 'shopping_bag',
-      'payment': 'payment',
-      'shipment': 'local_shipping',
-      'general': 'notifications'
-    };
-    return icons[type] || 'notifications';
-  }
-
-  /**
-   * Get notification color
-   */
-  getNotificationColor(type: string): string {
-    const colors: { [key: string]: string } = {
-      'order': '#3b82f6',
-      'payment': '#22c55e',
-      'shipment': '#f59e0b',
-      'general': '#8b5cf6'
-    };
-    return colors[type] || '#64748b';
-  }
-
-  /**
-   * Get greeting based on time
-   */
   getGreeting(): string {
     const hour = new Date().getHours();
     if (hour < 12) return 'Good Morning';
@@ -425,29 +165,53 @@ export class Landingpage {
     return 'Good Evening';
   }
 
-  /**
-   * Get current date
-   */
   getCurrentDate(): string {
     return new Date().toLocaleDateString('en-IN', {
       weekday: 'long',
       day: '2-digit',
       month: 'long',
-      year: 'numeric'
+      year: 'numeric',
     });
   }
 
-  /**
-   * Place new order
-   */
-  placeNewOrder(): void {
-    this.router.navigate(['/orders/create']);
+  getCurrentYear(): number {
+    return new Date().getFullYear();
   }
 
-  /**
-   * Make payment
-   */
-  makePayment(): void {
-    this.router.navigate(['/payments']);
+  formatLocation(store: Store): string {
+    return [store.city, store.state, store.pincode].filter(Boolean).join(', ') || 'Location not provided';
+  }
+
+  formatContact(store: Store): string {
+    const name = store.owner_name || store.contact_person;
+    const phone = store.owner_mobile || store.contact_number;
+    return [name, phone].filter(Boolean).join(' · ') || store.email || store.owner_email || 'Contact not provided';
+  }
+
+  getStoreStatusClass(store: Store): string {
+    return this.isStoreActive(store) ? 'status-delivered' : 'status-cancelled';
+  }
+
+  getStoreServiceSummary(store: Store): string {
+    const services = [
+      store.accept_online_orders ? 'Online orders' : '',
+      store.delivery_available ? 'Delivery' : '',
+      store.pickup_available ? 'Pickup' : '',
+    ].filter(Boolean);
+    return services.join(' · ') || 'No customer services enabled';
+  }
+
+  getStoreDate(store: Store): string {
+    return store.created_date ? this.formatDate(store.created_date) : 'Date unavailable';
+  }
+
+  formatDate(date: string): string {
+    const value = new Date(date);
+    if (Number.isNaN(value.getTime())) return 'Date unavailable';
+    return value.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  }
+
+  navigateTo(route: string): void {
+    this.router.navigate([route]);
   }
 }
