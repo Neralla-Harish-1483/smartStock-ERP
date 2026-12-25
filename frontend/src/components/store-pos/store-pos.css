@@ -664,3 +664,16 @@ button:disabled {
   .pos-heading { border-radius: 15px; }
   .bill-panel { border-radius: 16px; }
 }
+
+/* Shared store action color */
+:host { --store-action: #087c4f; --store-action-hover: #066a43; --store-action-soft: #e8f7ee; }
+.pos-links a { border-color: var(--store-action); background: var(--store-action); color: #fff; }
+.pos-links a:hover { border-color: var(--store-action-hover); background: var(--store-action-hover); color: #fff; }
+.category-tabs button.active, .quantity-control button, .payment-methods button.selected { border-color: var(--store-action); background: var(--store-action); color: #fff; }
+.category-tabs button.active:hover, .quantity-control button:hover:not(:disabled), .payment-methods button.selected:hover { border-color: var(--store-action-hover); background: var(--store-action-hover); color: #fff; }
+.pos-add-icon, .clear-bill, .receipt-banner button { color: var(--store-action); }
+.clear-bill { border-color: var(--store-action); background: transparent; }
+.clear-bill:hover:not(:disabled) { border-color: var(--store-action-hover); background: rgba(8, 124, 79, .12); color: #fff; }
+.charge-button, .charge-button:hover:not(:disabled) { border-color: var(--store-action); background: var(--store-action); color: #fff; }
+.charge-button:hover:not(:disabled) { background: var(--store-action-hover); }
+.charge-button:disabled { border-color: #6d8a76; background: #6d8a76; color: #fff; }

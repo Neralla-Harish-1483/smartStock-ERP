@@ -199,3 +199,13 @@ button:disabled { cursor: not-allowed; opacity: .6; }
   .order-action-buttons button { white-space: normal; }
   .customer-order-detail-card > footer { align-items: flex-start; flex-direction: column; }
 }
+
+/* Shared store action color */
+:host { --store-action: #087c4f; --store-action-hover: #066a43; --store-action-soft: #e8f7ee; }
+.primary-button, .small-button, .order-actions button, .order-actions .cash-action, .order-actions .upi-action, .order-actions .cancel, .order-actions .view-order, .order-action-buttons .danger-button, .catalog-form-actions .primary-button { border-color: var(--store-action); background: var(--store-action); color: #fff; }
+.primary-button:hover:not(:disabled), .small-button:hover:not(:disabled), .order-actions button:hover:not(:disabled), .order-action-buttons .danger-button:hover:not(:disabled), .catalog-form-actions .primary-button:hover:not(:disabled) { border-color: var(--store-action-hover); background: var(--store-action-hover); color: #fff; }
+.secondary-button, .catalog-form-actions .secondary-button { border-color: var(--store-action); background: #fff; color: var(--store-action); }
+.secondary-button:hover:not(:disabled), .catalog-form-actions .secondary-button:hover:not(:disabled) { border-color: var(--store-action-hover); background: var(--store-action-soft); color: var(--store-action-hover); }
+.period-tabs button.active { background: var(--store-action); color: #fff; }
+.danger-button, .back-button, .action-icon { border-color: var(--store-action) !important; background: var(--store-action) !important; color: #fff !important; }
+.back-button:hover, .action-icon:hover { border-color: var(--store-action-hover) !important; background: var(--store-action-hover) !important; color: #fff !important; }
