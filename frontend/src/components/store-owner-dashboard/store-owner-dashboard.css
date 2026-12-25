@@ -679,6 +679,15 @@ td:first-child small {
   }
 }
 
+/* Shared store action color */
+:host { --store-action: #087c4f; --store-action-hover: #066a43; --store-action-soft: #e8f7ee; }
+.button-primary, .period-tabs button.active, .order-actions button, .order-actions button.cancel { border-color: var(--store-action); background: var(--store-action); color: #fff; }
+.button-primary:hover, .period-tabs button.active:hover, .order-actions button:hover:not(:disabled), .order-actions button.cancel:hover:not(:disabled) { border-color: var(--store-action-hover); background: var(--store-action-hover); color: #fff; }
+.button-secondary { border-color: var(--store-action); color: var(--store-action); }
+.button-secondary:hover { border-color: var(--store-action-hover); background: var(--store-action-soft); color: var(--store-action-hover); }
+.page-header h1 .material-icons { color: var(--store-action); }
+.order-actions button { box-shadow: none; }
+
 @media (max-width: 520px) {
   .metric-grid {
     grid-template-columns: minmax(0, 1fr);

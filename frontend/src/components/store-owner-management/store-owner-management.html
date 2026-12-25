@@ -278,14 +278,20 @@
                       <p class="muted" *ngIf="customerOrdersLoading">Loading customer orders...</p>
                       <p class="error-banner" *ngIf="customerOrdersError" role="alert">{{ customerOrdersError }}</p>
                       <p class="muted" *ngIf="!customerOrdersLoading && !customerOrdersError && !customerOrders.length">No orders found for this customer.</p>
-                      <article class="customer-order-detail-card" *ngFor="let order of customerOrders">
-                        <div class="customer-order-detail-heading">
-                          <div><strong>{{ order.order_number }}</strong><small>{{ order.created_date | date:'medium' }}</small></div>
-                          <span class="status" [class.pending]="order.status === 'NEW'">{{ order.status }}</span>
-                        </div>
-                        <div class="customer-order-detail-items"><span *ngFor="let item of order.items">{{ item.product_name }} x {{ item.quantity }}</span></div>
-                        <footer><span>{{ order.payment_method }} / {{ order.payment_status }} / {{ order.fulfillment_type }}</span><strong>&#8377;{{ formatPrice(order.total_amount) }}</strong></footer>
-                      </article>
+                      <div class="customer-orders-table-wrap" *ngIf="!customerOrdersLoading && !customerOrdersError && customerOrders.length">
+                        <table class="customer-orders-table">
+                          <thead><tr><th>Order</th><th>Products</th><th>Status</th><th>Quantity</th><th>Total bill</th></tr></thead>
+                          <tbody>
+                            <tr *ngFor="let order of customerOrders">
+                              <td><strong>{{ order.order_number }}</strong><small>{{ order.created_date | date:'medium' }}</small></td>
+                              <td><div class="customer-order-products"><span *ngFor="let item of order.items"><strong>{{ item.product_name }}</strong><small>Qty {{ item.quantity }}</small></span></div></td>
+                              <td><span class="status" [class.pending]="order.status === 'NEW'" [class.cancelled]="order.status === 'CANCELLED'">{{ order.status }}</span></td>
+                              <td>{{ customerOrderQuantity(order) }}</td>
+                              <td class="customer-order-total">&#8377;{{ formatPrice(order.total_amount) }}</td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
                     </section>
                   </td>
                 </tr>

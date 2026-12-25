@@ -181,21 +181,37 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 .customer-order-count button .material-icons { font-size: 16px; }
 .customer-orders-cell { padding: 0 !important; white-space: normal; background: #f7faf7; }
 .customer-orders-detail { display: grid; gap: 11px; padding: 16px; }
-.customer-orders-detail > header, .customer-order-detail-heading, .customer-order-detail-card > footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.customer-orders-detail > header > div, .customer-order-detail-heading > div { display: grid; gap: 3px; }
+.customer-orders-detail > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.customer-orders-detail > header > div { display: grid; gap: 3px; }
 .customer-orders-detail small, .customer-orders-detail > header > span { color: #77857b; font-size: 11px; }
-.customer-order-detail-card { display: grid; gap: 11px; padding: 13px; border: 1px solid #e4ebe5; border-radius: 12px; background: #fff; }
-.customer-order-detail-heading > div > strong { overflow-wrap: anywhere; color: #263b2d; font-size: 12px; }
-.customer-order-detail-heading .status { flex: 0 0 auto; }
-.customer-order-detail-items { display: flex; flex-wrap: wrap; gap: 6px; }
-.customer-order-detail-items > span { padding: 5px 8px; border-radius: 7px; background: #f1f5f1; color: #4f6053; font-size: 11px; }
-.customer-order-detail-card > footer { padding-top: 9px; border-top: 1px solid #edf1ed; color: #68766b; font-size: 11px; }
-.customer-order-detail-card > footer > strong { flex: 0 0 auto; color: #1f5133; font-size: 13px; }
+.customer-orders-table-wrap { overflow-x: auto; border: 1px solid #e4ebe5; border-radius: 11px; background: #fff; }
+.customer-orders-table { min-width: 650px; }
+.customer-orders-table th { padding: 11px 12px; background: #f3f7f3; color: #647368; }
+.customer-orders-table td { padding: 12px; vertical-align: top; white-space: normal; }
+.customer-orders-table td:first-child { min-width: 150px; }
+.customer-orders-table td:first-child > strong, .customer-orders-table td:first-child > small { display: block; }
+.customer-orders-table td:first-child > strong { color: #284331; font-size: 11px; }
+.customer-orders-table td:first-child > small { margin-top: 4px; color: #849087; font-size: 10px; }
+.customer-order-products { display: grid; gap: 6px; min-width: 140px; }
+.customer-order-products > span { display: grid; gap: 2px; color: #3b4f40; font-size: 11px; line-height: 1.35; }
+.customer-order-products > span > strong { font-size: 11px; font-weight: 650; }
+.customer-order-products > span > small { color: #819087; font-size: 10px; }
+.customer-orders-table .customer-order-total { color: #205c38; font-weight: 750; white-space: nowrap; }
+.customer-orders-table .status.cancelled { background: #fff0ee; color: #a34036; }
 
 @media (max-width: 520px) {
   .order-action-backdrop { align-items: end; padding: 0; }
   .order-action-dialog { width: 100%; padding: 25px 20px calc(20px + env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; }
   .order-action-buttons { display: grid; grid-template-columns: 1fr 1fr; }
   .order-action-buttons button { white-space: normal; }
-  .customer-order-detail-card > footer { align-items: flex-start; flex-direction: column; }
 }
+
+/* Shared store action color */
+:host { --store-action: #087c4f; --store-action-hover: #066a43; --store-action-soft: #e8f7ee; }
+.primary-button, .small-button, .order-actions button, .order-actions .cash-action, .order-actions .upi-action, .order-actions .cancel, .order-actions .view-order, .order-action-buttons .danger-button, .catalog-form-actions .primary-button { border-color: var(--store-action); background: var(--store-action); color: #fff; }
+.primary-button:hover:not(:disabled), .small-button:hover:not(:disabled), .order-actions button:hover:not(:disabled), .order-action-buttons .danger-button:hover:not(:disabled), .catalog-form-actions .primary-button:hover:not(:disabled) { border-color: var(--store-action-hover); background: var(--store-action-hover); color: #fff; }
+.secondary-button, .catalog-form-actions .secondary-button { border-color: var(--store-action); background: #fff; color: var(--store-action); }
+.secondary-button:hover:not(:disabled), .catalog-form-actions .secondary-button:hover:not(:disabled) { border-color: var(--store-action-hover); background: var(--store-action-soft); color: var(--store-action-hover); }
+.period-tabs button.active { background: var(--store-action); color: #fff; }
+.danger-button, .back-button, .action-icon { border-color: var(--store-action) !important; background: var(--store-action) !important; color: #fff !important; }
+.back-button:hover, .action-icon:hover { border-color: var(--store-action-hover) !important; background: var(--store-action-hover) !important; color: #fff !important; }

@@ -580,6 +580,10 @@ export class StoreOwnerManagement implements OnInit {
     });
   }
 
+  customerOrderQuantity(order: CustomerStoreOrder): number {
+    return order.items.reduce((quantity, item) => quantity + item.quantity, 0);
+  }
+
   updateOrder(order: StoreOrderSummary, status: 'COMPLETED' | 'CANCELLED', method?: 'CASH' | 'UPI'): void {
     this.orderActionError = '';
     this.pendingOrderAction = { order, status, method };
