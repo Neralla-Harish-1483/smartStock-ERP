@@ -125,6 +125,12 @@ export interface CustomerStoreOrder {
   }>;
 }
 
+export interface CatalogImportResult {
+  imported: number;
+  total_rows: number;
+  errors: Array<{ row: number; detail: string }>;
+}
+
 export interface StoreCustomerSummary {
   customer_name: string;
   customer_mobile: string;
@@ -246,6 +252,23 @@ export class StorefrontService {
     );
   }
 
+  importStoreProducts(storeCode: string, file: File) {
+    const body = new FormData();
+    body.append('file', file);
+    return this.http.post<{ data: CatalogImportResult }>(
+      `${this.api.api}/stores/${encodeURIComponent(storeCode)}/products/import`,
+      body,
+      { headers: this.authHeaders() },
+    );
+  }
+
+  getStoreProductImportTemplate(storeCode: string) {
+    return this.http.get(
+      `${this.api.api}/stores/${encodeURIComponent(storeCode)}/products/import-template`,
+      { headers: this.authHeaders(), responseType: 'blob' },
+    );
+  }
+
   updateStoreProduct(
     storeCode: string,
     productId: number,
@@ -273,6 +296,23 @@ export class StorefrontService {
       `${this.api.api}/stores/${encodeURIComponent(storeCode)}/categories`,
       payload,
       { headers: this.authHeaders() },
+    );
+  }
+
+  importStoreCategories(storeCode: string, file: File) {
+    const body = new FormData();
+    body.append('file', file);
+    return this.http.post<{ data: CatalogImportResult }>(
+      `${this.api.api}/stores/${encodeURIComponent(storeCode)}/categories/import`,
+      body,
+      { headers: this.authHeaders() },
+    );
+  }
+
+  getStoreCategoryImportTemplate(storeCode: string) {
+    return this.http.get(
+      `${this.api.api}/stores/${encodeURIComponent(storeCode)}/categories/import-template`,
+      { headers: this.authHeaders(), responseType: 'blob' },
     );
   }
 

@@ -1,5 +1,7 @@
-﻿from jose import JWTError, jwt
-from fastapi import APIRouter, Depends, HTTPException, Query
+﻿from io import BytesIO
+from jose import JWTError, jwt
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
@@ -28,6 +30,9 @@ from app.services.store_orders_service import (
     get_owner_customers,
     get_owner_customer_orders,
     get_owner_order_details,
+    build_catalog_import_template,
+    import_owner_categories,
+    import_owner_products,
     get_owner_inventory,
     get_owner_orders,
     get_owner_reports,
@@ -214,6 +219,33 @@ def create_store_product(
     return create_owner_product(store, request, user, db)
 
 
+@router.get("/stores/{store_code}/products/import-template")
+def download_store_product_import_template(
+    store_code: str,
+    user: TUsers = Depends(get_authenticated_user),
+    db: Session = Depends(get_db),
+):
+    get_owner_store(store_code, user, db)
+    return StreamingResponse(
+        BytesIO(build_catalog_import_template("products")),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="store_products_template.xlsx"'},
+    )
+
+
+@router.post("/stores/{store_code}/products/import")
+def import_store_products_excel(
+    store_code: str,
+    file: UploadFile = File(...),
+    user: TUsers = Depends(get_authenticated_user),
+    db: Session = Depends(get_db),
+):
+    if not (file.filename or "").lower().endswith(".xlsx"):
+        raise HTTPException(status_code=400, detail="Choose an .xlsx Excel file.")
+    store = get_owner_store(store_code, user, db)
+    return {"data": import_owner_products(store, file.file.read(10 * 1024 * 1024 + 1), user, db)}
+
+
 @router.put("/stores/{store_code}/products/{product_id}")
 def update_store_product(
     store_code: str,
@@ -248,6 +280,33 @@ def create_store_category(
 ):
     store = get_owner_store(store_code, user, db)
     return create_owner_category(store, request, user, db)
+
+
+@router.get("/stores/{store_code}/categories/import-template")
+def download_store_category_import_template(
+    store_code: str,
+    user: TUsers = Depends(get_authenticated_user),
+    db: Session = Depends(get_db),
+):
+    get_owner_store(store_code, user, db)
+    return StreamingResponse(
+        BytesIO(build_catalog_import_template("categories")),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="store_categories_template.xlsx"'},
+    )
+
+
+@router.post("/stores/{store_code}/categories/import")
+def import_store_categories_excel(
+    store_code: str,
+    file: UploadFile = File(...),
+    user: TUsers = Depends(get_authenticated_user),
+    db: Session = Depends(get_db),
+):
+    if not (file.filename or "").lower().endswith(".xlsx"):
+        raise HTTPException(status_code=400, detail="Choose an .xlsx Excel file.")
+    store = get_owner_store(store_code, user, db)
+    return {"data": import_owner_categories(store, file.file.read(10 * 1024 * 1024 + 1), user, db)}
 
 
 @router.put("/stores/{store_code}/categories/{category_id}")

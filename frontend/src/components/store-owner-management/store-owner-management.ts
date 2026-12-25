@@ -4,11 +4,13 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { firstValueFrom } from 'rxjs';
 import { jwtDecode } from 'jwt-decode';
 import * as QRCode from 'qrcode';
 import { CurrentUser } from '../../interfaces/currentUser';
 import {
   CustomerStoreOrder,
+  CatalogImportResult,
   StoreCustomerSummary,
   StoreInventoryProduct,
   StoreOrderSummary,
@@ -98,6 +100,7 @@ export class StoreOwnerManagement implements OnInit {
   categoryDraft: CategoryDraft = this.emptyCategoryDraft();
   saveAndAddAnotherCategory = false;
   selectedCategory: StorefrontCatalog['categories'][number] | null = null;
+  catalogImporting = false;
 
   constructor(
     route: ActivatedRoute,
@@ -350,6 +353,77 @@ export class StoreOwnerManagement implements OnInit {
         this.changeDetector.markForCheck();
       },
     });
+  }
+
+  importProductsFromExcel(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (file) void this.importCatalogFile(file, 'products');
+  }
+
+  importCategoriesFromExcel(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (file) void this.importCatalogFile(file, 'categories');
+  }
+
+  private async importCatalogFile(file: File, kind: 'products' | 'categories'): Promise<void> {
+    if (this.catalogImporting) return;
+    this.catalogImporting = true;
+    this.errorMessage = '';
+    this.successMessage = '';
+    this.changeDetector.markForCheck();
+    try {
+      const response = kind === 'products'
+        ? await firstValueFrom(this.storefrontService.importStoreProducts(this.storeCode, file))
+        : await firstValueFrom(this.storefrontService.importStoreCategories(this.storeCode, file));
+      this.loadPage();
+      this.successMessage = `Imported ${response.data.imported} of ${response.data.total_rows} ${kind}.`;
+      this.errorMessage = this.formatImportErrors(response.data);
+    } catch (error) {
+      const requestError = error as { error?: { detail?: string } };
+      this.errorMessage = requestError.error?.detail || `Unable to import ${kind} from this Excel file.`;
+    } finally {
+      this.catalogImporting = false;
+      this.changeDetector.markForCheck();
+    }
+  }
+
+  downloadProductImportTemplate(): void {
+    this.downloadCatalogTemplate('products');
+  }
+
+  downloadCategoryImportTemplate(): void {
+    this.downloadCatalogTemplate('categories');
+  }
+
+  private downloadCatalogTemplate(kind: 'products' | 'categories'): void {
+    const request = kind === 'products'
+      ? this.storefrontService.getStoreProductImportTemplate(this.storeCode)
+      : this.storefrontService.getStoreCategoryImportTemplate(this.storeCode);
+    request.subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `store_${kind}_template.xlsx`;
+        link.click();
+        URL.revokeObjectURL(url);
+      },
+      error: (error) => {
+        this.errorMessage = error.error?.detail || `Unable to download the ${kind} template.`;
+        this.changeDetector.markForCheck();
+      },
+    });
+  }
+
+  private formatImportErrors(result: CatalogImportResult): string {
+    if (!result.errors.length) return '';
+    const messages = result.errors.slice(0, 12).map((error) => `Row ${error.row}: ${error.detail}`);
+    const remaining = result.errors.length - messages.length;
+    return `Some rows were skipped. ${messages.join(' | ')}${remaining > 0 ? ` | and ${remaining} more` : ''}`;
   }
 
   deleteProduct(product: StorefrontCatalog['products'][number]): void {
