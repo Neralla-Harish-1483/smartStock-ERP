@@ -1,133 +1,96 @@
-<!-- customer-dashboard.component.html -->
 <div class="dashboard-container">
-  <!-- Header / Welcome Banner -->
   <header class="welcome-banner">
     <div class="banner-content">
       <div class="greeting-section">
         <div class="greeting-text">
           <span class="greeting">{{ getGreeting() }} 👋</span>
-          <h1>Welcome Back, {{ userData.name || 'Customer' }}</h1>
+          <h1>Welcome Back, {{ userData.name || 'User' }}</h1>
           <p class="date">{{ getCurrentDate() }}</p>
         </div>
         <div class="customer-badge">
-          <span class="badge premium">{{ userData.customerType || 'Premium' }}</span>
-          <span class="badge id">ID: {{ userData.customerId || 'CUS00015' }}</span>
+          <span class="badge premium">{{ userData.role }}</span>
+          <span class="badge id">ID: {{ userData.employeeCode }}</span>
         </div>
       </div>
       <div class="banner-stats">
         <div class="banner-stat">
-          <span class="stat-label">Orders</span>
-          <span class="stat-value">{{ totalOrders }}</span>
+          <span class="stat-label">Stores</span>
+          <span class="stat-value">{{ totalStores }}</span>
         </div>
         <div class="banner-stat-divider"></div>
         <div class="banner-stat">
-          <span class="stat-label">Notifications</span>
-          <span class="stat-value">{{ unreadNotifications }}</span>
+          <span class="stat-label">Active stores</span>
+          <span class="stat-value">{{ activeStores }}</span>
         </div>
       </div>
     </div>
   </header>
 
-  <!-- Summary Cards -->
   <section class="summary-cards">
     <div class="summary-card">
-      <div class="card-icon" style="background: #ebf5ff; color: #3b82f6;">
-        <span class="material-icons">inventory_2</span>
-      </div>
-      <div class="card-content">
-        <span class="card-value">{{ totalOrders }}</span>
-        <span class="card-label">Total Orders</span>
-      </div>
+      <div class="card-icon" style="background: #ebf5ff; color: #3b82f6;"><span class="material-icons">storefront</span></div>
+      <div class="card-content"><span class="card-value">{{ totalStores }}</span><span class="card-label">Total Stores</span></div>
     </div>
     <div class="summary-card">
-      <div class="card-icon" style="background: #fef3c7; color: #f59e0b;">
-        <span class="material-icons">local_shipping</span>
-      </div>
-      <div class="card-content">
-        <span class="card-value">{{ ordersInTransit }}</span>
-        <span class="card-label">In Transit</span>
-      </div>
+      <div class="card-icon" style="background: #dcfce7; color: #22c55e;"><span class="material-icons">check_circle</span></div>
+      <div class="card-content"><span class="card-value">{{ activeStores }}</span><span class="card-label">Active Stores</span></div>
     </div>
     <div class="summary-card">
-      <div class="card-icon" style="background: #dcfce7; color: #22c55e;">
-        <span class="material-icons">check_circle</span>
-      </div>
-      <div class="card-content">
-        <span class="card-value">{{ deliveredOrders }}</span>
-        <span class="card-label">Delivered</span>
-      </div>
+      <div class="card-icon" style="background: #fee2e2; color: #ef4444;"><span class="material-icons">store</span></div>
+      <div class="card-content"><span class="card-value">{{ inactiveStores }}</span><span class="card-label">Inactive Stores</span></div>
     </div>
     <div class="summary-card">
-      <div class="card-icon" style="background: #fee2e2; color: #ef4444;">
-        <span class="material-icons">pending</span>
-      </div>
-      <div class="card-content">
-        <span class="card-value">{{ pendingOrders }}</span>
-        <span class="card-label">Pending</span>
-      </div>
+      <div class="card-icon" style="background: #fef3c7; color: #f59e0b;"><span class="material-icons">shopping_bag</span></div>
+      <div class="card-content"><span class="card-value">{{ onlineStores }}</span><span class="card-label">Online Orders</span></div>
     </div>
     <div class="summary-card">
-      <div class="card-icon" style="background: #fce7f3; color: #ec4899;">
-        <span class="material-icons">payments</span>
-      </div>
-      <div class="card-content">
-        <span class="card-value">{{ formatCurrency(outstandingAmount) }}</span>
-        <span class="card-label">Outstanding</span>
-      </div>
+      <div class="card-icon" style="background: #fce7f3; color: #ec4899;"><span class="material-icons">local_shipping</span></div>
+      <div class="card-content"><span class="card-value">{{ deliveryStores }}</span><span class="card-label">Delivery Available</span></div>
     </div>
     <div class="summary-card">
-      <div class="card-icon" style="background: #dbeafe; color: #2563eb;">
-        <span class="material-icons">notifications</span>
-      </div>
-      <div class="card-content">
-        <span class="card-value">{{ unreadNotifications }}</span>
-        <span class="card-label">Notifications</span>
-      </div>
+      <div class="card-icon" style="background: #dbeafe; color: #2563eb;"><span class="material-icons">store_mall_directory</span></div>
+      <div class="card-content"><span class="card-value">{{ pickupStores }}</span><span class="card-label">Pickup Available</span></div>
     </div>
   </section>
 
-  <!-- Two Column Layout -->
   <div class="dashboard-grid">
-    <!-- Left Column -->
     <div class="left-column">
-      <!-- Recent Orders -->
       <section class="dashboard-card orders-card">
         <div class="card-header">
-          <h2>
-            <span class="material-icons">history</span>
-            Recent Orders
-          </h2>
-          <button class="view-all-btn" (click)="navigateTo('/orders')">
-            View All <span class="material-icons">arrow_forward</span>
-          </button>
+          <h2><span class="material-icons">storefront</span>All Stores</h2>
+          <button class="view-all-btn" (click)="navigateTo('/stores')">Manage Stores <span class="material-icons">arrow_forward</span></button>
         </div>
         <div class="card-body">
           <div class="orders-table-wrapper">
             <table class="orders-table">
               <thead>
                 <tr>
-                  <th>Order No</th>
-                  <th>Date</th>
+                  <th>Store</th>
+                  <th>Code / Type</th>
+                  <th>Location</th>
+                  <th>Owner / Contact</th>
+                  <th>Services</th>
                   <th>Status</th>
-                  <th>Amount</th>
-                  <th>Action</th>
                 </tr>
               </thead>
               <tbody>
-                <tr *ngFor="let order of recentOrders">
-                  <td class="order-no">{{ order.order_no }}</td>
-                  <td class="order-date">{{ formatDate(order.date) }}</td>
+                <tr *ngIf="isLoading"><td colspan="6">Loading store details…</td></tr>
+                <tr *ngIf="!isLoading && loadError"><td colspan="6">{{ loadError }}</td></tr>
+                <tr *ngIf="!isLoading && !loadError && stores.length === 0"><td colspan="6">No stores are available for your account.</td></tr>
+                <tr *ngFor="let store of stores">
+                  <td class="order-no">{{ store.display_name || store.store_name }}</td>
                   <td>
-                    <span class="status-badge" [class]="getStatusClass(order.status)">
-                      <span class="material-icons status-icon">{{ getStatusIcon(order.status) }}</span>
-                      {{ getStatusLabel(order.status) }}
-                    </span>
+                    <strong>{{ store.store_code || 'Code unavailable' }}</strong>
+                    <div>{{ store.store_type || store.business_type || 'Type not provided' }}</div>
                   </td>
-                  <td class="order-amount">{{ formatCurrency(order.amount) }}</td>
+                  <td class="order-date">{{ formatLocation(store) }}</td>
+                  <td>{{ formatContact(store) }}</td>
+                  <td>{{ getStoreServiceSummary(store) }}</td>
                   <td>
-                    <button class="action-btn" (click)="viewOrder(order)">
-                      View <span class="material-icons">arrow_forward</span>
-                    </button>
+                    <span class="status-badge" [ngClass]="getStoreStatusClass(store)">
+                      <span class="material-icons status-icon">{{ store.is_active ? 'check_circle' : 'cancel' }}</span>
+                      {{ store.is_active ? 'Active' : 'Inactive' }}
+                    </span>
                   </td>
                 </tr>
               </tbody>
@@ -136,233 +99,121 @@
         </div>
       </section>
 
-      <!-- Quick Actions -->
       <section class="dashboard-card quick-actions-card">
-        <div class="card-header">
-          <h2>
-            <span class="material-icons">flash_on</span>
-            Quick Actions
-          </h2>
-        </div>
+        <div class="card-header"><h2><span class="material-icons">flash_on</span>Quick Actions</h2></div>
         <div class="card-body">
           <div class="quick-actions-grid">
-            <button *ngFor="let action of quickActions" class="quick-action-btn" 
-                    [style.background]="action.color" 
-                    (click)="navigateTo(action.route)">
-              <span class="material-icons">{{ action.icon }}</span>
-              <span class="action-label">{{ action.label }}</span>
+            <button *ngFor="let action of quickActions" class="quick-action-btn" [style.background]="action.color" (click)="navigateTo(action.route)">
+              <span class="material-icons">{{ action.icon }}</span><span class="action-label">{{ action.label }}</span>
             </button>
           </div>
         </div>
       </section>
 
-      <!-- Product Categories -->
       <section class="dashboard-card categories-card">
         <div class="card-header">
-          <h2>
-            <span class="material-icons">category</span>
-            Product Categories
-          </h2>
-          <button class="view-all-btn" (click)="navigateTo('/products')">
-            View All <span class="material-icons">arrow_forward</span>
-          </button>
+          <h2><span class="material-icons">category</span>Stores by Type</h2>
+          <button class="view-all-btn" (click)="navigateTo('/stores')">View Stores <span class="material-icons">arrow_forward</span></button>
         </div>
         <div class="card-body">
           <div class="categories-grid">
-            <div *ngFor="let category of categories" class="category-item" (click)="navigateTo('/products?category=' + category.id)">
-              <span class="category-icon">
-                <span class="material-icons">{{ category.icon }}</span>
-              </span>
-              <span class="category-name">{{ category.name }}</span>
-              <span class="category-count">{{ category.count }} products</span>
+            <div *ngFor="let type of storeTypes" class="category-item">
+              <span class="category-icon"><span class="material-icons">{{ type.icon }}</span></span>
+              <span class="category-name">{{ type.name }}</span>
+              <span class="category-count">{{ type.count }} stores</span>
             </div>
+            <div *ngIf="!isLoading && storeTypes.length === 0" class="empty-state">No store types to display.</div>
           </div>
         </div>
       </section>
     </div>
 
-    <!-- Right Column -->
     <div class="right-column">
-      <!-- Notifications -->
       <section class="dashboard-card notifications-card">
         <div class="card-header">
-          <h2>
-            <span class="material-icons">notifications_active</span>
-            Notifications
-          </h2>
-          <button class="view-all-btn" (click)="markAllAsRead()" *ngIf="unreadNotifications > 0">
-            Mark All Read
-          </button>
+          <h2><span class="material-icons">business</span>Store Directory</h2>
+          <button class="view-all-btn" (click)="navigateTo('/stores')">{{ totalStores }} stores</button>
         </div>
         <div class="card-body">
           <div class="notifications-list">
-            <div *ngIf="notifications.length === 0" class="empty-state">
-              <span class="material-icons">notifications_off</span>
-              <p>No notifications</p>
+            <div *ngIf="isLoading" class="empty-state"><p>Loading stores…</p></div>
+            <div *ngIf="!isLoading && stores.length === 0" class="empty-state">
+              <span class="material-icons">storefront</span><p>No stores found</p>
             </div>
-            <div *ngFor="let notification of notifications" class="notification-item" [class.unread]="!notification.read">
-              <div class="notification-icon" [style.background]="getNotificationColor(notification.type)">
-                <span class="material-icons">{{ getNotificationIcon(notification.type) }}</span>
+            <div *ngFor="let store of stores" class="notification-item" [class.unread]="store.is_active">
+              <div class="notification-icon" [style.background]="store.is_active ? '#22c55e' : '#94a3b8'">
+                <span class="material-icons">{{ store.is_active ? 'storefront' : 'store' }}</span>
               </div>
               <div class="notification-content">
-                <p>{{ notification.message }}</p>
-                <span class="notification-time">{{ notification.date | date:'short' }}</span>
+                <p>{{ store.display_name || store.store_name }}</p>
+                <span class="notification-time">{{ store.store_code }} · {{ store.city || 'Location unavailable' }} · {{ store.is_active ? 'Active' : 'Inactive' }}</span>
               </div>
-              <span class="unread-dot" *ngIf="!notification.read"></span>
+              <span class="unread-dot" *ngIf="store.is_active"></span>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- Shipment Tracking -->
       <section class="dashboard-card tracking-card">
-        <div class="card-header">
-          <h2>
-            <span class="material-icons">track_changes</span>
-            Track Shipment
-          </h2>
-        </div>
+        <div class="card-header"><h2><span class="material-icons">local_mall</span>Service Availability</h2></div>
         <div class="card-body">
-          <div class="tracking-form">
-            <div class="tracking-input-wrapper">
-              <span class="material-icons">search</span>
-              <input 
-                type="text" 
-                [(ngModel)]="trackOrderNumber" 
-                placeholder="Enter order number"
-                (keydown.enter)="trackShipment()"
-              >
-            </div>
-            <button class="track-btn" (click)="trackShipment()">
-              Track <span class="material-icons">arrow_forward</span>
-            </button>
-          </div>
           <div class="warehouse-info">
-            <div class="warehouse-item">
-              <span class="label">Warehouse</span>
-              <span class="value">{{ warehouseInfo.name }}</span>
-            </div>
-            <div class="warehouse-item">
-              <span class="label">Stock Status</span>
-              <span class="value status-available">{{ warehouseInfo.stockStatus }}</span>
-            </div>
-            <div class="warehouse-item">
-              <span class="label">Expected Dispatch</span>
-              <span class="value">{{ warehouseInfo.dispatchDate }}</span>
-            </div>
+            <div class="warehouse-item"><span class="label">Online ordering</span><span class="value">{{ onlineStores }} stores</span></div>
+            <div class="warehouse-item"><span class="label">Home delivery</span><span class="value status-available">{{ deliveryStores }} stores</span></div>
+            <div class="warehouse-item"><span class="label">Customer pickup</span><span class="value">{{ pickupStores }} stores</span></div>
           </div>
         </div>
       </section>
 
-      <!-- Account Summary -->
       <section class="dashboard-card account-card">
-        <div class="card-header">
-          <h2>
-            <span class="material-icons">account_circle</span>
-            Account Summary
-          </h2>
-        </div>
+        <div class="card-header"><h2><span class="material-icons">map</span>Store Footprint</h2></div>
         <div class="card-body">
           <div class="account-grid">
-            <div class="account-item">
-              <span class="label">Customer Name</span>
-              <span class="value">{{ accountSummary.customerName }}</span>
-            </div>
-            <div class="account-item">
-              <span class="label">Customer ID</span>
-              <span class="value">{{ accountSummary.customerId }}</span>
-            </div>
-            <div class="account-item">
-              <span class="label">Registered Since</span>
-              <span class="value">{{ accountSummary.registeredSince }}</span>
-            </div>
-            <div class="account-item">
-              <span class="label">Customer Type</span>
-              <span class="value premium">{{ accountSummary.customerType }}</span>
-            </div>
-            <div class="account-item">
-              <span class="label">Credit Limit</span>
-              <span class="value">{{ formatCurrency(accountSummary.creditLimit) }}</span>
-            </div>
-            <div class="account-item">
-              <span class="label">Available Credit</span>
-              <span class="value">{{ formatCurrency(accountSummary.availableCredit) }}</span>
-            </div>
+            <div class="account-item"><span class="label">Store types</span><span class="value">{{ storeTypes.length }}</span></div>
+            <div class="account-item"><span class="label">Cities</span><span class="value">{{ cityCount }}</span></div>
+            <div class="account-item"><span class="label">States</span><span class="value">{{ stateCount }}</span></div>
+            <div class="account-item"><span class="label">Customer-visible</span><span class="value">{{ visibleStores }}</span></div>
+            <div class="account-item"><span class="label">Auto-accept orders</span><span class="value">{{ autoAcceptStores }}</span></div>
+            <div class="account-item"><span class="label">GST enabled</span><span class="value">{{ gstStores }}</span></div>
           </div>
         </div>
       </section>
 
-      <!-- Payment Summary -->
       <section class="dashboard-card payment-card">
-        <div class="card-header">
-          <h2>
-            <span class="material-icons">payment</span>
-            Payment Summary
-          </h2>
-        </div>
+        <div class="card-header"><h2><span class="material-icons">insights</span>Store Status</h2></div>
         <div class="card-body">
           <div class="payment-grid">
-            <div class="payment-item">
-              <span class="label">Outstanding Balance</span>
-              <span class="value amount">{{ formatCurrency(paymentSummary.outstandingBalance) }}</span>
-            </div>
-            <div class="payment-item">
-              <span class="label">Last Payment</span>
-              <span class="value">{{ formatCurrency(paymentSummary.lastPayment) }}</span>
-            </div>
-            <div class="payment-item">
-              <span class="label">Next Due Date</span>
-              <span class="value">{{ paymentSummary.nextDueDate | date:'mediumDate' }}</span>
-            </div>
+            <div class="payment-item"><span class="label">Active</span><span class="value">{{ activeStores }}</span></div>
+            <div class="payment-item"><span class="label">Inactive</span><span class="value">{{ inactiveStores }}</span></div>
+            <div class="payment-item"><span class="label">Total</span><span class="value">{{ totalStores }}</span></div>
           </div>
-          <button class="make-payment-btn" (click)="makePayment()">
-            <span class="material-icons">payment</span> Make Payment
-          </button>
+          <button class="make-payment-btn" (click)="navigateTo('/stores')"><span class="material-icons">storefront</span>Open Store Management</button>
         </div>
       </section>
 
-      <!-- Support Section -->
       <section class="dashboard-card support-card">
-        <div class="card-header">
-          <h2>
-            <span class="material-icons">support_agent</span>
-            Need Help?
-          </h2>
-        </div>
+        <div class="card-header"><h2><span class="material-icons">tune</span>Management</h2></div>
         <div class="card-body">
           <div class="support-grid">
-            <button class="support-btn" (click)="navigateTo('/support')">
-              <span class="material-icons">phone</span>
-              <span>Call Support</span>
-            </button>
-            <button class="support-btn" (click)="navigateTo('/support/email')">
-              <span class="material-icons">email</span>
-              <span>Email</span>
-            </button>
-            <button class="support-btn" (click)="navigateTo('/support/chat')">
-              <span class="material-icons">chat</span>
-              <span>Live Chat</span>
-            </button>
-            <button class="support-btn" (click)="navigateTo('/support/ticket')">
-              <span class="material-icons">description</span>
-              <span>Raise Ticket</span>
-            </button>
+            <button class="support-btn" (click)="navigateTo('/stores')"><span class="material-icons">store</span><span>Stores</span></button>
+            <button class="support-btn" (click)="navigateTo('/products')"><span class="material-icons">inventory_2</span><span>Products</span></button>
+            <button class="support-btn" (click)="navigateTo('/warehouse')"><span class="material-icons">warehouse</span><span>Warehouses</span></button>
+            <button class="support-btn" (click)="navigateTo('/onboarding')"><span class="material-icons">how_to_reg</span><span>Onboarding</span></button>
           </div>
         </div>
       </section>
     </div>
   </div>
 
-  <!-- Footer -->
   <footer class="dashboard-footer">
     <div class="footer-content">
       <div class="footer-links">
         <a href="#" (click)="$event.preventDefault()">Privacy Policy</a>
-        <a href="#" (click)="$event.preventDefault()">Terms & Conditions</a>
+        <a href="#" (click)="$event.preventDefault()">Terms &amp; Conditions</a>
         <a href="#" (click)="$event.preventDefault()">About Us</a>
         <a href="#" (click)="$event.preventDefault()">Contact Us</a>
       </div>
-      <p class="footer-copyright">&copy; 2026 SmartStock ERP. All rights reserved.</p>
+      <p class="footer-copyright">&copy; {{ getCurrentYear() }} SmartStock ERP. All rights reserved.</p>
     </div>
   </footer>
 </div>
