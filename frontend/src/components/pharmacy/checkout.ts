@@ -27,7 +27,7 @@ import { PharmacyInvoice, Ticket, amount, basketBody, problem } from './sales';
 export class Checkout {
   readonly catalog = input.required<StorefrontCatalog>();
   readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
-  private api = inject(StorefrontService);
+  readonly api = inject(StorefrontService);
   private cd = inject(ChangeDetectorRef);
   private destroy = inject(DestroyRef);
   session?: StoreCustomerSession;
@@ -35,6 +35,7 @@ export class Checkout {
   cart: { product: StorefrontProduct; quantity: number }[] = [];
   tab = 'cart';
   register = false;
+  showPassword = false;
   name = '';
   mobile = '';
   password = '';
@@ -54,6 +55,9 @@ export class Checkout {
   }
   get accountKey() {
     return 'store-customer-session:' + this.store.store_code;
+  }
+  get cartKey() {
+    return 'pharmacy-cart:' + this.store.store_code;
   }
   get patients() {
     return [
@@ -84,7 +88,20 @@ export class Checkout {
       this.session = JSON.parse(sessionStorage.getItem(this.accountKey) || 'null') || undefined;
       this.patient = this.session?.customer.display_name ?? '';
     } catch {
-      this.logout();
+      sessionStorage.removeItem(this.accountKey);
+      this.session = undefined;
+    }
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(this.cartKey) || '[]') as Array<{ medicine_id: number; quantity: number }>;
+      this.cart = saved.flatMap((line) => {
+        const product = this.catalog().products.find((p) => p.medicine_id === line.medicine_id);
+        return product && product.available_quantity > 0
+          ? [{ product, quantity: Math.min(Math.max(1, line.quantity), product.available_quantity) }]
+          : [];
+      });
+      this.saveCart();
+    } catch {
+      sessionStorage.removeItem(this.cartKey);
     }
   }
   open(tab = 'cart') {
@@ -99,8 +116,27 @@ export class Checkout {
     const row = this.cart.find((c) => c.product.medicine_id === p.medicine_id);
     if (!row) this.cart.push({ product: p, quantity: 1 });
     else if (row.quantity < p.available_quantity) row.quantity++;
+    this.saveCart();
     this.key = '';
     this.open();
+  }
+  saveCart() {
+    sessionStorage.setItem(
+      this.cartKey,
+      JSON.stringify(this.cart.map((row) => ({ medicine_id: row.product.medicine_id, quantity: row.quantity }))),
+    );
+  }
+  setQuantity(index: number, quantity: number) {
+    const row = this.cart[index];
+    if (!row) return;
+    row.quantity = Math.min(row.product.available_quantity, Math.max(1, Number(quantity) || 1));
+    this.key = '';
+    this.saveCart();
+  }
+  remove(index: number) {
+    this.cart.splice(index, 1);
+    this.key = '';
+    this.saveCart();
   }
   async run(action: () => Promise<void>) {
     if (this.busy) return;
@@ -154,7 +190,7 @@ export class Checkout {
       this.message =
         '';
     this.file = undefined;
-    this.cart = [];
+    this.saveCart();
   }
   submit() {
     if (!this.cart.length || !this.session) return;
@@ -182,6 +218,7 @@ export class Checkout {
         ),
       );
       this.cart = [];
+      this.saveCart();
       this.key = '';
       this.file = undefined;
       this.address = '';
@@ -200,6 +237,7 @@ export class Checkout {
       return;
     }
     this.cart = rows.map((r) => ({ product: r.product!, quantity: r.quantity }));
+    this.saveCart();
     this.patient = t.name;
     this.key = '';
     this.file = undefined;

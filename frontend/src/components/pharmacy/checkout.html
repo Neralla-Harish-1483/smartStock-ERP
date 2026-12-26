@@ -1,172 +1,104 @@
-<button (click)="open('orders')">{{ session ? 'My orders' : 'Sign in' }}</button>
-<button class="main" (click)="open()">Cart · {{ cart.length }}</button>
-<dialog #dialog aria-label="Pharmacy orders">
-  <header>
-    <b>{{ store.store_name }}</b
-    ><button (click)="dialog.close()">Close</button>
-  </header>
-  <nav>
-    <button [class.main]="tab === 'cart'" (click)="tab = 'cart'; invoice = undefined">Cart</button>
-    <button [class.main]="tab === 'orders'" (click)="tab = 'orders'; invoice = undefined">
-      My orders
-    </button>
-    @if (session) {
-      <button [disabled]="busy" (click)="logout()">Sign out</button>
-    }
+<button type="button" class="account-open" (click)="open(session ? 'orders' : 'account')">
+  <span class="account-glyph" aria-hidden="true">♙</span><span>{{ session ? 'My orders' : 'Sign in' }}</span>
+</button>
+<button type="button" class="cart-open" (click)="open('cart')">
+  <span aria-hidden="true">▣</span><span>Cart</span><span class="cart-count">{{ cart.length }}</span>
+</button>
+
+<dialog #dialog class="checkout-dialog" aria-label="Pharmacy cart and customer account">
+  <div class="dialog-head">
+    <div class="dialog-brand"><span class="dialog-mark" aria-hidden="true">✚</span><span><strong>{{ store.store_name }}</strong><small>Secure pharmacy checkout</small></span></div>
+    <button type="button" class="close-button" aria-label="Close cart" (click)="dialog.close()">×</button>
+  </div>
+  <nav class="dialog-tabs" aria-label="Cart and account">
+    <button type="button" [class.active]="tab === 'cart'" [attr.aria-current]="tab === 'cart' ? 'page' : null" (click)="tab = 'cart'; invoice = undefined">Cart <span>{{ cart.length }}</span></button>
+    <button type="button" [class.active]="tab === 'orders'" [attr.aria-current]="tab === 'orders' ? 'page' : null" (click)="tab = session ? 'orders' : 'account'; invoice = undefined">{{ session ? 'My orders' : 'Sign in' }}</button>
+    @if (session) { <button type="button" class="signout-tab" [disabled]="busy" (click)="logout(); tab = 'cart'">Sign out</button> }
   </nav>
-  @if (message) {
-    <p role="status">{{ message }}</p>
-  }
-  @if (error) {
-    <p role="alert">{{ error }}</p>
-  }
-  @if (busy) {
-    <p role="status">Updating…</p>
-  }
-  @if (!session) {
-    <form ngNativeValidate (ngSubmit)="login()">
-      <h2>{{ register ? 'Create account' : 'Customer sign in' }}</h2>
-      @if (register) {
-        <label>Your name<input name="name" required [(ngModel)]="name" /></label>
-      }
-      <label
-        >Mobile<input name="mobile" type="tel" required minlength="7" [(ngModel)]="mobile"
-      /></label>
-      <label
-        >Password<input
-          name="password"
-          type="password"
-          minlength="8"
-          required
-          [(ngModel)]="password"
-      /></label>
-      <button class="main" [disabled]="busy">{{ register ? 'Register' : 'Sign in' }}</button>
-      <button type="button" (click)="register = !register">
-        {{ register ? 'Already registered?' : 'Create account' }}
-      </button>
-    </form>
-  }
-  @if (tab === 'cart') {
-    <h2>Your cart</h2>
-    @for (c of cart; track c.product.product_id; let i = $index) {
-      <section>
-        <b>{{ c.product.product_name }}</b> · {{ c.product.selling_price | currency: 'INR' }} /
-        {{ c.product.unit }}
-        <label
-          >Units<input
-            form="request"
-            type="number"
-            min="1"
-            [max]="c.product.available_quantity"
-            required
-            [(ngModel)]="c.quantity"
-            [disabled]="busy"
-            (ngModelChange)="key = ''"
-        /></label>
-        <button [disabled]="busy" (click)="cart.splice(i, 1); key = ''">Remove</button>
-      </section>
-    } @empty {
-      <p>Choose a medicine in the shop to get started.</p>
-    }
-    @if (session && cart.length) {
-      <form id="request" ngNativeValidate (ngSubmit)="submit()">
-        <label
-          >Patient or family member<input
-            name="patient"
-            list="family"
-            required
-            maxlength="150"
-            [(ngModel)]="patient"
-        /></label>
-        <datalist id="family">
-          @for (n of patients; track n) {
-            <option [value]="n"></option>
-          }
-        </datalist>
-        <label
-          >Fulfillment<select name="channel" required [(ngModel)]="channel">
-            @if (store.pickup_available) {
-              <option value="PICKUP">Store pickup</option>
-            }
-            @if (store.delivery_available) {
-              <option value="DELIVERY">Home delivery</option>
-            }
-          </select></label
-        >
-        @if (channel === 'DELIVERY') {
-          <label>Address<input name="address" required [(ngModel)]="address" /></label>
-        }
-        @if (rx) {
-          <label
-            >Prescription · JPEG or PNG up to 5 MB<input
-              type="file"
-              accept="image/png,image/jpeg"
-              (change)="file = $any($event.target).files[0]"
-          /></label>
-          <p>Pharmacist review is required for these items.</p>
-        }
-        <p>
-          Delivery {{ fee | currency: 'INR' }} · Minimum order
-          {{ store.minimum_order | currency: 'INR' }}
-        </p>
-        <h3>
-          {{ subtotal + fee | currency: 'INR' }} · Pay at
-          {{ channel === 'PICKUP' ? 'pickup' : 'delivery' }}
-        </h3>
-        <p>Stock is checked again at fulfillment. Submitting a request does not reserve stock.</p>
-        <button
-          class="main"
-          [disabled]="
-            busy ||
-            !channel ||
-            !store.pharmacy_orders ||
-            (rx && !file) ||
-            subtotal < store.minimum_order
-          "
-        >
-          Submit order request
-        </button>
-      </form>
-    }
-  } @else if (session) {
-    @if (invoice) {
-      <button (click)="invoice = undefined">Back to orders</button
-      ><app-pharmacy-invoice [store]="store.store_name" [ticket]="invoice" />
+
+  @if (message) { <div class="feedback success" role="status"><span aria-hidden="true">✓</span>{{ message }}</div> }
+  @if (error) { <div class="feedback failure" role="alert"><span aria-hidden="true">!</span>{{ error }}</div> }
+  @if (busy) { <div class="loading-line" role="status"><span></span> Updating your pharmacy account…</div> }
+
+  @if (tab === 'account') {
+    @if (session) {
+      <section class="account-summary"><div class="avatar" aria-hidden="true">{{ session.customer.display_name.slice(0, 1).toUpperCase() }}</div><div><small>SIGNED IN AS</small><h2>{{ session.customer.display_name }}</h2><p>{{ session.customer.mobile }}</p></div></section>
+      <p class="account-help">Your account helps you see order updates and repeat a previous request.</p>
+      <button type="button" class="primary-button wide-button" (click)="tab = 'orders'; refresh()">View order history</button>
     } @else {
-      <header>
-        <h2>Order history</h2>
-        <button [disabled]="busy" (click)="refresh()">Refresh</button>
-      </header>
-      @for (t of history; track t.id) {
-        <section>
-          <b>#{{ t.id }} · {{ t.name }} · {{ t.channel }}</b>
-          <p>
-            {{ t.created_at | date: 'medium' }} ·
-            {{
-              t.status === 'REVIEW'
-                ? 'Awaiting pharmacist review'
-                : t.status === 'READY'
-                  ? 'Awaiting fulfillment'
-                  : t.status
-            }}
-          </p>
-          @if(t.delivery; as delivery){
-            <p>Delivery  -  {{delivery.action.replace('_',' ')}} {{delivery.carrier}} {{delivery.tracking}}</p>
-          }
-          @for (l of t.lines; track l.product_id) {
-            <div>{{ l.name }} {{ l.strength }} × {{ l.units }}</div>
-          }
-          <p>{{ t.invoice?.total || amount(t) | currency: 'INR' }}</p>
-          @if (t.invoice) {
-            <button (click)="invoice = t">Invoice</button
-            ><button [disabled]="!!cart.length || busy" (click)="repeat(t)">Repeat order</button>
-          }
-        </section>
-      } @empty {
-        <p>No requests for this account yet.</p>
-      }
-      <label>Refill reminder date<input type="date" [(ngModel)]="reminder" /></label>
-      <button [disabled]="!reminder" (click)="calendar()">Download calendar reminder</button>
+      <section class="auth-panel">
+        <span class="auth-badge" aria-hidden="true">{{ register ? '✦' : '↗' }}</span>
+        <small class="auth-eyebrow">{{ register ? 'JOIN YOUR LOCAL PHARMACY' : 'WELCOME BACK' }}</small>
+        <h2>{{ register ? 'Create your account' : 'Sign in to continue' }}</h2>
+        <p>{{ register ? 'Keep your orders together and follow their progress.' : 'View order updates and manage your pharmacy requests.' }}</p>
+        <form ngNativeValidate (ngSubmit)="login()">
+          @if (register) { <label>Full name<input name="name" autocomplete="name" placeholder="Your name" required maxlength="150" [(ngModel)]="name" [disabled]="busy" /></label> }
+          <label>Mobile number<input name="mobile" type="tel" inputmode="tel" autocomplete="tel" placeholder="Enter your mobile number" required minlength="7" maxlength="20" [(ngModel)]="mobile" [disabled]="busy" /></label>
+          <label>Password<span class="password-field"><input name="password" [type]="showPassword ? 'text' : 'password'" autocomplete="{{ register ? 'new-password' : 'current-password' }}" placeholder="At least 8 characters" minlength="8" required [(ngModel)]="password" [disabled]="busy" /><button type="button" [attr.aria-label]="showPassword ? 'Hide password' : 'Show password'" [attr.aria-pressed]="showPassword" (click)="showPassword = !showPassword">{{ showPassword ? 'Hide' : 'Show' }}</button></span></label>
+          <button type="submit" class="primary-button wide-button" [disabled]="busy">{{ busy ? 'Please wait…' : register ? 'Create account' : 'Sign in' }} <span aria-hidden="true">→</span></button>
+        </form>
+        <div class="auth-switch"><span>{{ register ? 'Already have an account?' : 'New to this pharmacy?' }}</span><button type="button" [disabled]="busy" (click)="register = !register; error = ''; password = ''">{{ register ? 'Sign in' : 'Create an account' }}</button></div>
+        <div class="privacy-note"><span aria-hidden="true">⌑</span>Your details are used to manage your pharmacy orders.</div>
+      </section>
+    }
+  } @else if (tab === 'cart') {
+    <div class="cart-heading"><div><small>YOUR PHARMACY REQUEST</small><h2>Review your cart</h2></div><span class="secure-chip"><span aria-hidden="true">✓</span> Stock checked at fulfillment</span></div>
+    @if (cart.length) {
+      <div class="cart-lines">
+        @for (c of cart; track c.product.product_id; let i = $index) {
+          <article class="cart-line">
+            <div class="cart-product-image">@if (c.product.image_url) { <img [src]="api.imageUrl(c.product.image_url)" [alt]="c.product.product_name + ' package'" /> } @else { <span aria-hidden="true">✚</span> }</div>
+            <div class="cart-product-info"><strong>{{ c.product.product_name }}</strong><small>{{ c.product.generic_name }} {{ c.product.strength }} · {{ c.product.unit }}</small>
+              @if (c.product.prescription) { <span class="rx-chip">Prescription review</span> }
+              <div class="line-bottom"><div class="quantity-stepper"><button type="button" [disabled]="busy || c.quantity <= 1" aria-label="Decrease quantity" (click)="setQuantity(i, c.quantity - 1)">−</button><span>{{ c.quantity }}</span><button type="button" [disabled]="busy || c.quantity >= c.product.available_quantity" aria-label="Increase quantity" (click)="setQuantity(i, c.quantity + 1)">+</button></div><strong>{{ c.product.selling_price * c.quantity | currency: 'INR' }}</strong></div>
+            </div>
+            <button type="button" class="remove-line" [disabled]="busy" aria-label="Remove medicine from cart" (click)="remove(i)">×</button>
+          </article>
+        }
+      </div>
+      <section class="order-form">
+        @if (session) {
+          <div class="signed-customer"><span class="mini-avatar" aria-hidden="true">{{ session.customer.display_name.slice(0, 1).toUpperCase() }}</span><span><small>ORDER FOR</small><strong>{{ session.customer.display_name }}</strong></span><button type="button" (click)="tab = 'account'">Change</button></div>
+          <form id="request" ngNativeValidate (ngSubmit)="submit()">
+            <label class="field-label">Patient or family member<input name="patient" list="family" required maxlength="150" [(ngModel)]="patient" [disabled]="busy" /></label>
+            <datalist id="family">@for (n of patients; track n) { <option [value]="n"></option> }</datalist>
+            <div class="fulfillment-choices" role="radiogroup" aria-label="Choose pickup or delivery">
+              @if (store.pickup_available) { <label class="fulfillment-option" [class.chosen]="channel === 'PICKUP'"><input type="radio" name="channel" value="PICKUP" [(ngModel)]="channel" [disabled]="busy" /><span class="fulfillment-icon" aria-hidden="true">⌖</span><span><strong>Store pickup</strong><small>Pay when you collect</small></span></label> }
+              @if (store.delivery_available) { <label class="fulfillment-option" [class.chosen]="channel === 'DELIVERY'"><input type="radio" name="channel" value="DELIVERY" [(ngModel)]="channel" [disabled]="busy" /><span class="fulfillment-icon" aria-hidden="true">↗</span><span><strong>Home delivery</strong><small>Fee shown below</small></span></label> }
+            </div>
+            @if (channel === 'DELIVERY') { <label class="field-label">Delivery address<input name="address" autocomplete="street-address" placeholder="House, street, area" required [(ngModel)]="address" [disabled]="busy" /></label> }
+            @if (rx) { <label class="prescription-upload"><span class="rx-chip">Prescription required</span><strong>Upload a prescription for pharmacist review</strong><small>Clear JPEG or PNG, up to 5 MB</small><input type="file" accept="image/png,image/jpeg" (change)="file = $any($event.target).files[0]" [disabled]="busy" /></label> }
+            <div class="checkout-summary"><div><span>Items subtotal</span><strong>{{ subtotal | currency: 'INR' }}</strong></div><div><span>Delivery</span><strong>{{ fee ? (fee | currency: 'INR') : 'Free' }}</strong></div><div class="summary-total"><span>Estimated total</span><strong>{{ subtotal + fee | currency: 'INR' }}</strong></div><small>Minimum order {{ store.minimum_order | currency: 'INR' }} · Pay at {{ channel === 'PICKUP' ? 'pickup' : 'delivery' }}</small></div>
+            <button type="submit" class="primary-button wide-button" [disabled]="busy || !channel || !store.pharmacy_orders || (rx && !file) || subtotal < store.minimum_order">{{ busy ? 'Sending request…' : 'Send order request' }} <span aria-hidden="true">→</span></button>
+          </form>
+        } @else {
+          <div class="login-gate"><span class="gate-icon" aria-hidden="true">♙</span><div><strong>Sign in to send your request</strong><small>Your cart will stay here while you sign in or create an account.</small></div><button type="button" class="primary-button" (click)="tab = 'account'">Continue <span aria-hidden="true">→</span></button></div>
+        }
+        <p class="checkout-note"><span aria-hidden="true">ⓘ</span> This is an order request. The pharmacy confirms stock and prescription details before fulfillment.</p>
+      </section>
+    } @else {
+      <div class="empty-cart"><span aria-hidden="true">▣</span><h3>Your cart is waiting</h3><p>Add a medicine from the catalog to begin a pharmacy request.</p><button type="button" class="primary-button" (click)="dialog.close()">Explore medicines <span aria-hidden="true">→</span></button></div>
+    }
+  } @else if (tab === 'orders' && session) {
+    @if (invoice) {
+      <button type="button" class="back-button" (click)="invoice = undefined">← Back to orders</button><app-pharmacy-invoice [store]="store.store_name" [ticket]="invoice" />
+    } @else {
+      <div class="cart-heading"><div><small>YOUR PHARMACY ACCOUNT</small><h2>Order history</h2></div><button type="button" class="refresh-button" [disabled]="busy" (click)="refresh()">↻ Refresh</button></div>
+      <p class="orders-intro">Follow requests and reopen a previous order when you need it.</p>
+      <div class="order-history">
+        @for (t of history; track t.id) {
+          <article class="history-card">
+            <div class="history-top"><span class="order-number">ORDER #{{ t.id }}</span><span class="order-status" [class.review-status]="t.status === 'REVIEW'" [class.ready-status]="t.status === 'READY'">{{ t.status === 'REVIEW' ? 'Pharmacist review' : t.status === 'READY' ? 'Ready for fulfillment' : t.status }}</span></div>
+            <div class="history-meta"><span>{{ t.created_at | date: 'mediumDate' }}</span><span>{{ t.channel === 'PICKUP' ? 'Store pickup' : 'Home delivery' }}</span><span>{{ t.lines.length }} item{{ t.lines.length === 1 ? '' : 's' }}</span></div>
+            <div class="history-items">@for (l of t.lines; track l.product_id) { <span>{{ l.name }} {{ l.strength }} <b>× {{ l.units }}</b></span> }</div>
+            @if (t.delivery; as delivery) { <div class="delivery-status">{{ delivery.action.replace('_', ' ') }} · {{ delivery.carrier }} {{ delivery.tracking }}</div> }
+            <div class="history-bottom"><strong>{{ t.invoice?.total || amount(t) | currency: 'INR' }}</strong>@if (t.invoice) { <div><button type="button" class="history-action" (click)="invoice = t">View invoice</button><button type="button" class="history-action repeat-action" [disabled]="!!cart.length || busy" (click)="repeat(t)">Order again</button></div> }</div>
+          </article>
+        } @empty {
+          <div class="empty-orders"><span aria-hidden="true">▤</span><h3>No orders just yet</h3><p>Your pharmacy requests and their updates will appear here.</p><button type="button" class="primary-button" (click)="tab = 'cart'; dialog.close()">Browse medicines <span aria-hidden="true">→</span></button></div>
+        }
+      </div>
+      <section class="refill-reminder"><span class="reminder-icon" aria-hidden="true">◷</span><div><strong>Need a refill reminder?</strong><small>Add a date to your calendar to remember your next refill.</small></div><input aria-label="Refill reminder date" type="date" [(ngModel)]="reminder" /><button type="button" class="history-action" [disabled]="!reminder" (click)="calendar()">Add reminder</button></section>
     }
   }
 </dialog>
