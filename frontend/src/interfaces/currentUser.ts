@@ -1,4 +1,5 @@
 export interface CurrentUser {
+  pharmacy_staff?: boolean;
   userid: number;
   username: string;
   firstname: string;

@@ -1,0 +1,402 @@
+<main>
+  <header>
+    <div>
+      <small>PHARMACY / FINANCE</small>
+      <h1>{{ page | titlecase }}</h1>
+    </div>
+    <div class="tools">
+      <select aria-label="Branch" [disabled]="busy" [ngModel]="code" (ngModelChange)="load($event)">
+        @for (s of stores; track s.store_code) {
+          <option [value]="s.store_code">{{ s.store_name }}</option>
+        }
+      </select>
+      @if (page === 'expenses' || page === 'profit') {
+        <input
+          type="month"
+          aria-label="Report month"
+          min="2000-01"
+          max="2099-12"
+          [disabled]="busy"
+          [ngModel]="month"
+          (ngModelChange)="$event && (month = $event); $event && load()"
+        />
+      }
+    </div>
+  </header>
+  @if (busy) {
+    <p role="status">Updating…</p>
+  }
+  @if (error) {
+    <p class="warn" role="alert">{{ error }}</p>
+  }
+  @if (message) {
+    <p role="status">{{ message }}</p>
+  }
+  @if (data; as d) {
+    @if (mode) {
+      <form ngNativeValidate (ngSubmit)="submit()">
+        <h2>{{ title }}</h2>
+        <fieldset [disabled]="busy">
+          <div class="fields">
+            @for (k of fields[mode]; track k) {
+              @if (k !== 'due' || form['method'] === 'CREDIT') {
+                <label
+                  >{{ labels[k] || (k | titlecase) }}
+                  @switch (k) {
+                    @case ('category') {
+                      <select required [name]="k" [(ngModel)]="form[k]">
+                        @for (c of d.categories; track c) {
+                          <option>{{ c }}</option>
+                        }
+                      </select>
+                    }
+                    @case ('representative') {
+                      <select [name]="k" [(ngModel)]="form[k]">
+                        <option [ngValue]="null">Unassigned</option>
+                        @for (e of d.representatives; track e['id']) {
+                          <option [ngValue]="e['id']">{{ e['name'] }}</option>
+                        }
+                      </select>
+                    }
+                    @case ('supplier') {
+                      <select required [name]="k" [(ngModel)]="form[k]">
+                        @for (s of d.suppliers; track s['id']) {
+                          <option [ngValue]="s['id']">{{ s['name'] }}</option>
+                        }
+                      </select>
+                    }
+                    @case ('account') {
+                      <select required [name]="k" [(ngModel)]="form[k]">
+                        @for (a of d.accounts; track a['id']) {
+                          <option [ngValue]="a['id']">{{ a['name'] }} · {{ a['licence'] }}</option>
+                        }
+                      </select>
+                    }
+                    @case ('method') {
+                      <select [name]="k" [(ngModel)]="form[k]">
+                        <option>CASH</option>
+                        <option>UPI</option>
+                        <option>CARD</option>
+                        @if (mode === 'trade') {
+                          <option>CREDIT</option>
+                        } @else {
+                          <option>BANK</option>
+                        }
+                      </select>
+                    }
+                    @default {
+                      <input
+                        [type]="kind(k)"
+                        required
+                        [name]="k"
+                        [(ngModel)]="form[k]"
+                        [attr.min]="kind(k) === 'number' ? 0 : null"
+                        [attr.step]="kind(k) === 'number' && k !== 'months' ? 0.01 : null"
+                      />
+                    }
+                  }
+                </label>
+              }
+            }
+            @if (mode === 'expenses') {
+              <label
+                >First receipt (optional)<input
+                  type="file"
+                  accept="image/png,image/jpeg"
+                  (change)="attach($event)"
+              /></label>
+            }
+          </div>
+          @if (mode === 'expenses') {
+            <p>Each monthly occurrence needs approval. Payroll costs are included automatically.</p>
+          }
+          @if (mode === 'trade') {
+            <p>
+              Open a POS counter before billing. For prescription items, hold an order in POS under
+              the registered business name and mobile and obtain pharmacist approval.
+            </p>
+            <label
+              >Order source<select name="held" [(ngModel)]="held">
+                <option [ngValue]="null">New bulk order</option>
+                @for (t of d.held; track t['id']) {
+                  <option [ngValue]="t['id']">#{{ t['id'] }} {{ t['name'] }}</option>
+                }
+              </select></label
+            >
+            @for (t of d.held; track t['id']) {
+              @if (t['id'] === held) {
+                @for (l of t['lines']; track $index) {
+                  <p>{{ l.name }} · {{ l.units }} units</p>
+                }
+              }
+            }
+          }
+          @if (mode === 'accounts' || (mode === 'trade' && !held)) {
+            <h3>{{ mode === 'accounts' ? 'Contract unit prices (optional)' : 'Bulk order' }}</h3>
+            @for (l of lines; track l; let i = $index) {
+              <div class="fields">
+                <label
+                  >Medicine<select required [name]="'med' + i" [(ngModel)]="l.medicine_id">
+                    <option [ngValue]="null">Choose medicine</option>
+                    @for (m of d.medicines; track m['id']) {
+                      @if (mode === 'accounts' || !m['rx']) {
+                        <option [ngValue]="m['id']">
+                          {{ m['name'] }} · {{ m['price'] | currency: 'INR' }}
+                        </option>
+                      }
+                    }
+                  </select></label
+                >
+                @if (mode === 'accounts') {
+                  <label
+                    >Unit price<input
+                      required
+                      type="number"
+                      min="0.01"
+                      step=".01"
+                      [name]="'price' + i"
+                      [(ngModel)]="l.price"
+                  /></label>
+                } @else {
+                  <label
+                    >Quantity<input
+                      required
+                      type="number"
+                      min="1"
+                      [name]="'qty' + i"
+                      [(ngModel)]="l.quantity" /></label
+                  ><label
+                    >Pack<select [name]="'pack' + i" [(ngModel)]="l.pack">
+                      <option>unit</option>
+                      <option>strip</option>
+                      <option>box</option>
+                    </select></label
+                  >
+                }
+                <button type="button" class="secondary" (click)="lines.splice(i, 1)">Remove</button>
+              </div>
+            }
+            <button type="button" class="secondary" (click)="add()">Add medicine</button>
+          }
+          <footer>
+            <button type="button" class="secondary" (click)="mode = ''">Cancel</button
+            ><button>{{ mode === 'trade' ? 'Bill order' : 'Save' }}</button>
+          </footer>
+        </fieldset>
+      </form>
+    }
+    @if (page === 'expenses' || page === 'profit') {
+      <div class="stats">
+        @for (k of ['sales', 'expenses', 'payroll', 'profit']; track k) {
+          <div>
+            {{ k | titlecase }}<strong>{{ d.totals[0][k] | currency: 'INR' }}</strong>
+          </div>
+        }
+      </div>
+    }
+    @switch (page) {
+      @case ('profit') {
+        <div class="bar">
+          <h2>Profit and loss</h2>
+          <button (click)="exportReport()">Export CSV</button>
+        </div>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>Measure</th>
+                @for (r of d.totals; track $index) {
+                  <th>{{ r['month'] | date: 'MMM yyyy' }}</th>
+                }
+                <th>Change</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (k of metrics; track k) {
+                <tr>
+                  <td>{{ k.replace('_', ' ') | titlecase }}</td>
+                  @for (r of d.totals; track $index) {
+                    <td>{{ r[k] | currency: 'INR' }}</td>
+                  }
+                  <td>{{ d.totals[0][k] - d.totals[1][k] | currency: 'INR' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Sales include tax. Profit deducts refunds, net tax, dispensed stock cost, damages,
+          approved payroll and approved expenses.
+        </p>
+      }
+      @case ('expenses') {
+        <div class="bar">
+          <button (click)="open('expenses', 'Record expense')">Record expense</button
+          ><button class="secondary" (click)="open('categories', 'New expense category')">
+            New category
+          </button>
+        </div>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Category</th>
+                <th>Reference</th>
+                <th>Method</th>
+                <th>Amount</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (e of d.expenses; track e['id']) {
+                <tr>
+                  <td>{{ e['day'] }}</td>
+                  <td>{{ e['category'] }}<br />{{ e['note'] }}</td>
+                  <td>{{ e['reference'] }}</td>
+                  <td>{{ e['method'] }}</td>
+                  <td>{{ e['amount'] | currency: 'INR' }}</td>
+                  <td>{{ e['status'] }}</td>
+                  <td>
+                    @if (e['attached']) {
+                      <button class="secondary" (click)="receipt(e['id'])">Receipt</button>
+                    }
+                    @if (d.owner && e['status'] === 'PENDING') {
+                      @for (v of ['APPROVED', 'REJECTED']; track v) {
+                        <button
+                          [disabled]="busy"
+                          (click)="save('expenses/' + e['id'], { decision: v })"
+                        >
+                          {{ v === 'APPROVED' ? 'Approve' : 'Reject' }}
+                        </button>
+                      }
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          <p class="empty">No expenses for this month.</p>
+        </div>
+      }
+      @case ('accounts') {
+        <p>
+          Supplier balances include all receipts, returns and payments. Record a supplier return
+          from Batches and expiry.
+        </p>
+        @for (s of d.suppliers; track s['id']) {
+          <section>
+            <div class="bar">
+              <h2>{{ s['name'] }}</h2>
+              <strong>{{ s['balance'] | currency: 'INR' }} outstanding</strong
+              ><button
+                [disabled]="s['balance'] <= 0"
+                (click)="open('payments', 'Record supplier payment', s['id'])"
+              >
+                Record payment
+              </button>
+            </div>
+            <details>
+              <summary>Supplier ledger</summary>
+              <div class="table">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Transaction</th>
+                      <th>Reference</th>
+                      <th>Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (r of s['items']; track $index) {
+                      <tr>
+                        <td>{{ r.day }}</td>
+                        <td>{{ r.kind }}</td>
+                        <td>{{ r.reference }}</td>
+                        <td>{{ r.amount | currency: 'INR' }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          </section>
+        } @empty {
+          <p>Add suppliers in Procurement to start a ledger.</p>
+        }
+      }
+      @case ('wholesale') {
+        @if (d.owner) {
+          <button (click)="open('accounts', 'Register business customer')">
+            Register customer
+          </button>
+        }
+        <p>
+          All-time customer ledgers. Use Orders and invoices to collect credit or return paid sales.
+        </p>
+        @for (a of d.accounts; track a['id']) {
+          <section>
+            <div class="bar">
+              <h2>{{ a['name'] }}</h2>
+              <strong>{{ a['outstanding'] | currency: 'INR' }} outstanding</strong>
+              @if (d.owner) {
+                <button (click)="open('trade', 'New wholesale sale', a['id'])">Bulk order</button>
+              }
+            </div>
+            <p>{{ a['licence'] }} · {{ a['mobile'] }} · {{ a['address'] }}</p>
+            <p>
+              Limit {{ a['limit'] | currency: 'INR' }} · Discount {{ a['discount'] }}%
+              @for (rep of d.representatives; track rep['id']) {
+                @if (rep['id'] === a['representative']) {
+                  · {{ rep['name'] }}
+                }
+              }
+            </p>
+            @for (m of d.medicines; track m['id']) {
+              @if (a['prices'][m['id']]) {
+                <p>{{ m['name'] }} · {{ a['prices'][m['id']] | currency: 'INR' }} per unit</p>
+              }
+            }
+            <div class="table">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Invoice</th>
+                    <th>Amount</th>
+                    <th>Due</th>
+                    <th>Status</th>
+                    <th>Documents</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (o of a['orders']; track o.ticket) {
+                    <tr>
+                      <td>{{ o.invoice.date }}<br />{{ o.invoice.number }}</td>
+                      <td>{{ o.invoice.total | currency: 'INR' }}</td>
+                      <td [class.warn]="o.status === 'CREDIT' && o.due < today">
+                        {{ o.due || '—' }}
+                      </td>
+                      <td>{{ o.status }} {{ o.invoice.collected || o.invoice.method }}</td>
+                      <td>
+                        <button class="secondary" (click)="documentFor(a, o, true)">
+                          Picking list</button
+                        ><button class="secondary" (click)="documentFor(a, o, false)">
+                          Challan
+                        </button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+              <p class="empty">No orders yet.</p>
+            </div>
+          </section>
+        } @empty {
+          <p>No business customers yet.</p>
+        }
+      }
+    }
+  }
+</main>

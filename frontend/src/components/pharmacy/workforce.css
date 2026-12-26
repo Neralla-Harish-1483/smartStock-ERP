@@ -1,0 +1,33 @@
+@import './workspace.css';
+input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: #255ad6;
+  vertical-align: middle;
+}
+.bar,
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.bar {
+  margin: 18px 0;
+}
+summary {
+  cursor: pointer;
+  color: #1d45aa;
+  font-weight: 600;
+}
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 320px;
+}
+td button {
+  margin: 4px;
+}
+.table:has(tbody tr) .empty {
+  display: none;
+}

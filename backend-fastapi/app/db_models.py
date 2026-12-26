@@ -617,7 +617,7 @@ class TStores(Base):
     display_name = Column(String(150))
     store_code = Column(String(50), unique=True, nullable=False)
     store_type = Column(String(100))
-    business_type = Column(String(100))
+    business_type = Column(Integer, ForeignKey("t_masters.master_id"))
     description = Column(Text)
 
     # Warehouse & Manager
@@ -727,6 +727,7 @@ class TStoreOnboardingRequest(Base):
     store_name = Column(String(150), nullable=False)
 
     store_type = Column(String(50), nullable=False)
+    business_type = Column(Integer, ForeignKey("t_masters.master_id"))
 
     contact_person = Column(String(100), nullable=False)
 

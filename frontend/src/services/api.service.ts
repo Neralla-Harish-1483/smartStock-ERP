@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 
 declare global {
     interface Window {
+        __BIZVERSE_API_URL__?: string;
         __SMARTSTOCK_API_URL__?: string;
     }
 }
@@ -16,7 +17,7 @@ export class ApiService{
         throw new Error("Method not implemented.");
     }
 
-    api = window.__SMARTSTOCK_API_URL__ || 'http://localhost:8000';
+    api = window.__BIZVERSE_API_URL__ || window.__SMARTSTOCK_API_URL__ || 'http://localhost:8000';
 
     constructor(private http:HttpClient){}
 

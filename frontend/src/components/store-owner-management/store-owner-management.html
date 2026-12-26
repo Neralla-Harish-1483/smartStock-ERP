@@ -17,7 +17,7 @@
         <option *ngFor="let store of stores" [value]="store.store_code">{{ store.store_name }}</option>
       </select>
       <a class="secondary-button" *ngIf="storeCode" [routerLink]="['/shop', storeCode]">View store</a>
-      <a class="primary-button" *ngIf="page === 'orders'" routerLink="/pos">＋ New bill</a>
+      <a class="primary-button" *ngIf="page === 'orders' && !storefrontService.pharmacy()" routerLink="/pos">＋ New bill</a>
     </div>
   </header>
 
@@ -185,7 +185,7 @@
       </div>
       <section class="panel">
         <div class="filter-row">
-          <label class="search-field"><span>⌕</span><input [(ngModel)]="searchText" type="search" placeholder="Search products…" aria-label="Search inventory"></label>
+          <label class="search-field"><span>⌕</span><input [(ngModel)]="searchText" type="search" placeholder="Search products…" aria-label="Search inventory" (keyup.enter)="locators()[0]?.open()"></label>
           <select [(ngModel)]="stockFilter" aria-label="Filter stock"><option value="all">All stock</option><option value="low">Low stock</option><option value="out">Out of stock</option></select>
         </div>
         <div class="table-scroll">
@@ -193,14 +193,14 @@
             <thead><tr><th>Product</th><th>Category</th><th>On hand</th><th>Reserved</th><th>Available</th><th>Reorder at</th><th>Status</th><th>Action</th></tr></thead>
             <tbody>
               <tr *ngFor="let product of filteredInventory">
-                <td><strong>{{ product.product_name }}</strong><small>{{ product.barcode || '—' }}</small></td>
+                <td><strong>{{ product.product_name }}</strong>@if(product.medicine_generic){<app-locator [code]="storeCode" [product]="product.product_id" />}<small>{{ product.barcode || '—' }}</small></td>
                 <td>{{ product.category_name }}</td>
-                <td><input class="number-input" type="number" min="0" step="0.001" [(ngModel)]="inventoryDrafts[product.product_id].stock" [attr.aria-label]="'On hand stock for ' + product.product_name"></td>
+                <td><input class="number-input" type="number" min="0" step="0.001" [readonly]="!!product.medicine_generic" [(ngModel)]="inventoryDrafts[product.product_id].stock" [attr.aria-label]="'On hand stock for ' + product.product_name"></td>
                 <td>{{ product.reserved_quantity }}</td>
                 <td>{{ product.available_quantity }} {{ product.unit || '' }}</td>
-                <td><input class="number-input" type="number" min="0" step="0.001" [(ngModel)]="inventoryDrafts[product.product_id].reorder" [attr.aria-label]="'Reorder level for ' + product.product_name"></td>
+                <td><input class="number-input" type="number" min="0" step="0.001" [readonly]="!!product.medicine_generic" [(ngModel)]="inventoryDrafts[product.product_id].reorder" [attr.aria-label]="'Reorder level for ' + product.product_name"></td>
                 <td><span class="status" [class.pending]="product.status !== 'IN STOCK'">{{ product.status }}</span></td>
-                <td><button class="small-button" type="button" (click)="saveInventory(product)" [disabled]="inventoryDrafts[product.product_id].saving">{{ inventoryDrafts[product.product_id].saving ? 'Saving…' : 'Save' }}</button></td>
+                <td><a *ngIf="product.medicine_generic" routerLink="/store-racks">Rack map</a><button *ngIf="!product.medicine_generic" class="small-button" type="button" (click)="saveInventory(product)" [disabled]="inventoryDrafts[product.product_id].saving">{{ inventoryDrafts[product.product_id].saving ? 'Saving…' : 'Save' }}</button></td>
               </tr>
             </tbody>
           </table>
@@ -230,8 +230,8 @@
                         <span class="material-icons" aria-hidden="true">{{ expandedOrderId === order.order_id ? 'expand_less' : 'visibility' }}</span>
                       </button>
                       <ng-container *ngIf="order.status === 'NEW'">
-                        <button type="button" class="cash-action" title="Record cash payment" aria-label="Record cash payment" (click)="updateOrder(order, 'COMPLETED', 'CASH')"><span class="material-icons" aria-hidden="true">payments</span></button>
-                        <button type="button" class="upi-action" title="Record UPI payment" aria-label="Record UPI payment" (click)="updateOrder(order, 'COMPLETED', 'UPI')"><span class="material-icons" aria-hidden="true">qr_code_2</span></button>
+                        <button type="button" *ngIf="!storefrontService.pharmacy()" class="cash-action" title="Record cash payment" aria-label="Record cash payment" (click)="updateOrder(order, 'COMPLETED', 'CASH')"><span class="material-icons" aria-hidden="true">payments</span></button>
+                        <button type="button" *ngIf="!storefrontService.pharmacy()" class="upi-action" title="Record UPI payment" aria-label="Record UPI payment" (click)="updateOrder(order, 'COMPLETED', 'UPI')"><span class="material-icons" aria-hidden="true">qr_code_2</span></button>
                         <button type="button" class="cancel" title="Cancel order" aria-label="Cancel order" (click)="updateOrder(order, 'CANCELLED')"><span class="material-icons" aria-hidden="true">close</span></button>
                       </ng-container>
                     </div>
@@ -249,7 +249,7 @@
                           <thead><tr><th>Product name</th><th>Quantity</th><th>Total amount</th></tr></thead>
                           <tbody>
                             <tr *ngFor="let item of details.items">
-                              <td>{{ item.product_name }}</td>
+                              <td>{{ item.product_name }} @if(storefrontService.pharmacy() && item.product_id){<app-locator [code]="storeCode" [product]="item.product_id" />}</td>
                               <td>{{ item.quantity }}</td>
                               <td>&#8377;{{ formatPrice(item.line_total) }}</td>
                             </tr>

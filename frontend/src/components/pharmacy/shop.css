@@ -1,0 +1,213 @@
+:host {
+  display: block;
+  background: #f4f7fc;
+  min-height: 100vh;
+  color: #172c51;
+  font:
+    16px/1.5 Inter,
+    system-ui,
+    sans-serif;
+}
+* {
+  box-sizing: border-box;
+}
+.wrap {
+  width: min(1160px, 92%);
+  margin: auto;
+  padding: 22px 0;
+}
+header,
+article,
+aside,
+dialog {
+  background: white;
+  border: 1px solid #dae4f4;
+}
+.row,
+strong,
+.search,
+nav,
+.hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.row,
+.hero {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+header strong {
+  font-size: clamp(17px, 2vw, 23px);
+  letter-spacing: -0.6px;
+}
+b {
+  background: #255ad6;
+  color: white;
+  border-radius: 12px;
+  padding: 4px 11px;
+  font-size: 23px;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+  max-width: 100%;
+}
+button {
+  border: 1px solid #dae4f4;
+  border-radius: 24px;
+  padding: 9px 18px;
+  background: white;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.16s;
+}
+button:hover {
+  background: #ecf2ff;
+}
+button[aria-pressed='true'] {
+  background: #255ad6;
+  color: white;
+}
+.hero {
+  background: #dfeaff;
+  border-radius: 26px;
+  padding: clamp(22px, 4vw, 56px);
+  flex-wrap: nowrap;
+  gap:clamp(22px,4vw,52px);
+  overflow:hidden;
+  background:linear-gradient(120deg,#eaf1ff,#f4f7fc);
+}
+.hero div {
+  width: min(100%, 600px);
+}
+.hero-photo{position:relative;flex:1;min-width:250px;height:260px;border-radius:22px;overflow:hidden;box-shadow:0 15px 36px #172c5130}
+.hero-photo:after{content:"";position:absolute;inset:30% 0 0;background:linear-gradient(transparent,#142849a6);pointer-events:none}
+.hero-photo img{width:100%;height:100%;object-fit:cover}
+.hero-photo a{position:absolute;z-index:1;bottom:10px;right:12px;color:white;text-decoration:none;font-size:11px;padding:4px 8px;background:#152747a8;border-radius:7px}
+.browse-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.sort{display:flex;align-items:center;gap:8px;color:#445675;font-size:13px}
+.sort select{font:inherit;border:1px solid #d1deef;border-radius:10px;padding:9px 12px;background:white;color:#172c51}
+small {
+  color: #1d45aa;
+  letter-spacing: 1.6px;
+  font-size: 12px;
+  font-weight: 750;
+}
+h1,
+h2,
+h3 {
+  line-height: 1.12;
+  letter-spacing: -0.04em;
+}
+h1 {
+  font-size: clamp(32px, 4vw, 56px);
+  margin: 16px 0 26px;
+}
+.search {
+  background: white;
+  padding: 16px 18px;
+  border-radius: 14px;
+  box-shadow: 0 7px 22px #14543d12;
+}
+.search input {
+  border: 0;
+  width: 100%;
+  min-width: 0;
+  outline: none;
+}
+.search:focus-within {
+  outline: 2px solid teal;
+}
+aside,
+article,
+dialog {
+  padding: 22px;
+  border-radius: 18px;
+}
+aside {
+  margin: 16px 0 24px;
+  grid-column: 1/-1;
+}
+p {
+  margin: 5px 0;
+  color: #526582;
+  font-size: 14px;
+}
+nav {
+  overflow: auto;
+  white-space: nowrap;
+  padding: 6px 3px 14px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(245px, 100%), 1fr));
+  gap: 16px;
+  margin: 18px 0;
+}
+article {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  justify-content: space-between;
+}
+.product {
+  border: 0;
+  text-align: left;
+  padding: 0;
+  background: none;
+  border-radius: 8px;
+}
+.image {
+  position:relative;
+  display: grid;
+  place-items: center;
+  background: #f4f7fc;
+  height: 155px;
+  color: #78a7ef;
+  font-size: 50px;
+  border-radius: 12px;
+  margin-bottom: 16px;
+}
+article .image img{width:100%;height:155px;object-fit:contain;padding:11px}
+.medicine-placeholder{display:grid;place-items:center;width:60px;height:60px;border-radius:19px;background:#dfeaff;color:#255ad6;font-size:43px}
+.detail-image{display:grid;place-items:center;min-height:205px;border-radius:17px;background:#f4f7fc;margin:18px 0}
+.detail-image img{max-width:100%;height:190px;object-fit:contain}
+.detail-image span{font-size:72px;color:#255ad6}
+h3 {
+  margin: 8px 0;
+}
+dialog {
+  margin: auto;
+  width: min(460px, 94vw);
+  color: inherit;
+}
+dialog p {
+  margin: 16px 0;
+}
+dialog::backdrop {
+  background: #082f2a88;
+}
+@media (max-width: 720px) {
+  .hero-photo{min-width:0;width:100%;height:175px;flex:auto}
+  .hero{flex-direction:column;align-items:stretch;gap:18px}
+  .wrap {
+    padding: 14px 0;
+  }
+  .hero {
+    padding: 20px;
+  }
+  .search {
+    font-size: 14px;
+    padding: 12px;
+  }
+  .row {
+    gap: 10px;
+  }
+}
+
+.medicine-thumb{display:block;width:42px;height:42px;object-fit:contain;background:#f1f5fc;border-radius:8px;margin-bottom:4px}
+nav button{margin:0 5px 5px 0}
+article{border-color:#dde6f4;box-shadow:0 5px 18px #14284909;transition:transform .18s,box-shadow .18s}
+article:hover{transform:translateY(-3px);box-shadow:0 12px 26px #14284916}

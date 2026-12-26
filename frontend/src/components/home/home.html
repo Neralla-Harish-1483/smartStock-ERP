@@ -1,11 +1,14 @@
 <!-- layout.component.html -->
 <div class="layout-container">
   <!-- Sidebar -->
+  @if (pharmacyPage) {
+    <app-pharmacy-nav [permissions]="branches.activeStore()?.staff_permissions" [admin]="!isStoreOwner() && !branches.activeStore()?.staff_permissions" (signOut)="logout()" />
+  } @else {
   <aside class="sidebar" [class.collapsed]="isSidebarCollapsed">
     <div class="sidebar-header">
       <div class="logo">
         <i class="fas fa-cubes"></i>
-        <span class="brand" *ngIf="!isSidebarCollapsed">SmartStock ERP</span>
+        <span class="brand" *ngIf="!isSidebarCollapsed">BizVerse</span>
       </div>
       <button class="toggle-btn" (click)="toggleSidebar()">
         <i class="fas" [class.fa-chevron-left]="!isSidebarCollapsed" [class.fa-chevron-right]="isSidebarCollapsed"></i>
@@ -154,10 +157,12 @@
       </button>
     </div>
   </aside>
+  }
 
   <!-- Main Content -->
-  <div class="main-content" [class.sidebar-collapsed]="isSidebarCollapsed">
+  <div [class.rx-main]="pharmacyPage" class="main-content" [class.sidebar-collapsed]="isSidebarCollapsed">
     <!-- Top Header -->
+    @if (!pharmacyPage) {
     <header class="top-header">
       <div class="header-left">
         <button class="menu-toggle" (click)="toggleSidebar()">
@@ -183,6 +188,7 @@
         </div>
       </div>
     </header>
+    }
 
     <!-- Page Content -->
     <div class="page-content">

@@ -1,5 +1,6 @@
-﻿import { CommonModule, ViewportScroller } from '@angular/common';
-import { ChangeDetectorRef, Component, DestroyRef, HostListener, OnInit } from '@angular/core';
+﻿import { of } from 'rxjs';
+import { CommonModule, ViewportScroller } from '@angular/common';
+import { ChangeDetectorRef, Component, DestroyRef, Input, HostListener, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -57,6 +58,7 @@ export class Storefront implements OnInit {
   activePromoIndex = 0;
   categoryView: 'shop' | 'categories' | 'cart' | 'account' = 'shop';
   storeCode = '';
+  @Input() initialCatalog?: StorefrontCatalog;
   catalog: StorefrontCatalog | null = null;
   selectedProduct: StorefrontProduct | null = null;
   cart: CartItem[] = [];
@@ -110,7 +112,8 @@ export class Storefront implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((fragment) => this.applyFragment(fragment));
 
-    this.storefrontService.getPublicCatalog(this.storeCode).subscribe({
+    const catalog$ = this.initialCatalog ? of(this.initialCatalog) : this.storefrontService.getPublicCatalog(this.storeCode);
+    catalog$.subscribe({
       next: (catalog) => {
         this.catalog = {
           ...catalog,

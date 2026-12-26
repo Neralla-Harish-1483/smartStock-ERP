@@ -3,8 +3,8 @@ import { appConfig } from './app/app.config';
 import { App } from './app/app';
 
 const pageRoute = new URLSearchParams(window.location.search).get('p');
-if (pageRoute?.startsWith('/')) {
-  window.history.replaceState(null, '', `/smartStock-ERP${pageRoute}`);
+if (pageRoute?.startsWith('/') && !pageRoute.startsWith('//')) {
+  window.history.replaceState(null, '', new URL(document.baseURI).pathname.replace(/\/$/, '') + pageRoute);
 }
 
 bootstrapApplication(App, appConfig)

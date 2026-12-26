@@ -1,0 +1,631 @@
+<main>
+  <header>
+    <div>
+      <a [routerLink]="api.activeStore()?.staff_permissions ? '/store-team' : '/store-dashboard'"
+        >Pharmacy / {{ api.activeStore()?.store_name || 'Dashboard' }}</a
+      >
+      <h1>{{ titles[page] }}</h1>
+    </div>
+    <div class="tools">
+      @if (stores.length > 1) {
+        <select
+          aria-label="Branch"
+          [disabled]="busy || !!mode"
+          [ngModel]="code"
+          (ngModelChange)="select($event)"
+        >
+          @for (s of stores; track s.store_code) {
+            <option [value]="s.store_code">{{ s.store_name }}</option>
+          }
+        </select>
+      }
+      @if (!mode && data) {
+        <button class="secondary" [disabled]="busy" (click)="load()">Refresh</button>
+        @if (page === 'medicines') {
+          <label class="import-file-label" [class.disabled]="importing"><rx-icon name="external" /> Import medicines
+            <input type="file" accept=".xlsx" [disabled]="importing" (change)="importExcel($event, 'medicines')" />
+          </label>
+          <button class="secondary" [disabled]="importing" (click)="downloadTemplate('medicines')"><rx-icon name="list" /> Template</button>
+          <button (click)="open(page)">+ Add medicine</button>
+        }
+        @if (page === 'categories') {
+          <label class="import-file-label" [class.disabled]="importing"><rx-icon name="external" /> Import categories
+            <input type="file" accept=".xlsx" [disabled]="importing" (change)="importExcel($event, 'categories')" />
+          </label>
+          <button class="secondary" [disabled]="importing" (click)="downloadTemplate('categories')"><rx-icon name="list" /> Template</button>
+          <button (click)="open(page)">+ Add category</button>
+        }
+        @if (page === 'suppliers') {
+          <button (click)="open(page)">+ Add supplier</button>
+        }
+        @if (page === 'purchases') {
+          <button (click)="open(page)">+ New purchase</button>
+        }
+      }
+    </div>
+  </header>
+  @if (page === 'invoices' || page === 'purchases') {
+    @for (branch of [code]; track branch) {
+      <app-local-reader />
+    }
+  }
+  @if (message) {
+    <p role="status">{{ message }}</p>
+  }
+  @if (busy) {
+    <div class="loading" role="status">{{ mode ? 'Saving…' : 'Loading records…' }}</div>
+  }
+  @if (error && !mode) {
+    <p role="alert">{{ error }}</p>
+  }
+  @if (data; as d) {
+    @if (mode) {
+      <form ngNativeValidate (ngSubmit)="submit()">
+        <fieldset [disabled]="busy">
+          @if (mode === 'categories') {
+            <h2>Add Pharmacy medicine category</h2>
+            <p>This category is only used for medicines in this pharmacy branch.</p>
+            @for(field of categoryFields;track field[0]){
+              <label>{{field[1]}}<input required minlength="2" maxlength="100" [name]="field[0]" [(ngModel)]="form[field[0]]"></label>
+            }
+          }
+          @if (mode === 'medicines' || mode === 'suppliers') {
+            <h2>{{ key ? 'Edit' : 'Add' }} {{ mode === 'medicines' ? 'medicine' : 'supplier' }}</h2>
+            <div class="fields">
+              @if (mode === 'medicines') {
+                <label>Pharmacy category<select name="category" required [(ngModel)]="form['category_id']">
+                    <option [ngValue]="null">Choose a pharmacy category</option>
+                    @for (c of d.categories; track c.id) {
+                      <option [ngValue]="c.id">{{ c.name }}</option>
+                    }</select>
+                  <a routerLink="/store-pharmacy-categories">Create a pharmacy category</a></label>
+              }
+              @for (
+                field of mode === 'medicines' ? medicineFields : supplierFields;
+                track field[0]
+              ) {
+                <label
+                  >{{ field[1] }}
+                  @if (field[2]) {
+                    <input
+                      type="number"
+                      required
+                      [name]="field[0]"
+                      [min]="field[3] ?? 0"
+                      [step]="field[2] === 'money' ? 0.01 : 1"
+                      [(ngModel)]="form[field[0]]"
+                      [readonly]="!!key && ['units_per_strip', 'strips_per_box'].includes(field[0])"
+                    />
+                  } @else {
+                    <input
+                      [name]="field[0]"
+                      [required]="!field[1].includes('optional')"
+                      [(ngModel)]="form[field[0]]"
+                      [readonly]="!!key && field[0] === 'unit'"
+                    />
+                  }
+                </label>
+              }
+            </div>
+            @if (mode === 'medicines') {
+              <p>
+                Enter tax-inclusive prices per base unit. For single items, use 1 for both pack
+                sizes. Pack sizes are fixed after creation.
+              </p>
+              <div class="tools">
+                <label
+                  ><input type="checkbox" name="rx" [(ngModel)]="form['prescription']" />
+                  Prescription required</label
+                >
+                <label
+                  ><input type="checkbox" name="online" [(ngModel)]="form['available_online']" />
+                  Publish in shop</label
+                >
+              </div>
+            }
+          }
+          @if (mode === 'purchases' || mode === 'receive') {
+            @if (mode === 'purchases') {
+              <h2>New purchase order</h2>
+              <div class="fields">
+                <label
+                  >Supplier<select required name="supplier" [(ngModel)]="form['supplier_id']">
+                    @for (s of d.suppliers; track s.id) {
+                      <option [ngValue]="s.id">{{ s.name }} · {{ s.code }}</option>
+                    }
+                  </select></label
+                >
+                <label
+                  >Order reference<input required name="ref" [(ngModel)]="form['reference']"
+                /></label>
+              </div>
+              @if (!d.suppliers.length || !d.medicines.length) {
+                <p>
+                  Add a <a routerLink="/store-suppliers">supplier</a> and a
+                  <a routerLink="/store-medicines">medicine</a> before ordering.
+                </p>
+              }
+            } @else {
+              <h2>Goods receipt · {{ purchase(key)?.reference }}</h2>
+              <label
+                >Supplier invoice number<input
+                  required
+                  name="invoice"
+                  [(ngModel)]="form['invoice']"
+              /></label>
+              <p>
+                Include all batches on this invoice. Remaining units can be received on another
+                invoice.
+              </p>
+            }
+            @for (line of lines; track line; let i = $index) {
+              <section [ngModelGroup]="'line' + i">
+                <div class="fields">
+                  <label
+                    >Medicine<select required name="medicine" [(ngModel)]="line.medicine_id">
+                      @if (mode === 'receive') {
+                        @for (item of purchase(key)?.lines; track item.medicine_id) {
+                          @if (item.units > item.received) {
+                            <option [ngValue]="item.medicine_id">
+                              {{ medicine(item.medicine_id)?.product_name }} ·
+                              {{ item.units - item.received }} units due
+                            </option>
+                          }
+                        }
+                      } @else {
+                        @for (m of d.medicines; track m.id) {
+                          <option [ngValue]="m.id">{{ m.product_name }} · {{ m.strength }}</option>
+                        }
+                      }
+                    </select></label
+                  >
+                  <label
+                    >Quantity<input
+                      type="number"
+                      min="1"
+                      required
+                      name="quantity"
+                      [(ngModel)]="line.quantity"
+                  /></label>
+                  <label
+                    >Pack<select name="pack" [(ngModel)]="line.pack">
+                      @for (pack of packs; track pack) {
+                        <option>{{ pack }}</option>
+                      }
+                    </select></label
+                  >
+                  @if (mode === 'purchases') {
+                    <label
+                      >Cost per base unit (₹)<input
+                        type="number"
+                        required
+                        min="0"
+                        step="0.01"
+                        name="cost"
+                        [(ngModel)]="line.unit_cost"
+                    /></label>
+                  } @else {
+                    <label
+                      >Batch number<input required name="number" [(ngModel)]="line.number"
+                    /></label>
+                    <label
+                      >Manufactured<input
+                        required
+                        type="date"
+                        name="manufactured"
+                        [(ngModel)]="line.manufactured"
+                    /></label>
+                    <label
+                      >Expires<input required type="date" name="expires" [(ngModel)]="line.expires"
+                    /></label>
+                    <label
+                      ><input type="checkbox" name="quarantine" [(ngModel)]="line.quarantine" />
+                      Place in quarantine</label
+                    >
+                  }
+                </div>
+                <div class="tools">
+                  <strong
+                    >{{ units(line) }} base units
+                    @if (mode === 'purchases') {
+                      · {{ units(line) * (line.unit_cost || 0) | currency: 'INR' }}
+                    }
+                  </strong>
+                  @if (lines.length > 1) {
+                    <button type="button" class="secondary" (click)="lines.splice(i, 1)">
+                      Remove
+                    </button>
+                  }
+                </div>
+              </section>
+            }
+            <button type="button" class="secondary" (click)="addLine()">
+              + Add {{ mode === 'receive' ? 'batch' : 'line' }}
+            </button>
+          }
+          @if (mode === 'adjust') {
+            <h2>Manage batch {{ batch(key)?.number }}</h2>
+            <p>
+              {{ medicine(batch(key)!.medicine_id)?.product_name }} · {{ batch(key)?.quantity }} on
+              hand · {{ batch(key)?.invoice }}
+            </p>
+            <div class="fields">
+              <label
+                >Action<select name="action" [(ngModel)]="form['action']">
+                  @for (a of actions; track a) {
+                    <option>{{ a }}</option>
+                  }
+                </select></label
+              >
+              @if (['DAMAGE', 'RETURN'].includes(form['action'])) {
+                <label
+                  >Source<select name="source" [(ngModel)]="form['source_id']">
+                    @for (source of batch(key)?.sources; track source.id) {
+                      <option [ngValue]="source.id ?? 0">
+                        {{ source.path }} ({{ source.quantity }})
+                      </option>
+                    }
+                  </select></label
+                ><label
+                  >Units to remove<input
+                    type="number"
+                    required
+                    min="1"
+                    name="qty"
+                    [(ngModel)]="form['quantity']"
+                /></label>
+              } @else if (form['action'] === 'TEMPERATURE') {
+                <label
+                  >Temperature (°C)<input
+                    type="number"
+                    required
+                    step="0.01"
+                    name="temp"
+                    [(ngModel)]="form['temperature']"
+                /></label>
+              }
+              <label
+                >Reason / observation<input required name="reason" [(ngModel)]="form['reason']"
+              /></label>
+            </div>
+            @if (['QUARANTINE', 'RECALL', 'RELEASE'].includes(form['action'])) {
+              <p>
+                Applies to every receipt of this medicine and batch at this branch. Recalls cannot
+                be reversed.
+              </p>
+            }
+            @if (form['action'] === 'RETURN') {
+              <p>Records a physical supplier return only. No payment or credit is posted.</p>
+            }
+          }
+          @if (mode === 'cancel') {
+            <h2>Cancel {{ purchase(key)?.reference }}?</h2>
+            <p>This closes the order without receiving any stock.</p>
+          }
+          @if (error) {
+            <p role="alert">{{ error }}</p>
+          }
+          <footer>
+            <button type="button" class="secondary" (click)="mode = ''; error = ''">Back</button
+            ><button type="submit">
+              {{
+                mode === 'receive'
+                  ? 'Post receipt'
+                  : mode === 'cancel'
+                    ? 'Confirm cancellation'
+                    : 'Save'
+              }}
+            </button>
+          </footer>
+        </fieldset>
+      </form>
+    } @else {
+      @if(page==='categories'){
+        <section class="category-help"><h2>Categories for this pharmacy medicine master</h2><p>Each medicine belongs to a Pharmacy category. These categories stay within this branch and appear in its medicine storefront.</p></section>
+        <div class="table"><table><thead><tr><th>Pharmacy category</th><th>Medicines</th></tr></thead><tbody>
+        @for(c of d.categories;track c.id){<tr><td><strong>{{c.name}}</strong></td><td>{{c.medicine_count}}</td></tr>}@empty{<tr><td colspan="2">No Pharmacy categories yet. Create a category to add medicines.</td></tr>}
+        </tbody></table></div>
+      }
+      @if (page === 'batches') {
+        <div class="stats">
+          <div>
+            Receipt lots<strong>{{ d.batches.length }}</strong>
+          </div>
+          <div>
+            Stock value at cost<strong>{{ stockValue | currency: 'INR' }}</strong>
+          </div>
+          <div>Expiry order<strong>FEFO</strong></div>
+        </div>
+        <p>
+          Earliest eligible expiry first. Expired, recalled and quarantined units are excluded from
+          availability.
+        </p>
+      }
+      @if (page === 'movements') {
+        <p>Latest 200 batch events, newest first. Quantities are in base units.</p>
+      }
+      <div class="bar">
+        <input
+          type="search"
+          placeholder="Search records"
+          aria-label="Search records"
+          (keyup.enter)="locators()[0]?.open()"
+          [(ngModel)]="query"
+        />
+        @if (page === 'batches') {
+          <select aria-label="Batch status" [(ngModel)]="filter">
+            @for (
+              x of ['all', 'active', 'expiring', 'expired', 'quarantined', 'recalled', 'empty'];
+              track x
+            ) {
+              <option [value]="x">{{ x | titlecase }}</option>
+            }
+          </select>
+        }
+        @if (page === 'medicines') {
+          <a routerLink="/store-pharmacy-categories">Manage categories ↗</a>
+        }
+        @if (page === 'purchases') {
+          <a routerLink="/store-invoices">View invoices ↗</a>
+        }
+      </div>
+      <div class="table">
+        <table>
+          @switch (page) {
+            @case ('medicines') {
+              <thead>
+                <tr>
+                  <th>Medicine</th>
+                  <th>Manufacturer</th>
+                  <th>Pack</th>
+                  <th>Price / unit</th>
+                  <th>Available</th>
+                  <th>Shop</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (m of d.medicines; track m.id) {
+                  @if (matches(m.product_name, m.generic_name, m.barcode, m.manufacturer)) {
+                    <tr>
+                      <td>
+                        <b>{{ m.product_name }}</b> {{ m.strength
+                        }}<small>{{ m.generic_name }} {{ m.prescription ? '· Rx' : '' }}</small>
+                      </td>
+                      <td>{{ m.manufacturer }}</td>
+                      <td>
+                        {{ m.units_per_strip }} × {{ m.strips_per_box }}<small>{{ m.unit }}</small>
+                      </td>
+                      <td>{{ m.selling_price | currency: 'INR' }}</td>
+                      <td>
+                        <span [class.warn]="m.available <= m.reorder_level"
+                          >{{ m.available }}
+                          {{ m.available <= m.reorder_level ? '· Reorder' : '' }}</span
+                        >
+                      </td>
+                      <td>{{ m.available_online ? 'Published' : 'Hidden' }}</td>
+                      <td>
+                        @if (m.image_url) {
+                          <img
+                            class="medicine-thumb"
+                            [src]="api.imageUrl(m.image_url)"
+                            [alt]="m.product_name + ' package'"
+                            loading="lazy"
+                          />
+                        }
+                        <app-locator [code]="code" [product]="m.product_id" />
+                        <input
+                          #file
+                          hidden
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp,image/gif"
+                          (change)="photo(m.product_id, file)"
+                        />
+                        <button class="secondary" [disabled]="busy" (click)="file.click()">
+                          {{ m.image_url ? 'Change photo' : 'Add photo' }}
+                        </button>
+                        <button class="secondary" (click)="open('medicines', m.id)">Edit</button>
+                      </td>
+                    </tr>
+                  }
+                }
+              </tbody>
+            }
+            @case ('suppliers') {
+              <thead>
+                <tr>
+                  <th>Supplier</th>
+                  <th>Code</th>
+                  <th>Contact</th>
+                  <th>Licence</th>
+                  <th>GSTIN</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (s of d.suppliers; track s.id) {
+                  @if (matches(s.name, s.code, s.contact, s.licence)) {
+                    <tr>
+                      <td>
+                        <b>{{ s.name }}</b>
+                      </td>
+                      <td>{{ s.code }}</td>
+                      <td>{{ s.contact }}</td>
+                      <td>{{ s.licence }}</td>
+                      <td>{{ s.gstin || '—' }}</td>
+                    </tr>
+                  }
+                }
+              </tbody>
+            }
+            @case ('purchases') {
+              <thead>
+                <tr>
+                  <th>Order</th>
+                  <th>Supplier</th>
+                  <th>Received / ordered</th>
+                  <th>Value</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (p of d.purchases; track p.id) {
+                  @if (matches(p.reference, supplier(p.supplier_id), status(p))) {
+                    <tr>
+                      <td>
+                        <b>{{ p.reference }}</b
+                        ><small>{{ p.created_at | date }}</small>
+                      </td>
+                      <td>{{ supplier(p.supplier_id) }}</td>
+                      <td>
+                        @for (l of p.lines; track l.medicine_id) {
+                          <small
+                            >{{ medicine(l.medicine_id)?.product_name }} · {{ l.received }} /
+                            {{ l.units }}</small
+                          >
+                        }
+                      </td>
+                      <td>{{ p.total | currency: 'INR' }}</td>
+                      <td>
+                        <span>{{ status(p) }}</span>
+                      </td>
+                      <td>
+                        @if (['Open', 'Partial'].includes(status(p))) {
+                          <button (click)="open('receive', p.id)">Receive</button>
+                        }
+                        @if (status(p) === 'Open') {
+                          <button class="secondary" (click)="open('cancel', p.id)">Cancel</button>
+                        }
+                      </td>
+                    </tr>
+                  }
+                }
+              </tbody>
+            }
+            @case ('invoices') {
+              <thead>
+                <tr>
+                  <th>Supplier invoice</th>
+                  <th>Received</th>
+                  <th>Supplier</th>
+                  <th>Order</th>
+                  <th>Receipt lines</th>
+                  <th>Total cost</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (i of invoices; track i.reference + i.invoice) {
+                  <tr>
+                    <td>
+                      <b>{{ i.invoice }}</b>
+                    </td>
+                    <td>{{ i.date | date }}</td>
+                    <td>{{ i.supplier }}</td>
+                    <td>{{ i.reference }}</td>
+                    <td>
+                      @for (b of i.items; track b.id) {
+                        <small
+                          >{{ medicine(b.medicine_id)?.product_name }} · {{ b.number }} ·
+                          {{ b.received }} × {{ b.unit_cost | currency: 'INR' }}</small
+                        >
+                      }
+                    </td>
+                    <td>{{ i.total | currency: 'INR' }}</td>
+                  </tr>
+                }
+              </tbody>
+            }
+            @case ('batches') {
+              <thead>
+                <tr>
+                  <th>Medicine</th>
+                  <th>Batch / invoice</th>
+                  <th>Expiry</th>
+                  <th>On hand</th>
+                  <th>Unit cost</th>
+                  <th>Status</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (b of batches; track b.id) {
+                  <tr>
+                    <td>
+                      <b>{{ medicine(b.medicine_id)?.product_name }}</b
+                      ><small>{{ medicine(b.medicine_id)?.generic_name }}</small>
+                    </td>
+                    <td>
+                      {{ b.number }}<small>{{ b.invoice }}</small>
+                    </td>
+                    <td>
+                      {{ b.expires | date }}<small>Made {{ b.manufactured | date }}</small>
+                    </td>
+                    <td>{{ b.quantity }} / {{ b.received }}</td>
+                    <td>{{ b.unit_cost | currency: 'INR' }}</td>
+                    <td>
+                      <span [class.warn]="batchStatus(b) !== 'Active'">{{ batchStatus(b) }}</span>
+                      @if (nextBatch(b)) {
+                        <small>FEFO · First eligible</small>
+                      }
+                    </td>
+                    <td>
+                      <app-locator
+                        [code]="code"
+                        [product]="medicine(b.medicine_id)!.product_id"
+                        [batch]="b.id"
+                      />
+                      <button class="secondary" (click)="open('adjust', b.id)">Manage</button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            }
+            @case ('movements') {
+              <thead>
+                <tr>
+                  <th>When</th>
+                  <th>Medicine · batch</th>
+                  <th>Action</th>
+                  <th>Change</th>
+                  <th>Balance</th>
+                  <th>Note</th>
+                  <th>User ID</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (e of d.movements; track e.id) {
+                  @if (batch(e.batch_id); as b) {
+                    @if (
+                      matches(e.action, e.reason, b.number, medicine(b.medicine_id)?.product_name)
+                    ) {
+                      <tr>
+                        <td>{{ e.created_at | date: 'short' }}</td>
+                        <td>{{ medicine(b.medicine_id)?.product_name }} · {{ b.number }}</td>
+                        <td>
+                          {{ e.action }}
+                          @if (e.temperature !== null) {
+                            {{ e.temperature }} °C
+                          }
+                        </td>
+                        <td>{{ e.delta }}</td>
+                        <td>{{ e.balance }}</td>
+                        <td>{{ e.reason }}</td>
+                        <td>{{ e.created_by }}</td>
+                      </tr>
+                    }
+                  }
+                }
+              </tbody>
+            }
+          }
+        </table>
+        <p class="empty">
+          No matching records.
+          @if (page === 'batches' || page === 'invoices') {
+            <a routerLink="/store-purchases">Receive a purchase</a>
+          }
+        </p>
+      </div>
+    }
+  }
+</main>

@@ -52,7 +52,7 @@ export class StorePos implements OnInit {
     this.storefrontService.getMyStores().subscribe({
       next: ({ data }) => {
         this.stores = data;
-        this.storeCode = data[0]?.store_code ?? '';
+        this.storeCode = this.storefrontService.selectBranch(data);
         if (this.storeCode) this.loadCatalog();
         else this.loading = false;
         this.changeDetector.markForCheck();
@@ -114,6 +114,7 @@ export class StorePos implements OnInit {
   }
 
   selectStore(): void {
+    this.storefrontService.selectBranch(this.stores, this.storeCode);
     this.bill = [];
     this.catalog = null;
     this.loadCatalog();
@@ -200,6 +201,10 @@ export class StorePos implements OnInit {
   }
 
   private loadCatalog(): void {
+    if (this.storefrontService.pharmacy()) {
+      this.router.navigate(['/store-billing']);
+      return;
+    }
     if (!this.storeCode) return;
     this.loading = true;
     this.errorMessage = '';

@@ -1,0 +1,171 @@
+<header>
+  <div class="row wrap">
+    <strong><b aria-hidden="true">✚</b>{{ store().store_name }}</strong>
+    <app-pharmacy-checkout #checkout [catalog]="catalog()" />
+    <button [attr.aria-pressed]="onlySaved()" (click)="reset(!onlySaved())">
+      {{ onlySaved() ? 'All medicines' : 'My list · ' + saved().length }}
+    </button>
+  </div>
+</header>
+<main class="wrap">
+  <section class="hero">
+    <div>
+      <small>YOUR LOCAL PHARMACY</small>
+      <h1>Find your everyday<br />health essentials.</h1>
+      <label class="search">
+        <svg
+          width="22"
+          height="22"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          aria-hidden="true"
+        >
+          <circle cx="10" cy="10" r="7" />
+          <path d="m15 15 6 6" />
+        </svg>
+        <input
+          type="search"
+          list="matches"
+          aria-label="Search pharmacy catalog"
+          placeholder="Search brand, generic name or barcode"
+          [value]="query()"
+          (input)="query.set($any($event.target).value)"
+        />
+        <datalist id="matches">
+          @for (p of results().slice(0, 6); track p.product_id) {
+            <option [value]="p.product_name"></option>
+          }
+        </datalist>
+      </label>
+    </div>
+    <div class="hero-photo">
+      <img src="https://images.unsplash.com/photo-1580281657527-47f249e8f4df?auto=format&amp;fit=crop&amp;fm=jpg&amp;q=85&amp;w=1400"
+        alt="Healthcare professional working in a pharmacy" fetchpriority="high" referrerpolicy="no-referrer">
+      <a href="https://unsplash.com/photos/pharmacist-reaching-for-medication-on-shelf-byGTytEGjBo"
+        target="_blank" rel="noopener noreferrer">Photo by National Cancer Institute on Unsplash</a>
+    </div>
+  </section>
+  <aside class="row">
+    <div>
+      <strong>Visit the pharmacy</strong>
+      <p>{{ store().address || store().city || store().store_name }}</p>
+    </div>
+    @if (store().operating_hours) {
+      <div>
+        <strong>Opening hours</strong>
+        <p>{{ store().operating_hours }}</p>
+      </div>
+    }
+    <div>
+      <strong>In-store enquiries</strong>
+      <p>Bring your prescription for pharmacist review.</p>
+    </div>
+  </aside>
+  <div class="row">
+    <h2>{{ onlySaved() ? 'My list' : 'Browse medicines' }}</h2>
+    <label
+      ><input type="checkbox" [checked]="available()" (change)="available.set(!available())" /> In
+      stock only</label
+    >
+  </div>
+  @if (onlySaved()) {
+    <p>
+      Your list is kept for this visit. Saving an item does not reserve stock or place an order.
+    </p>
+  }
+  <nav aria-label="Product categories">
+    @for (c of [''].concat(categories()); track c) {
+      <button [attr.aria-pressed]="c === category()" (click)="category.set(c)">
+        {{ c || 'All medicines' }}
+      </button>
+    }
+  </nav>
+  <div class="browse-tools"><p aria-live="polite">
+    {{ results().length }} items ·
+    {{
+      store().pharmacy_orders
+        ? 'Order requests are available for listed medicines.'
+        : 'Online orders are disabled for this branch.'
+    }}
+  </p>
+<label class="sort">Sort medicines<select [value]="sort()" (change)="sort.set($any($event.target).value)"><option value="featured">Recommended</option><option value="name">Name</option><option value="price">Price ? low to high</option></select></label></div>
+    @if(found().approximate){<p>Possible spelling matches. Check the exact medicine and strength.</p>}<div class="grid">
+    @for (p of results(); track p.product_id) {
+      <article>
+        <button class="product" (click)="selected.set(p); detail.showModal()">
+          <div class="image">
+            @if (p.image_url) {
+              <img loading="lazy" [src]="api.imageUrl(p.image_url)" [alt]="p.product_name + ' package'" />
+            } @else {
+              ✚
+            }
+          </div>
+          <small>{{ p.category_name }}</small>
+          <h3>{{ p.product_name }}</h3>
+          @if (p.generic_name) {
+            <p>{{ p.generic_name }} {{ p.strength }}</p>
+          }
+          @if (p.prescription) {
+            <small>Prescription required</small>
+          }
+          <p>
+            {{ p.available_quantity > 0 ? 'In stock' : 'Out of stock' }}
+            {{ p.unit ? ' · ' + p.unit : '' }}
+          </p>
+        </button>
+        <div class="row">
+          <strong>{{ p.selling_price | currency: 'INR' }}</strong>
+          <button
+            (click)="toggle(p.product_id)"
+            [attr.aria-pressed]="saved().includes(p.product_id)"
+          >
+            {{ saved().includes(p.product_id) ? 'Saved ✓' : '+ Save' }}
+          </button>
+        </div>
+        @if (p.medicine_id && store().pharmacy_orders) {
+          <button [disabled]="p.available_quantity < 1" (click)="checkout.add(p)">
+            Add to cart
+          </button>
+        }
+      </article>
+    } @empty {
+      <aside>
+        @if (!catalog().products.length) {
+          <h3>No products published yet</h3>
+          Check with the pharmacy for current availability.
+        } @else {
+          <h3>{{ onlySaved() ? 'No saved items match' : 'No matches found' }}</h3>
+          <button (click)="reset()">Browse all products</button>
+        }
+      </aside>
+    }
+  </div>
+</main>
+<dialog #detail aria-labelledby="detail-name">
+  @if (selected(); as p) {
+    <div class="row">
+      <small>{{ p.category_name }}</small
+      ><button (click)="detail.close()">Close</button>
+    </div>
+    <div class="detail-image">@if(p.image_url){<img [src]="api.imageUrl(p.image_url)" [alt]="p.product_name + ' package'">}@else{<span>?</span>}</div>
+    <h2 id="detail-name">{{ p.product_name }}</h2>
+    <strong>{{ p.selling_price | currency: 'INR' }} {{ p.unit }}</strong>
+    @if (p.generic_name) {
+      <p>{{ p.generic_name }} {{ p.strength }} / {{ p.dosage_form }}</p>
+      <p>{{ p.composition }} / {{ p.manufacturer }}</p>
+      @if (p.prescription) {
+        <strong>Prescription required</strong>
+      }
+    }
+    <p>{{ p.description }}</p>
+    <p>
+      {{ p.available_quantity > 0 ? 'In stock' : 'Out of stock' }} · Confirm suitability and
+      prescription requirements with a pharmacist.
+    </p>
+    <button (click)="toggle(p.product_id)">
+      {{ saved().includes(p.product_id) ? 'Remove from list' : 'Save to my list' }}
+    </button>
+  }
+</dialog>

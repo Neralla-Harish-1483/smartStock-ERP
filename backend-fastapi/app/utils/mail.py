@@ -61,7 +61,7 @@ def send_master_password(receiver, password):
     Send master user temporary password
     """
 
-    subject = "🔐 SmartStock ERP - Temporary Password"
+    subject = "🔐 BizVerse - Temporary Password"
     html_password = escape(password)
 
     html_content = f"""
@@ -84,7 +84,7 @@ def send_master_password(receiver, password):
     <body>
         <div class="container">
             <div class="header">
-                <h1>🔄 SmartStock ERP</h1>
+                <h1>🔄 BizVerse</h1>
                 <p>Your Temporary Password</p>
             </div>
             <div class="content">
@@ -97,11 +97,11 @@ def send_master_password(receiver, password):
                     <li>Please change your password after logging in</li>
                     <li>If you didn't request this, please contact support immediately</li>
                 </ul>
-                <p>Best regards,<br><strong>SmartStock ERP Team</strong></p>
+                <p>Best regards,<br><strong>BizVerse Team</strong></p>
             </div>
             <div class="footer">
                 <p>This is an automated message. Please do not reply to this email.</p>
-                <p>&copy; 2024 SmartStock ERP. All rights reserved.</p>
+                <p>&copy; 2024 BizVerse. All rights reserved.</p>
             </div>
         </div>
     </body>
@@ -109,7 +109,7 @@ def send_master_password(receiver, password):
     """
     
     plain_content = f"""
-    SmartStock ERP - Temporary Password
+    BizVerse - Temporary Password
     ===================================
     
     Hello Master User,
@@ -124,7 +124,7 @@ def send_master_password(receiver, password):
     - If you didn't request this, please contact support immediately
     
     Best regards,
-    SmartStock ERP Team
+    BizVerse Team
     """
     
     return send_email(receiver, subject, html_content, plain_content)
@@ -134,7 +134,7 @@ def send_password_reset_confirmation(to_email: str, firstname: str = "User"):
     """
     Send password reset confirmation email to regular users
     """
-    subject = "✅ SmartStock ERP - Password Reset Confirmation"
+    subject = "✅ BizVerse - Password Reset Confirmation"
     
     html_content = f"""
     <!DOCTYPE html>
@@ -162,7 +162,7 @@ def send_password_reset_confirmation(to_email: str, firstname: str = "User"):
             <div class="content">
                 <div class="success-icon">🔐</div>
                 <h2>Hello {firstname},</h2>
-                <p>We're writing to confirm that your password has been successfully reset for your SmartStock ERP account.</p>
+                <p>We're writing to confirm that your password has been successfully reset for your BizVerse account.</p>
                 <p>Your account is now secure with your new password.</p>
                 
                 <div style="background: #ebf8ff; padding: 15px; border-radius: 5px; margin: 20px 0; border-left: 4px solid #3182ce;">
@@ -176,16 +176,16 @@ def send_password_reset_confirmation(to_email: str, firstname: str = "User"):
                 </div>
                 
                 <div style="text-align: center;">
-                    <a href="http://localhost:4200/login" class="button">🔑 Login to SmartStock ERP</a>
+                    <a href="http://localhost:4200/login" class="button">🔑 Login to BizVerse</a>
                 </div>
                 
                 <p>If you didn't request this password reset, please contact our support team immediately.</p>
                 
-                <p>Best regards,<br><strong>SmartStock ERP Team</strong></p>
+                <p>Best regards,<br><strong>BizVerse Team</strong></p>
             </div>
             <div class="footer">
                 <p>This is an automated confirmation. Please do not reply to this email.</p>
-                <p>&copy; 2024 SmartStock ERP. All rights reserved.</p>
+                <p>&copy; 2024 BizVerse. All rights reserved.</p>
             </div>
         </div>
     </body>
@@ -198,7 +198,7 @@ def send_password_reset_confirmation(to_email: str, firstname: str = "User"):
     
     Hello {firstname},
     
-    Your password has been successfully reset for your SmartStock ERP account.
+    Your password has been successfully reset for your BizVerse account.
     
     Your account is now secure with your new password.
     
@@ -211,7 +211,7 @@ def send_password_reset_confirmation(to_email: str, firstname: str = "User"):
     If you didn't request this password reset, please contact our support team immediately.
     
     Best regards,
-    SmartStock ERP Team
+    BizVerse Team
     """
     
     return send_email(to_email, subject, html_content, plain_content)
@@ -226,7 +226,7 @@ def send_supplier_credentials(
     Send supplier account credentials after supplier approval.
     """
 
-    subject = "🔐 SmartStock ERP - Supplier Account Created"
+    subject = "🔐 BizVerse - Supplier Account Created"
 
     html_content = f"""
     <!DOCTYPE html>
@@ -305,7 +305,7 @@ def send_supplier_credentials(
         <div class="container">
 
             <div class="header">
-                <h1>🔐 SmartStock ERP</h1>
+                <h1>🔐 BizVerse</h1>
                 <p>Supplier Account Created</p>
             </div>
 
@@ -315,7 +315,7 @@ def send_supplier_credentials(
 
                 <p>
                     Your supplier account has been successfully
-                    created in SmartStock ERP.
+                    created in BizVerse.
                 </p>
 
                 <div class="credentials">
@@ -365,12 +365,12 @@ def send_supplier_credentials(
 
                 <p>
                     If you did not expect this account, please
-                    contact the SmartStock ERP administrator.
+                    contact the BizVerse administrator.
                 </p>
 
                 <p>
                     Best regards,<br>
-                    <strong>SmartStock ERP Team</strong>
+                    <strong>BizVerse Team</strong>
                 </p>
 
             </div>
@@ -382,7 +382,7 @@ def send_supplier_credentials(
                 </p>
 
                 <p>
-                    &copy; 2026 SmartStock ERP.
+                    &copy; 2026 BizVerse.
                     All rights reserved.
                 </p>
             </div>
@@ -394,7 +394,7 @@ def send_supplier_credentials(
     """
 
     plain_content = f"""
-SmartStock ERP - Supplier Account Created
+BizVerse - Supplier Account Created
 ==========================================
 
 Hello {supplier_name},
@@ -421,10 +421,10 @@ IMPORTANT
 Please use your registered email address as your username.
 
 If you did not expect this account, please contact the
-SmartStock ERP administrator.
+BizVerse administrator.
 
 Best regards,
-SmartStock ERP Team
+BizVerse Team
 """
 
     return send_email(
@@ -442,7 +442,7 @@ def send_manufacturer_credentials(
     """
     Send manufacturer account credentials after manufacturer onboarding.
     """
-    subject = "🔐 SmartStock ERP - Manufacturer Account Created"
+    subject = "🔐 BizVerse - Manufacturer Account Created"
 
     html_content = f"""
     <!DOCTYPE html>
@@ -521,7 +521,7 @@ def send_manufacturer_credentials(
         <div class="container">
 
             <div class="header">
-                <h1>🏭 SmartStock ERP</h1>
+                <h1>🏭 BizVerse</h1>
                 <p>Manufacturer Account Created</p>
             </div>
 
@@ -531,7 +531,7 @@ def send_manufacturer_credentials(
 
                 <p>
                     Your manufacturer account has been successfully
-                    created in SmartStock ERP.
+                    created in BizVerse.
                 </p>
 
                 <div class="credentials">
@@ -581,12 +581,12 @@ def send_manufacturer_credentials(
 
                 <p>
                     If you did not expect this account, please
-                    contact the SmartStock ERP administrator.
+                    contact the BizVerse administrator.
                 </p>
 
                 <p>
                     Best regards,<br>
-                    <strong>SmartStock ERP Team</strong>
+                    <strong>BizVerse Team</strong>
                 </p>
 
             </div>
@@ -598,7 +598,7 @@ def send_manufacturer_credentials(
                 </p>
 
                 <p>
-                    &copy; 2026 SmartStock ERP.
+                    &copy; 2026 BizVerse.
                     All rights reserved.
                 </p>
             </div>
@@ -610,7 +610,7 @@ def send_manufacturer_credentials(
     """
 
     plain_content = f"""
-SmartStock ERP - Manufacturer Account Created
+BizVerse - Manufacturer Account Created
 ==============================================
 
 Hello {manufacturer_name},
@@ -637,10 +637,10 @@ IMPORTANT
 Please use your registered email address as your username.
 
 If you did not expect this account, please contact the
-SmartStock ERP administrator.
+BizVerse administrator.
 
 Best regards,
-SmartStock ERP Team
+BizVerse Team
 """
 
     return send_email(
@@ -680,7 +680,7 @@ def send_store_onboarded_email(
         )
     else:
         password_row = ""
-        password_line = "Password: your existing SmartStock ERP password"
+        password_line = "Password: your existing BizVerse password"
         account_note = (
             "This store has been added to your existing account. "
             "Please sign in with your current password."
@@ -692,14 +692,14 @@ def send_store_onboarded_email(
     <body style="margin:0;padding:24px;background:#f1f5f9;font-family:Arial,sans-serif;line-height:1.6;color:#1e293b;">
         <div style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:8px;overflow:hidden;">
             <div style="background:#0f172a;color:#ffffff;padding:24px 32px;">
-                <div style="font-size:20px;font-weight:bold;">SmartStock ERP</div>
+                <div style="font-size:20px;font-weight:bold;">BizVerse</div>
                 <div style="color:#cbd5e1;">Store onboarding confirmation</div>
             </div>
             <div style="padding:32px;">
                 <p>Dear {escape(owner_name)},</p>
                 <p>We are pleased to inform you that your store
                    <strong>{escape(store_name)}</strong> has been onboarded successfully
-                   on SmartStock ERP.</p>
+                   on BizVerse.</p>
                 <div style="background:#f8fafc;border-left:4px solid #2563eb;padding:16px 20px;">
                 <strong>Your store and login details</strong>
                 <table style="width:100%;">
@@ -713,10 +713,10 @@ def send_store_onboarded_email(
                 </div>
                 <p>{escape(account_note)}</p>
                 <p style="text-align:center;margin:28px 0;">
-                    <a href="{escape(login_url)}" style="background:#2563eb;color:#ffffff;padding:12px 28px;border-radius:6px;text-decoration:none;font-weight:bold;">Log in to SmartStock ERP</a>
+                    <a href="{escape(login_url)}" style="background:#2563eb;color:#ffffff;padding:12px 28px;border-radius:6px;text-decoration:none;font-weight:bold;">Log in to BizVerse</a>
                 </p>
-                <p>If you were not expecting this email, please contact your SmartStock ERP administrator.</p>
-                <p>Kind regards,<br><strong>SmartStock ERP Team</strong></p>
+                <p>If you were not expecting this email, please contact your BizVerse administrator.</p>
+                <p>Kind regards,<br><strong>BizVerse Team</strong></p>
             </div>
             <div style="padding:16px 32px;background:#f8fafc;color:#64748b;font-size:12px;text-align:center;">
                 This is an automated message. Please do not reply to this email.
@@ -728,7 +728,7 @@ def send_store_onboarded_email(
 
     plain_content = f"""Dear {owner_name},
 
-We are pleased to inform you that your store {store_name} has been onboarded successfully on SmartStock ERP.
+We are pleased to inform you that your store {store_name} has been onboarded successfully on BizVerse.
 
 Store name: {store_name}
 Store code: {store_code}
@@ -739,10 +739,10 @@ Username: {recipient_email}
 
 Log in: {login_url}
 
-If you were not expecting this email, please contact your SmartStock ERP administrator.
+If you were not expecting this email, please contact your BizVerse administrator.
 
 Kind regards,
-SmartStock ERP Team
+BizVerse Team
 
 This is an automated message. Please do not reply to this email.
 """

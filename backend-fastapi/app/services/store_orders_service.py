@@ -14,8 +14,10 @@ from fastapi import HTTPException
 from sqlalchemy import and_, case, func, literal_column, or_
 from sqlalchemy.orm import Session
 
+from app.services.pharmacy import stock_by_product, Medicine
 from app.db_models import (
     TCategory,
+    TMasters,
     TProducts,
     TStoreOrderItems,
     TStoreOrders,
@@ -222,6 +224,26 @@ def initialize_store_catalog(store: TStores, db: Session):
         db.commit()
 
 
+def _business_codes(stores, db: Session):
+    ids = {store.business_type for store in stores if getattr(store, "business_type", None)}
+    if not ids:
+        return {}
+    return {
+        key: code.strip().upper()
+        for key, code in db.query(TMasters.master_id, TMasters.master_code)
+        .filter(TMasters.master_type_id == 18, TMasters.master_id.in_(ids)).all()
+    }
+
+
+def _is_pharmacy(store, db: Session):
+    return _business_codes([store], db).get(store.business_type) == "PHARMACY"
+
+
+def _check_sale_enabled(store, db: Session):
+    if _is_pharmacy(store, db):
+        raise HTTPException(status_code=409, detail="Pharmacy dispensing is not enabled for this store.")
+
+
 def get_public_store_catalog(store_code: str, db: Session, public_only: bool = True):
     store_query = db.query(TStores).filter(
         TStores.store_code == store_code,
@@ -234,6 +256,7 @@ def get_public_store_catalog(store_code: str, db: Session, public_only: bool = T
     if store is None:
         raise HTTPException(status_code=404, detail="Store not found.")
 
+    business_code = _business_codes([store], db).get(store.business_type)
     product_filters = [
         TStoreProducts.store_id == store.store_id,
         TStoreProducts.is_active.is_(True),
@@ -395,10 +418,45 @@ def get_public_store_catalog(store_code: str, db: Session, public_only: bool = T
             }
         )
 
+    if business_code == "PHARMACY":
+        from app.databasemodels.pharmacy_categories import PharmacyCategory
+        totals = stock_by_product(db, store.store_id)
+        medicines_by_product = {
+            row["medicine"].product_id: row["medicine"] for row in totals.values()
+        }
+        pharmacy_categories = {
+            category.id: category for category in db.query(PharmacyCategory)
+                .filter(PharmacyCategory.store_id == store.store_id).all()
+        }
+        pharmacy_counts = {}
+        # The generic store catalog can contain historical retail products.
+        # A pharmacy storefront only publishes products linked to its medicine master.
+        products = [item for item in products if item["product_id"] in medicines_by_product]
+        for item in products:
+            med = medicines_by_product[item["product_id"]]
+            row = totals[item["product_id"]]
+            category = pharmacy_categories.get(med.pharmacy_category_id)
+            if not category:
+                continue
+            item.update(medicine_id=med.id, available_quantity=row["available"],
+                        generic_name=med.generic_name, manufacturer=med.manufacturer,
+                        composition=med.composition, strength=med.strength,
+                        dosage_form=med.dosage_form, prescription=med.prescription,
+                        category_id=category.id, category_name=category.name)
+            pharmacy_counts[category.id] = pharmacy_counts.get(category.id,0)+1
+        products = [item for item in products if "medicine_id" in item]
+        category_items_by_id = {
+            key: {"store_category_id":key,"name":category.name,
+                  "product_count":pharmacy_counts.get(key,0)}
+            for key,category in pharmacy_categories.items()
+            if pharmacy_counts.get(key,0)>0
+        }
+
     return {
         "store": {
             "store_name": store.display_name or store.store_name,
             "store_code": store.store_code,
+            "business_type_code": business_code,
             "description": store.description,
             "city": store.city,
             "address": ", ".join(
@@ -406,7 +464,8 @@ def get_public_store_catalog(store_code: str, db: Session, public_only: bool = T
             ),
             "operating_hours": store.operating_hours,
             "pickup_available": bool(store.pickup_available),
-            "accept_online_orders": bool(store.accept_online_orders),
+            "pharmacy_orders": business_code == "PHARMACY" and bool(store.accept_online_orders),
+            "accept_online_orders": business_code != "PHARMACY" and bool(store.accept_online_orders),
             "minimum_order": float(store.minimum_order or 0),
             "delivery_available": bool(store.delivery_available),
             "delivery_charge": float(store.delivery_charge or 0),
@@ -758,8 +817,10 @@ def create_owner_product(
     request: StoreProductCreateRequest,
     user: TUsers,
     db: Session,
+    *, commit: bool = True,
 ):
-    initialize_store_catalog(store, db)
+    if commit:
+        initialize_store_catalog(store, db)
     name = request.product_name.strip()
     if not name:
         raise HTTPException(status_code=422, detail="Product name cannot be empty.")
@@ -836,7 +897,10 @@ def create_owner_product(
             created_by=user.userid,
         )
         db.add_all([inventory, details])
-        db.commit()
+        if commit:
+            db.commit()
+        else:
+            db.flush()
         db.refresh(product)
         db.refresh(inventory)
         db.refresh(details)
@@ -1010,6 +1074,13 @@ def build_catalog_import_template(kind: str) -> bytes:
     return output.getvalue()
 
 
+def _guard_batch_stock(store, product_id, db):
+    if _is_pharmacy(store, db) and db.query(Medicine.id).filter_by(
+        store_id=store.store_id, product_id=product_id
+    ).first():
+        raise HTTPException(409, "Manage this medicine through pharmacy batches.")
+
+
 def update_owner_product(
     store: TStores,
     product_id: int,
@@ -1017,6 +1088,8 @@ def update_owner_product(
     user: TUsers,
     db: Session,
 ):
+    if set(changes) != {"image_url"}:
+        _guard_batch_stock(store, product_id, db)
     initialize_store_catalog(store, db)
     product, inventory, details = _get_store_product(store, product_id, db)
     if "image_url" in changes:
@@ -1065,6 +1138,7 @@ def update_owner_product(
 
 
 def delete_owner_product(store: TStores, product_id: int, db: Session):
+    _guard_batch_stock(store, product_id, db)
     initialize_store_catalog(store, db)
     _product, inventory, details = _get_store_product(store, product_id, db)
     if Decimal(str(inventory.reserved_quantity or 0)) > 0:
@@ -1104,8 +1178,10 @@ def get_owner_stores(user: TUsers, db: Session):
 
     if not stores:
         raise HTTPException(status_code=403, detail="No store is assigned to this account.")
+    codes = _business_codes(stores, db)
     return [
         {
+            "business_type_code": codes.get(getattr(store, "business_type", None)),
             "store_id": store.store_id,
             "store_code": store.store_code,
             "store_name": store.display_name or store.store_name,
@@ -1139,6 +1215,7 @@ def _create_order(
     user_id: Optional[int] = None,
     customer: Optional[TStoreCustomers] = None,
 ):
+    _check_sale_enabled(store, db)
     fulfillment_type = getattr(request, "fulfillment_type", "PICKUP")
     scheduled_for = getattr(request, "scheduled_for", None)
     delivery_address = (getattr(request, "delivery_address", None) or "").strip() or None
@@ -1405,6 +1482,8 @@ def update_customer_order_status(
     db: Session,
     payment_method: str = "CASH",
 ):
+    if status != "CANCELLED":
+        _check_sale_enabled(store, db)
     order = (
         db.query(TStoreOrders)
         .filter(
@@ -1472,6 +1551,61 @@ def update_customer_order_status(
     return {"status": order.status, "payment_status": order.payment_status}
 
 
+def _pharmacy_metrics(store, db, today, tz):
+    from app.databasemodels.pharmacy_workforce import Workday, SalaryExpense
+    from app.databasemodels.pharmacy_sales import Ticket
+    pending = db.query(Ticket).filter(Ticket.store_id == store.store_id)
+    start = datetime.combine(today, datetime.min.time(), tz).astimezone(timezone.utc)
+    month = datetime.combine(today.replace(day=1), datetime.min.time(), tz).astimezone(timezone.utc)
+    today_sales, month_sales = db.query(
+        func.sum(case((TStoreOrders.paid_date >= start, TStoreOrders.total_amount), else_=0)),
+        func.sum(TStoreOrders.total_amount),
+    ).filter(
+        TStoreOrders.store_id == store.store_id, TStoreOrders.payment_status == "PAID",
+        TStoreOrders.paid_date >= month, TStoreOrders.paid_date < start + timedelta(days=1),
+    ).one()
+    totals = stock_by_product(db, store.store_id)
+    reorder = []
+    count = low = empty = 0
+    value = Decimal(0)
+    for inv, details in db.query(TStoreProducts, TStoreProductDetails).join(
+        TStoreProductDetails, and_(
+            TStoreProductDetails.product_id == TStoreProducts.product_id,
+            TStoreProductDetails.store_id == TStoreProducts.store_id,
+        )
+    ).join(TProducts, TProducts.product_id == TStoreProducts.product_id).filter(
+        TStoreProducts.store_id == store.store_id, TStoreProducts.is_active.is_(True),
+        TStoreProducts.is_deleted.is_(False), TStoreProductDetails.is_active.is_(True),
+        TStoreProductDetails.is_deleted.is_(False), TProducts.is_deleted.is_(False),
+        TProducts.status == "active",
+    ):
+        row = totals.get(inv.product_id)
+        count += 1
+        qty = row["available"] if row else (inv.available_quantity or 0)
+        value += row["cost"] if row else (inv.stock_quantity or 0) * (details.purchase_price or 0)
+        empty += int(qty <= 0)
+        low += int(0 < qty <= (inv.reorder_level or 0))
+        if qty <= (inv.reorder_level or 0):
+            reorder.append(dict(product_name=details.product_name, available_quantity=float(qty),
+                                reorder_level=float(inv.reorder_level or 0)))
+    return {
+        "reorder": sorted(reorder, key=lambda item: item["available_quantity"])[:10],
+        "attendance": db.query(Workday).filter(Workday.store_id==store.store_id,
+            Workday.day==today,Workday.status=="PRESENT").count(),
+        "salary_expense": float(db.query(func.sum(SalaryExpense.amount)).filter(
+            SalaryExpense.store_id==store.store_id, SalaryExpense.period==today.replace(day=1)).scalar() or 0),
+        "reviews": pending.filter(Ticket.status == "REVIEW").count(),
+        "pending": pending.filter(Ticket.status.in_(["READY", "REVIEW", "APPROVED"]),
+                                  Ticket.customer_id.is_not(None)).count(),
+        "medicines": len(totals),
+        "expired": sum(row["expired"] for row in totals.values()),
+        "expiring": sum(row["expiring"] for row in totals.values()),
+        "today_sales": float(today_sales or 0), "month_sales": float(month_sales or 0),
+        "products": count, "stock_value": float(value or 0),
+        "low_stock": low or 0, "out_of_stock": empty or 0,
+    }
+
+
 def get_owner_dashboard(store: TStores, days: int, db: Session):
     initialize_store_catalog(store, db)
     india_timezone = timezone(timedelta(hours=5, minutes=30))
@@ -1506,7 +1640,11 @@ def get_owner_dashboard(store: TStores, days: int, db: Session):
         )
         .scalar()
     )
-    local_paid_day = func.date(func.timezone("Asia/Kolkata", TStoreOrders.paid_date))
+    local_paid_day = (
+        func.date(TStoreOrders.paid_date, "+330 minutes")
+        if db.get_bind().dialect.name == "sqlite"
+        else func.date(func.timezone("Asia/Kolkata", TStoreOrders.paid_date))
+    )
     daily_sales = (
         db.query(
             local_paid_day,
@@ -1601,6 +1739,8 @@ def get_owner_dashboard(store: TStores, days: int, db: Session):
             "store_name": store.display_name or store.store_name,
             "store_code": store.store_code,
         },
+        **({"pharmacy": _pharmacy_metrics(store, db, today_local, india_timezone)}
+           if _is_pharmacy(store, db) else {}),
         "period_days": days,
         "sales_total": float(revenue or 0),
         "order_count": total_orders,
@@ -1669,12 +1809,16 @@ def get_owner_inventory(store: TStores, db: Session):
         .order_by(TStoreProductDetails.product_name)
         .all()
     )
+    totals = stock_by_product(db, store.store_id) if _is_pharmacy(store, db) else {}
     products = []
     for product, inventory, details, category in rows:
         stock = Decimal(str(inventory.stock_quantity or 0))
         available = Decimal(str(inventory.available_quantity or 0))
         reorder_level = Decimal(str(inventory.reorder_level or 0))
         purchase_price = Decimal(str(details.purchase_price or 0))
+        managed = totals.get(product.product_id)
+        if managed:
+            available = managed["available"]
         products.append(
             {
                 "product_id": product.product_id,
@@ -1687,7 +1831,8 @@ def get_owner_inventory(store: TStores, db: Session):
                 "reserved_quantity": float(inventory.reserved_quantity or 0),
                 "available_quantity": float(available),
                 "reorder_level": float(reorder_level),
-                "stock_value": float(stock * purchase_price),
+                "medicine_generic": managed["medicine"].generic_name if managed else None,
+                "stock_value": float(managed["cost"] if managed else stock * purchase_price),
                 "status": "OUT OF STOCK" if available <= 0 else (
                     "LOW STOCK" if available <= reorder_level else "IN STOCK"
                 ),
@@ -1709,6 +1854,7 @@ def update_owner_inventory(
     reorder_level: Decimal,
     db: Session,
 ):
+    _guard_batch_stock(store, product_id, db)
     inventory = (
         db.query(TStoreProducts)
         .filter(
@@ -1907,6 +2053,7 @@ def get_owner_order_details(store: TStores, order_id: int, db: Session):
         "created_date": order.created_date,
         "items": [
             {
+                "product_id": item.product_id,
                 "product_name": item.product_name,
                 "quantity": float(item.quantity),
                 "unit_price": float(item.unit_price),

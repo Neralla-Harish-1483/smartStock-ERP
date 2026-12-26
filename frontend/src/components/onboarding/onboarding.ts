@@ -20,6 +20,7 @@ export interface OnboardingRequest {
   // Store fields
   store_name?: string | null;
   store_type?: string | null;
+  business_type?: number | null;
   store_id?: number | null;
   // Supplier fields
   supplier_name?: string | null;
@@ -367,6 +368,7 @@ export class Onboarding implements OnInit {
         request_type: 'STORE' as const,
         store_name: item.store_name || null,
         store_type: item.store_type || null,
+        business_type: item.business_type ?? null,
         store_id: item.store_id || null,
         warehouse_id: item.warehouse_id || null,
         status: statusMap[item.request_status] || 'Pending Onboarding',
@@ -1099,7 +1101,10 @@ export class Onboarding implements OnInit {
       store_name: this.formData.storeName,
       display_name: this.formData.displayName || this.formData.storeName,
       store_type: this.formData.businessType,
+      business_type: this.selectedRequest?.business_type ?? null,
       description: this.formData.description,
+      owner_name: this.formData.ownerName,
+      owner_mobile: this.formData.ownerMobile,
       contact_person: this.formData.ownerName,
       owner_email: this.formData.ownerEmail,
       contact_number: this.formData.ownerMobile,

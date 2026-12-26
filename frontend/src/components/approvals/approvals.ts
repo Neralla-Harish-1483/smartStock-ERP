@@ -533,10 +533,10 @@ export class Approvals implements OnInit {
 
   loadUsers(): void {
     this.users = [
-      { userid: 1, firstname: 'Admin', lastname: 'User', username: 'admin@smartstock.com' },
+      { userid: 1, firstname: 'Admin', lastname: 'User', username: 'admin@bizverse.example' },
       { userid: 2, firstname: 'Harish', lastname: 'Neralla', username: 'harish@gmail.com' },
-      { userid: 3, firstname: 'Ramesh', lastname: 'Kumar', username: 'ramesh.kumar@smartstock.com' },
-      { userid: 4, firstname: 'Priya', lastname: 'Sharma', username: 'priya.sharma@smartstock.com' }
+      { userid: 3, firstname: 'Ramesh', lastname: 'Kumar', username: 'ramesh.kumar@bizverse.example' },
+      { userid: 4, firstname: 'Priya', lastname: 'Sharma', username: 'priya.sharma@bizverse.example' }
     ];
   }
 

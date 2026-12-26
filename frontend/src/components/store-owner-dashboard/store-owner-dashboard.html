@@ -1,4 +1,11 @@
-﻿<main class="dashboard-page">
+﻿@if (storefrontService.pharmacy()) {
+  <app-pharmacy-dashboard [stores]="stores" [code]="storeCode" [data]="dashboard"
+    [busy]="loading" [error]="errorMessage" [days]="days"
+    (branch)="storeCode=$event; selectStore()" (period)="selectPeriod($event)" />
+} @else if (loading && !stores.length) {
+  <p role="status">Loading stores…</p>
+} @else {
+<main class="dashboard-page">
   <header class="page-header">
     <div>
       <p class="eyebrow">Store management</p>
@@ -196,3 +203,5 @@
     </section>
   </ng-container>
 </main>
+
+}

@@ -1,0 +1,194 @@
+<main>
+  <header class="top">
+    <div>
+      <small><rx-icon name="cross" /> Pharmacy overview</small>
+      <h1>{{ active()?.store_name || 'Dashboard' }}</h1>
+    </div>
+    <div class="tools">
+      @if (stores().length > 1) {
+        <select
+          aria-label="Branch"
+          (change)="focusDay.set(''); branch.emit($any($event.target).value)"
+        >
+          @for (s of stores(); track s.store_code) {
+            <option [value]="s.store_code" [selected]="code() === s.store_code">
+              {{ s.store_name }}
+            </option>
+          }
+        </select>
+      }
+      <button
+        title="Refresh dashboard"
+        aria-label="Refresh dashboard"
+        (click)="period.emit(days())"
+        [disabled]="busy()"
+      >
+        <rx-icon name="refresh" />
+      </button>
+      <a [routerLink]="['/shop', code()]">View shop <rx-icon name="external" /></a>
+      <a class="primary" routerLink="/store-billing"><rx-icon name="pos" /> Open POS</a>
+    </div>
+  </header>
+  @if (error()) {
+    <section role="alert">{{ error() }}</section>
+  } @else if (busy()) {
+    <section role="status">Updating pharmacy overview…</section>
+  } @else if (data(); as d) {
+    @if (d.pharmacy; as m) {
+      <div class="metrics">
+        <a class="hero" routerLink="/store-insights"
+          ><span class="badge"><rx-icon name="rupee" /></span><rx-icon name="external" /><span
+            >Today's sales</span
+          ><strong>{{ m.today_sales | currency: 'INR' }}</strong></a
+        >
+        <a class="blue" routerLink="/store-reports"
+          ><span class="badge"><rx-icon name="trend" /></span><rx-icon name="external" /><span
+            >Month to date</span
+          ><strong>{{ m.month_sales | currency: 'INR' }}</strong></a
+        >
+        <a class="purple" routerLink="/store-inventory"
+          ><span class="badge"><rx-icon name="box" /></span><rx-icon name="external" /><span
+            >Stock at cost</span
+          ><strong>{{ m.stock_value | currency: 'INR' }}</strong></a
+        >
+        <a class="teal" routerLink="/store-medicines"
+          ><span class="badge"><rx-icon name="pill" /></span><rx-icon name="external" /><span
+            >Medicines</span
+          ><strong>{{ m.medicines }}</strong></a
+        >
+      </div>
+      <div class="columns">
+        <section class="sales">
+          <header>
+            <h2><rx-icon name="chart" />Sales activity</h2>
+            <div class="range">
+              @for (n of [7, 14, 30]; track n) {
+                <button
+                  [attr.aria-pressed]="days() === n"
+                  (click)="focusDay.set(''); period.emit(n)"
+                >
+                  {{ n }}d
+                </button>
+              }
+            </div>
+          </header>
+          <strong>{{ d.sales_total | currency: 'INR' }}</strong>
+          <p>
+            {{ d.order_count }} orders <span>·</span>
+            {{ d.average_order_value | currency: 'INR' }} average order
+          </p>
+          <div class="chart" role="group" aria-label="Daily paid sales">
+            @for (point of series(); track point.date; let i = $index) {
+              <button
+                (focus)="focusDay.set(point.date)"
+                (mouseenter)="focusDay.set(point.date)"
+                (click)="focusDay.set(point.date)"
+                [attr.aria-label]="point.date + ' ' + (point.amount | currency: 'INR')"
+                [attr.aria-pressed]="point.date === day()?.date"
+              >
+                <span [style.height.%]="point.height"></span>
+                @if (days() === 7 || i % (days() === 14 ? 2 : 5) === 0) {
+                  <time>{{ point.date | date: (days() === 7 ? 'EEE' : 'dd') }}</time>
+                }
+              </button>
+            }
+            @if (!hasSales()) {
+              <div class="blank">No paid sales in this period</div>
+            }
+          </div>
+          @if (day(); as sample) {
+            <footer aria-live="polite">
+              <i></i>{{ sample.date | date: 'd MMM y' }}
+              <b>{{ sample.amount | currency: 'INR' }}</b>
+            </footer>
+          }
+        </section>
+        <section class="attention">
+          <header>
+            <h2><rx-icon name="warn" />Needs attention</h2>
+          </header>
+          <a routerLink="/store-requests" class="row blue"
+            ><span class="badge"><rx-icon name="bag" /></span>Pending online orders<b
+              [class.clear]="!m.pending"
+              >{{ m.pending }}</b
+            ><rx-icon name="arrow"
+          /></a>
+          <a routerLink="/store-prescriptions" class="row purple"
+            ><span class="badge"><rx-icon name="rx" /></span>Prescription reviews<b
+              [class.clear]="!m.reviews"
+              >{{ m.reviews }}</b
+            ><rx-icon name="arrow"
+          /></a>
+          <a routerLink="/store-inventory" class="row amber"
+            ><span class="badge"><rx-icon name="box" /></span>Low stock<b
+              [class.clear]="!m.low_stock"
+              >{{ m.low_stock }}</b
+            ><rx-icon name="arrow"
+          /></a>
+          <a routerLink="/store-inventory" class="row red"
+            ><span class="badge"><rx-icon name="stop" /></span>Out of stock<b
+              [class.clear]="!m.out_of_stock"
+              >{{ m.out_of_stock }}</b
+            ><rx-icon name="arrow"
+          /></a>
+          <a routerLink="/store-batches" [queryParams]="{ filter: 'expiring' }" class="row amber"
+            ><span class="badge"><rx-icon name="clock" /></span>Expiring batches<b
+              [class.clear]="!m.expiring"
+              >{{ m.expiring }}</b
+            ><rx-icon name="arrow"
+          /></a>
+          <a routerLink="/store-batches" [queryParams]="{ filter: 'expired' }" class="row red"
+            ><span class="badge"><rx-icon name="warn" /></span>Expired batches<b
+              [class.clear]="!m.expired"
+              >{{ m.expired }}</b
+            ><rx-icon name="arrow"
+          /></a>
+        </section>
+        <section>
+          <header>
+            <h2><rx-icon name="bag" />Recent orders</h2>
+            <a routerLink="/store-requests">All orders <rx-icon name="arrow" /></a>
+          </header>
+          @for (o of d.recent_orders; track o.order_id) {
+            <a class="row" routerLink="/store-requests"
+              ><span>{{ o.order_number }}</span
+              ><em>{{ o.status }}</em
+              ><b>{{ o.total_amount | currency: 'INR' }}</b></a
+            >
+          } @empty {
+            <div class="empty"><rx-icon name="bag" />No orders in this period.</div>
+          }
+        </section>
+        <section>
+          <header>
+            <h2><rx-icon name="cart" />Reorder watch</h2>
+            <a routerLink="/store-purchases">Purchases <rx-icon name="arrow" /></a>
+          </header>
+          @for (p of m.reorder; track $index) {
+            <a routerLink="/store-inventory" class="row"
+              >{{ p.product_name }}<b>{{ p.available_quantity }} left</b></a
+            >
+          } @empty {
+            <div class="empty"><rx-icon name="check" />All products above reorder level.</div>
+          }
+        </section>
+      </div>
+      <section class="summary">
+        <a routerLink="/store-products"
+          ><rx-icon name="list" />Catalog items <b>{{ m.products }}</b></a
+        >
+        <a routerLink="/store-attendance"
+          ><rx-icon name="team" />Present today <b>{{ m.attendance }}</b></a
+        >
+        @if (m.salary_expense !== undefined) {
+          <a routerLink="/store-payroll"
+            ><rx-icon name="wallet" />Approved salaries this month
+            <b>{{ m.salary_expense | currency: 'INR' }}</b></a
+          >
+        }
+      </section>
+    } @else {
+      <p role="alert">Pharmacy metrics are unavailable. Refresh to retry.</p>
+    }
+  }
+</main>

@@ -3,11 +3,13 @@ import { CommonModule } from '@angular/common';
 import { Router, RouterModule } from '@angular/router';
 import { AuthService } from '../../services/login.service/auth.service';
 import {GetLoginFromTokenService} from '../../services/auth.service';
-
+import { StorefrontService } from '../../services/storefront/storefront.service';
+import { PharmacyNav } from '../pharmacy/nav';
 
 @Component({
+  providers: [StorefrontService],
   selector: 'app-home',
-  imports: [CommonModule, RouterModule],
+  imports: [CommonModule, RouterModule, PharmacyNav],
   templateUrl: './home.html',
   styleUrl: './home.css',
 })
@@ -45,6 +47,7 @@ export class Home implements OnInit {
   role_name = signal('')
 
   constructor(
+    readonly branches: StorefrontService,
     private router: Router,
     private apiService: AuthService,
     private getLoginFromTokenService: GetLoginFromTokenService
@@ -102,6 +105,10 @@ export class Home implements OnInit {
 
   getCurrentUser() {
     return this.getLoginFromTokenService.currentUser();
+  }
+
+  get pharmacyPage(): boolean {
+    return this.branches.pharmacy() && /^\/(store-|pos\b)/.test(this.router.url);
   }
 
   isStoreOwner(): boolean {

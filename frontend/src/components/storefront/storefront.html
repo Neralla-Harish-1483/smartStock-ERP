@@ -1,4 +1,4 @@
-﻿<div class="shop-page">
+<div class="shop-page">
   <div class="promo-bar" aria-label="Store announcements">
     <button type="button" class="promo-control" (click)="showPreviousPromo()" aria-label="Previous announcement">
       <span class="material-icons" aria-hidden="true">chevron_left</span>
@@ -18,7 +18,7 @@
     <a class="brand" [routerLink]="['/shop', storeCode]">
       <span class="brand-icon material-icons" aria-hidden="true">storefront</span>
       <span>
-        <strong>{{ catalog?.store?.store_name || 'SmartStock Store' }}</strong>
+        <strong>{{ catalog?.store?.store_name || 'BizVerse Store' }}</strong>
         <small>{{ catalog?.store?.city || 'Local shopping' }} · {{ catalog?.store?.operating_hours || 'Open today' }}</small>
       </span>
     </a>
@@ -514,7 +514,7 @@
   </main>
 
   <footer class="shop-footer">
-    <strong>{{ catalog?.store?.store_name || 'SmartStock Store' }}</strong>
+    <strong>{{ catalog?.store?.store_name || 'BizVerse Store' }}</strong>
     <span>Shop local. Pick up with ease.</span>
   </footer>
 </div>

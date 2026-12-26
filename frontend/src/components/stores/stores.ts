@@ -150,10 +150,18 @@ export class Stores implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
+  get businessTypeName(): string {
+    const id = this.storeForm.get('business_type')?.value;
+    return this.businessTypes.find(item => item.master_id === id)?.master_name ?? 'N/A';
+  }
+
   getBusinessTypes(): void {
     this.storeService.getbusinesstypes().subscribe({
       next: (res) => {
-        this.businessTypes = this.normalizeMaster(res);
+        const items = Array.isArray(res) ? res : res && 'data' in res ? res.data : [];
+        this.businessTypes = Array.isArray(items)
+          ? items.filter(item => Number.isInteger(item?.master_id))
+          : [];
         this.cdr.markForCheck();
       },
       error: (err) => console.error('getbt error', err)
@@ -227,7 +235,7 @@ export class Stores implements OnInit, AfterViewInit, OnDestroy {
       display_name: [''],
       store_code: [''],
       store_type: ['', Validators.required],
-      business_type: [''],
+      business_type: [null],
       description: [''],
       warehouse_id: [null, Validators.required],
       store_manager_id: [null],
@@ -330,8 +338,10 @@ export class Stores implements OnInit, AfterViewInit, OnDestroy {
       display_name: store.display_name,
       store_code: store.store_code,
       store_type: store.store_type,
-      owner_name: store.owner_name,
-      owner_mobile: store.owner_mobile,
+      owner_name: store.owner_name?.trim(),
+      owner_mobile: store.owner_mobile?.trim(),
+      contact_person: store.contact_person?.trim(),
+      contact_number: store.contact_number?.trim(),
       city: store.city,
       status: store.is_active ? 'Active' : 'Inactive',
       delivery_available: store.delivery_available
@@ -631,6 +641,7 @@ export class Stores implements OnInit, AfterViewInit, OnDestroy {
       request_number: `SOR-${Date.now()}`,
       warehouse_id: raw.warehouse_id,
       requested_by: userId,
+      business_type: raw.business_type,
       store_name: raw.store_name,
       store_type: raw.store_type,
       contact_person: raw.contact_person || raw.owner_name || '',

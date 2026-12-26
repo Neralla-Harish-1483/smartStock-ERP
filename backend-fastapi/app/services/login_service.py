@@ -238,7 +238,9 @@ def login_service(
         # Create JWT Token
         # ---------------------------------------------
 
+        from app.services.workforce_access import platform_user, staff_stores
         token_data = {
+            "pharmacy_staff": not platform_user(user) and bool(staff_stores(db, user)),
             "userid": user.userid,
             "username": user.username,
             "firstname": user.firstname,

@@ -1,8 +1,15 @@
-﻿import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Injectable } from '@angular/core';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { Injectable, signal, computed } from '@angular/core';
 import { ApiService } from '../api.service';
 
 export interface StorefrontProduct {
+  medicine_id?:number;
+  generic_name?: string;
+  manufacturer?: string;
+  composition?: string;
+  dosage_form?: string;
+  strength?: string;
+  prescription?: boolean;
   product_id: number;
   product_name: string;
   barcode?: string | null;
@@ -26,6 +33,8 @@ export interface StorefrontProduct {
 
 export interface StorefrontCatalog {
   store: {
+    business_type_code?: string | null;
+    pharmacy_orders?:boolean;
     store_name: string;
     store_code: string;
     description: string | null;
@@ -59,6 +68,8 @@ export interface StoreCustomerSession {
   };
 }
 export interface StoreSummary {
+  staff_permissions?: string[];
+  business_type_code?: string | null;
   store_id: number;
   store_code: string;
   store_name: string;
@@ -66,6 +77,7 @@ export interface StoreSummary {
 }
 
 export interface StoreInventoryProduct {
+  medicine_generic?: string | null;
   product_id: number;
   product_name: string;
   barcode: string | null;
@@ -117,6 +129,7 @@ export interface CustomerStoreOrder {
   total_amount: number;
   created_date: string;
   items: Array<{
+    product_id?: number;
     product_name: string;
     quantity: number;
     unit_price: number;
@@ -175,6 +188,15 @@ export interface StoreSettings {
 
 @Injectable({ providedIn: 'root' })
 export class StorefrontService {
+  readonly activeStore = signal<StoreSummary | undefined>(undefined);
+  readonly pharmacy = computed(() => this.activeStore()?.business_type_code === 'PHARMACY');
+
+  selectBranch(stores: StoreSummary[], code = this.activeStore()?.store_code): string {
+    const selected = stores.find(store => store.store_code === code) ?? stores[0];
+    this.activeStore.set(selected);
+    return selected?.store_code ?? '';
+  }
+
   constructor(
     private readonly http: HttpClient,
     private readonly api: ApiService,
@@ -463,6 +485,70 @@ export class StorefrontService {
     );
   }
 
+  locations<T>(code: string, product?: number) {
+    const path = this.api.api + '/stores/' + encodeURIComponent(code) + '/pharmacy/locations';
+    return this.http.get<T>(path, { headers: this.authHeaders(), params: product ? {product_id: product} : {} });
+  }
+
+  pharmacyData<T>(code: string) {
+    return this.http.get<T>(this.api.api + '/stores/' + encodeURIComponent(code) + '/pharmacy', { headers: this.authHeaders() });
+  }
+
+  savePharmacy(code: string, path: string, body: unknown) {
+    return this.http.post(this.api.api + '/stores/' + encodeURIComponent(code) + '/pharmacy/' + path, body, { headers: this.authHeaders() });
+  }
+
+  pharmacyImport<T>(code: string, kind: 'categories' | 'medicines', file: File) {
+    const body = new FormData();
+    body.append('file', file);
+    return this.http.post<{ data: T }>(
+      this.api.api + '/stores/' + encodeURIComponent(code) + '/pharmacy/imports/' + kind,
+      body,
+      { headers: this.authHeaders() },
+    );
+  }
+
+  pharmacyImportTemplate(code: string, kind: 'categories' | 'medicines') {
+    return this.http.get(
+      this.api.api + '/stores/' + encodeURIComponent(code) + '/pharmacy/imports/' + kind + '/template',
+      { headers: this.authHeaders(), responseType: 'blob' },
+    );
+  }
+
+  pharmacySales<T>(code:string,path='',body?:unknown){
+    const url=this.api.api+'/stores/'+encodeURIComponent(code)+'/pharmacy/sales'+path;
+    const options={headers:this.authHeaders()};
+    return body===undefined ? this.http.get<T>(url,options):this.http.post<T>(url,body,options);
+  }
+
+  prescription(code:string,id:number){
+    return this.http.get(this.api.api+'/stores/'+encodeURIComponent(code)+'/pharmacy/sales/'+id+'/image',
+      {headers:this.authHeaders(),responseType:'blob'});
+  }
+
+  pharmacyRequests<T>(code:string,token:string,body?:FormData){
+    const url=this.api.api+'/public/stores/'+encodeURIComponent(code)+'/pharmacy/requests';
+    const options={headers:new HttpHeaders({Authorization:'Bearer '+token})};
+    return body? this.http.post<T>(url,body,options):this.http.get<T>(url,options);
+  }
+
+  operations<T>(code:string,path:string,month:string){
+    return this.http.get<T>(this.api.api+'/stores/'+encodeURIComponent(code)+'/pharmacy/operations/'+path,{headers:this.authHeaders(),params:{month}});
+  }
+
+  finance<T>(code:string,month:string){
+    return this.http.get<T>(this.api.api+'/stores/'+encodeURIComponent(code)+'/pharmacy/finance',{headers:this.authHeaders(),params:{month}});
+  }
+
+  receipt(code:string,key:number){
+    return this.http.get(this.api.api+'/stores/'+encodeURIComponent(code)+'/pharmacy/finance/receipt/'+key,{headers:this.authHeaders(),responseType:'blob'});
+  }
+
+  workforce<T>(code: string, month: string) {
+    return this.http.get<T>(this.api.api+'/stores/'+encodeURIComponent(code)+'/pharmacy/workforce',
+      {headers:this.authHeaders(),params:{month}});
+  }
+
   private authHeaders(): HttpHeaders {
     const token = localStorage.getItem('token');
     return token
@@ -472,6 +558,22 @@ export class StorefrontService {
 }
 
 export interface OwnerDashboard {
+  pharmacy?: {
+    salary_expense?:number;
+    attendance:number;
+    reviews:number;
+    pending:number;
+    medicines: number;
+    expired: number;
+    expiring: number;
+    reorder: OwnerDashboard['low_stock'];
+    today_sales: number;
+    month_sales: number;
+    products: number;
+    stock_value: number;
+    low_stock: number;
+    out_of_stock: number;
+  };
   store: { store_name: string; store_code: string };
   period_days: number;
   sales_total: number;

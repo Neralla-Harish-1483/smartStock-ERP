@@ -1,0 +1,391 @@
+<main>
+  <header>
+    <div>
+      <a [routerLink]="api.activeStore()?.staff_permissions ? '/store-team' : '/store-dashboard'"
+        >Pharmacy / {{ api.activeStore()?.store_name || 'Dashboard' }}</a
+      >
+      <h1>Store rack locations</h1>
+      <p>Follow the storage path to find bins and batch stock.</p>
+    </div>
+    <div class="tools">
+      @if (stores.length > 1) {
+        <select
+          aria-label="Branch"
+          [disabled]="busy || editing || !!moving"
+          [ngModel]="branch"
+          (ngModelChange)="select($event)"
+        >
+          @for (s of stores; track s.store_code) {
+            <option [value]="s.store_code">{{ s.store_name }}</option>
+          }
+        </select>
+      }
+      @if (branch) {
+        <button class="secondary" [disabled]="busy || editing || !!moving" (click)="load()">
+          Refresh
+        </button>
+      }
+    </div>
+  </header>
+  @if (message) {
+    <p role="status">{{ message }}</p>
+  }
+  @if (error) {
+    <p role="alert">{{ error }}</p>
+  }
+  @if (busy) {
+    <p role="status">Updating rack map…</p>
+  }
+  @if (data; as d) {
+    @if (editing) {
+      <form ngNativeValidate (ngSubmit)="add()">
+        <fieldset [disabled]="busy">
+          <h2>
+            Add
+            {{
+              parent
+                ? parent.kind === 'zone'
+                  ? 'rack'
+                  : parent.kind === 'rack'
+                    ? 'shelf'
+                    : 'bin'
+                : 'zone'
+            }}
+          </h2>
+          <p>{{ parent?.path || api.activeStore()?.store_name }}</p>
+          <div class="fields">
+            <label
+              >Code<input
+                required
+                maxlength="24"
+                pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,23}"
+                name="code"
+                [(ngModel)]="newCode"
+                placeholder="A, R03, S02 or B04"
+            /></label>
+            @if (parent?.kind === 'zone') {
+              <label
+                >Shelves<input
+                  type="number"
+                  required
+                  min="1"
+                  max="30"
+                  name="shelves"
+                  [(ngModel)]="shelves"
+              /></label>
+              <label
+                >Bins per shelf<input
+                  type="number"
+                  required
+                  min="1"
+                  max="30"
+                  name="bins"
+                  [(ngModel)]="bins"
+              /></label>
+            }
+          </div>
+          @if (parent?.kind === 'zone') {
+            <p>{{ shelves * bins }} bins will be numbered by shelf, starting at S01 / B01.</p>
+          }
+          <footer>
+            <button type="button" class="secondary" (click)="editing = false; error = ''">
+              Cancel</button
+            ><button>Create</button>
+          </footer>
+        </fieldset>
+      </form>
+    } @else if (moving; as row) {
+      <form ngNativeValidate (ngSubmit)="submitMove()">
+        <fieldset [disabled]="busy">
+          <h2>Move {{ med(row).name }}</h2>
+          <p>
+            Batch {{ row.number }} · {{ row.state }} · {{ row.quantity }} units at
+            {{ place(row.bin_id)?.path || 'Unassigned' }}
+          </p>
+          <div class="fields">
+            <label
+              >Destination<select name="dest" [(ngModel)]="destination">
+                @if (row.bin_id) {
+                  <option [ngValue]="null">Unassigned</option>
+                }
+                @for (bin of binList; track bin.id) {
+                  @if (bin.id !== row.bin_id) {
+                    <option [ngValue]="bin.id">{{ bin.path }}</option>
+                  }
+                }
+              </select></label
+            >
+            <label
+              >Units<input
+                name="units"
+                type="number"
+                min="1"
+                [max]="row.quantity"
+                required
+                [(ngModel)]="units"
+            /></label>
+            <label
+              >Reason<input name="reason" required maxlength="300" [(ngModel)]="reason"
+            /></label>
+          </div>
+          <p>Moving units keeps the original expiry and batch status.</p>
+          <footer>
+            <button type="button" class="secondary" (click)="moving = undefined; error = ''">
+              Cancel</button
+            ><button [disabled]="destination === row.bin_id">Confirm move</button>
+          </footer>
+        </fieldset>
+      </form>
+    } @else {
+      <nav class="tools" aria-label="Rack views">
+        @for (tab of ['Map', 'Unassigned', 'Search', 'History']; track tab) {
+          <button
+            [class.secondary]="view !== tab"
+            (click)="view = tab; error = ''; message = ''; stop()"
+          >
+            {{ tab }}
+            {{ tab === 'Search' ? '· F4' : tab === 'Unassigned' ? '· ' + unassigned.length : '' }}
+          </button>
+        }
+      </nav>
+      @if (view === 'Map') {
+        <section class="guide">
+          <small>STORE ? ZONE ? RACK ? SHELF ? BIN</small>
+          <p>Select each level to see its storage locations and stock.</p>
+        </section>
+        <section class="scan-panel">
+          <h2>Find a location</h2>
+          <p>Scan a QR label or enter the full path, such as A / R03 / S02 / B04.</p>
+          <div class="bar scanner">
+            <input
+              placeholder="Scan QR or type A/R03/S02/B04"
+              aria-label="Location code"
+              [(ngModel)]="scanText"
+              (keyup.enter)="lookup(scanText)"
+            />
+            <button class="secondary" (click)="lookup(scanText)">Go</button
+            ><button class="secondary" (click)="scanning ? stop() : scan()">
+              {{ scanning ? 'Stop camera' : 'Scan QR' }}
+            </button>
+          </div>
+        </section>
+        <section class="map-panel">
+          <header>
+            <div>
+              <small>STORAGE MAP</small>
+              <h2>Choose a zone, then a rack</h2>
+            </div>
+            <button class="secondary" (click)="create()">+ Add zone</button>
+          </header>
+          <div class="tools step">
+            <span class="step-number">1</span><b>Zone</b>
+            @for (z of zones; track z.id) {
+              <button [class.secondary]="zone?.id !== z.id" (click)="choose(z)">
+                {{ z.code }}
+              </button>
+            }
+          </div>
+          @if (zone; as z) {
+            <div class="tools step">
+              <span class="step-number">2</span><b>Rack</b>
+              @for (r of rackList; track r.id) {
+                <button [class.secondary]="rack?.id !== r.id" (click)="choose(r)">
+                  {{ r.code }}
+                </button>
+              }
+              <button class="secondary" (click)="create(z)">+ Add rack</button>
+            </div>
+            <details class="floor-details">
+              <summary>Optional ? Arrange rack positions on floor plan · {{ z.code }}</summary>
+              <p>
+                Select a rack above, then choose its position. An occupied position swaps the two
+                racks.
+              </p>
+              <div class="floor">
+                @for (cell of cells; track cell) {
+                  <button
+                    [disabled]="!rack && !positionMap.has(cell)"
+                    [class.secondary]="!rack || rack.position !== cell"
+                    (click)="position(cell)"
+                  >
+                    {{ positionMap.get(cell)?.code || cell }}
+                  </button>
+                }
+              </div>
+            </details>
+            @if (rack; as r) {
+              <div class="tools step selected-path">
+                <span class="step-number">3</span><b>Selected rack</b><strong>{{ r.path }}</strong>
+                <button class="secondary" (click)="create(r)">+ Add shelf</button>
+              </div>
+              <p class="step-hint">Choose a shelf below to view or add its bins.</p>
+              <div class="shelves">
+                @for (level of children(r.id); track level.id) {
+                  <div class="level" [class.focused]="within(selected, level)">
+                    <button (click)="choose(level)" [class.secondary]="selected?.id !== level.id">
+                      Shelf {{ level.code }}
+                    </button>
+                    @for (bin of children(level.id); track bin.id) {
+                      <button
+                        class="bin"
+                        [class.secondary]="selected?.id !== bin.id"
+                        (click)="choose(bin)"
+                      >
+                        Bin {{ bin.code }}<small>{{ stock(bin) }} units stored</small>
+                      </button>
+                    }
+                    <button class="secondary add-bin" (click)="create(level)">+ Add bin</button>
+                  </div>
+                }
+              </div>
+            }
+          } @else {
+            <h2>Set up your first zone</h2>
+            <p>Add a zone, then create a rack with numbered shelves and bins.</p>
+          }
+        </section>
+      }
+      @if (view === 'Search') {
+        <input
+          class="search"
+          #search
+          type="search"
+          aria-label="Find medicine"
+          placeholder="Search brand, generic, manufacturer or barcode"
+          [(ngModel)]="query"
+          (keyup.enter)="finders()[0]?.open()"
+        />
+        <p>Enter opens the first result. Use the arrow keys to switch lots and Esc to close.</p>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>Medicine</th>
+                <th>Generic</th>
+                <th>Manufacturer</th>
+                <th>Location</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (m of matches; track m.id) {
+                <tr>
+                  <td>{{ m.name }} {{ m.strength }}</td>
+                  <td>{{ m.generic }}</td>
+                  <td>{{ m.manufacturer }}</td>
+                  <td><app-locator [code]="branch" [product]="m.product_id" /></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          <p class="empty">No matching medicines.</p>
+        </div>
+      }
+      @if (view === 'History') {
+        <p>Latest 200 location changes at this branch.</p>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>When</th>
+                <th>Medicine · batch</th>
+                <th>From</th>
+                <th>To</th>
+                <th>Units</th>
+                <th>Reason</th>
+                <th>Staff ID</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (e of d.history; track e.id) {
+                <tr>
+                  <td>{{ e.created_at | date: 'short' }}</td>
+                  <td>
+                    {{ e.name }} · {{ e.number }}<small>{{ e.invoice }}</small>
+                  </td>
+                  <td>{{ place(e.source_id)?.path || 'Unassigned' }}</td>
+                  <td>
+                    {{
+                      e.action === 'MOVE' ? place(e.destination_id)?.path || 'Unassigned' : e.action
+                    }}
+                  </td>
+                  <td>{{ e.quantity }}</td>
+                  <td>{{ e.reason }}</td>
+                  <td>{{ e.created_by }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          <p class="empty">No moves recorded yet.</p>
+        </div>
+      }
+      @if (view === 'Map' || view === 'Unassigned') {
+        <header>
+          <h2>{{ view === 'Map' ? selected?.path || 'Location stock' : 'Unassigned stock' }}</h2>
+          @if (view === 'Map' && selected) {
+            <button (click)="showLabel()">QR label</button>
+          }
+        </header>
+        @if (!binList.length && view === 'Unassigned') {
+          <p>Create a bin on the map to start assigning stock.</p>
+        }
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>Medicine</th>
+                <th>Batch / invoice</th>
+                <th>Location</th>
+                <th>Expiry</th>
+                <th>Units</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (s of currentRows; track $index) {
+                <tr>
+                  <td>
+                    <b>{{ med(s).name }}</b
+                    ><small>{{ med(s).generic }}</small
+                    ><app-locator
+                      [code]="branch"
+                      [product]="med(s).product_id"
+                      [batch]="s.batch_id"
+                      [bin]="s.bin_id"
+                    />
+                  </td>
+                  <td>
+                    {{ s.number }}<small>{{ s.invoice }}</small>
+                  </td>
+                  <td>{{ place(s.bin_id)?.path || 'Unassigned' }}</td>
+                  <td>{{ s.expires | date }}</td>
+                  <td>{{ s.quantity }}</td>
+                  <td>
+                    <span [class.warn]="!s.eligible">{{ s.state }}</span>
+                  </td>
+                  <td>
+                    <button [disabled]="busy || !binList.length" (click)="move(s)">
+                      {{ s.bin_id ? 'Move' : 'Assign' }}
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          <p class="empty">No stock here yet.</p>
+        </div>
+      }
+    }
+  }
+  <video #camera [hidden]="!scanning" muted playsinline></video>
+  <dialog #label>
+    <h2>{{ api.activeStore()?.store_name }}</h2>
+    <strong>{{ selected?.path }}</strong>
+    <img [src]="qr" alt="Location QR label" />
+    <p>Scan while signed in to view branch stock.</p>
+    <div class="tools">
+      <a [href]="qr" [download]="(selected?.path || 'location') + '.png'">Download PNG</a>
+      <button (click)="label.close()">Close</button>
+    </div>
+  </dialog>
+</main>

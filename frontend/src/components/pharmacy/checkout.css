@@ -1,0 +1,81 @@
+:host {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+dialog {
+  width: min(520px, 94vw);
+  max-height: 90dvh;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 20px;
+  color: #172c51;
+  padding: 22px;
+  margin: auto;
+  overflow-wrap: anywhere;
+}
+dialog::backdrop {
+  background: #04312db0;
+}
+header,
+nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+nav {
+  margin-top: 15px;
+  justify-content: flex-start;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+  border: 1px solid #dae4f4;
+  background: white;
+  border-radius: 12px;
+  padding: 10px 14px;
+  cursor: pointer;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+button {
+  font-weight: 600;
+}
+.main {
+  background: #255ad6;
+  color: white;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+label {
+  display: block;
+  margin: 13px 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+input,
+select {
+  width: 100%;
+  display: block;
+  margin-top: 6px;
+  cursor: auto;
+}
+section,
+form {
+  border-top: 1px solid #dae4f4;
+  margin-top: 14px;
+  padding: 12px 0;
+}
+p {
+  font-size: 14px;
+  color: #526582;
+}
+[role='alert'] {
+  color: #9e3525;
+}

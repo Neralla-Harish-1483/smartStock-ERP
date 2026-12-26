@@ -1,8 +1,8 @@
-# SmartStock ERP - Store Onboarding Flow & Governance Model
+# BizVerse - Store Onboarding Flow & Governance Model
 
 ## 1. Overview
 
-This specification details the enterprise store onboarding workflow for SmartStock ERP. To enforce governance and prevent unauthorized facility creation, Warehouse Managers cannot directly create stores. They submit formal requests that progress through an Admin approval gate before proceeding to operational provisioning.
+This specification details the enterprise store onboarding workflow for BizVerse. To enforce governance and prevent unauthorized facility creation, Warehouse Managers cannot directly create stores. They submit formal requests that progress through an Admin approval gate before proceeding to operational provisioning.
 
 ---
 

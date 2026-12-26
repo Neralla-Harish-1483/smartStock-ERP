@@ -1,8 +1,8 @@
-# SmartStock-ERP
+# BizVerse
 
 ## Overview
 
-SmartStock-ERP is a full-stack application built using:
+BizVerse is a full-stack application built using:
 
 * **Frontend:** Angular
 * **Backend:** FastAPI (Python)
@@ -13,7 +13,7 @@ SmartStock-ERP is a full-stack application built using:
 # Project Structure
 
 ```text
-SmartStock-ERP
+BizVerse
 │
 ├── frontend-angular
 │
@@ -132,7 +132,7 @@ source venv/bin/activate
 After activation, the terminal will look similar to:
 
 ```text
-(venv) user@ubuntu:~/SmartStock-ERP/backend-fastapi$
+(venv) user@ubuntu:~/BizVerse/backend-fastapi$
 ```
 
 ---
@@ -154,7 +154,7 @@ venv\Scripts\activate
 After activation, the terminal will look similar to:
 
 ```text
-(venv) C:\Projects\SmartStock-ERP\backend-fastapi>
+(venv) C:\Projects\BizVerse\backend-fastapi>
 ```
 
 ---
@@ -313,7 +313,7 @@ git clone <repository-url>
 2. Navigate to the project.
 
 ```bash
-cd SmartStock-ERP
+cd BizVerse
 ```
 
 3. Install frontend dependencies.
@@ -425,8 +425,8 @@ Invalid commit messages will be rejected automatically.
 
 The Angular frontend can be published at:
 
-https://neralla-harish-1483.github.io/smartStock-ERP/
+https://<owner>.github.io/<repository>/
 
 The workflow in .github/workflows/pages.yml builds and deploys the frontend when changes reach main. In repository Settings > Pages, select GitHub Actions as the build and deployment source.
 
-GitHub Pages hosts static files only. The FastAPI service and PostgreSQL database must be hosted separately for sign-in, store data, POS billing, and orders to work. Add a repository variable named SMARTSTOCK_API_URL containing the public HTTPS base URL of the FastAPI service. Configure the backend CORS settings to allow the GitHub Pages origin. If the variable is unset, the deployed frontend uses the local development URL http://localhost:8000.
+GitHub Pages hosts static files only. The FastAPI service and PostgreSQL database must be hosted separately for sign-in, store data, POS billing, and orders to work. Add a repository variable named BIZVERSE_API_URL containing the public HTTPS base URL of the FastAPI service. Configure the backend CORS settings to allow the GitHub Pages origin. If the variable is unset, the deployed frontend uses the local development URL http://localhost:8000.

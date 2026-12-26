@@ -1,0 +1,230 @@
+:host {
+  display: block;
+  background: #f4f7fc;
+  color: #172c51;
+  min-height: 100vh;
+  font:
+    15px/1.5 system-ui,
+    sans-serif;
+}
+* {
+  box-sizing: border-box;
+}
+main {
+  padding: clamp(15px, 3vw, 42px);
+  max-width: 1600px;
+  margin: auto;
+}
+header,
+.tools,
+.bar,
+footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+header,
+.bar {
+  justify-content: space-between;
+  margin-bottom: 22px;
+}
+h1,
+h2 {
+  letter-spacing: -0.04em;
+  line-height: 1.2;
+  margin: 7px 0;
+}
+h1 {
+  font-size: clamp(26px, 3vw, 36px);
+}
+a {
+  color: #1d45aa;
+  font-weight: 600;
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+button,
+input,
+select {
+  font: inherit;
+  border: 1px solid #dae4f4;
+  border-radius: 10px;
+  padding: 10px 14px;
+  color: inherit;
+  background: white;
+  max-width: 100%;
+  min-width: 0;
+}
+button {
+  background: #255ad6;
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+  border-color: transparent;
+}
+button:hover {
+  background: #123887;
+}
+.secondary {
+  background: white;
+  border-color: #dae4f4;
+  color: #255ad6;
+}
+.secondary:hover {
+  background: #ecf2ff;
+}
+button:disabled,
+input:read-only:not([type='checkbox']) {
+  opacity: 0.65;
+}
+label {
+  font-weight: 600;
+  display: block;
+}
+label a,
+small {
+  font-size: 13px;
+  font-weight: 400;
+  display: block;
+  margin-top: 4px;
+}
+label input:not([type='checkbox']),
+label select {
+  display: block;
+  margin-top: 6px;
+  width: 100%;
+  font-weight: 400;
+}
+input[type='checkbox'] {
+  accent-color: #255ad6;
+  width: 17px;
+  height: 17px;
+  vertical-align: middle;
+}
+.fields,
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
+  gap: 18px;
+  margin: 20px 0;
+}
+.stats div,
+.table,
+form,
+.loading {
+  background: white;
+  border: 1px solid #dae4f4;
+  border-radius: 18px;
+  padding: 22px;
+}
+.stats strong {
+  display: block;
+  font-size: 23px;
+  letter-spacing: -0.03em;
+}
+fieldset {
+  min-width: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+section {
+  background: #f4f7fc;
+  border-radius: 14px;
+  padding: 6px 16px 16px;
+  margin: 16px 0;
+}
+section .tools,
+footer {
+  justify-content: flex-end;
+}
+footer {
+  margin-top: 26px;
+  border-top: 1px solid #dae4f4;
+  padding-top: 20px;
+}
+.table {
+  padding: 0;
+  overflow: auto;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: left;
+  font-size: 14px;
+}
+td,
+th {
+  padding: 16px 18px;
+  border-bottom: 1px solid #f4f7fc;
+  vertical-align: top;
+  min-width: 100px;
+}
+th {
+  background: #dae4f4;
+  white-space: nowrap;
+  font-weight: 600;
+}
+tr:hover {
+  background: #f4f7fc;
+}
+td button {
+  padding: 7px 12px;
+  margin: 2px;
+}
+td span {
+  display: inline-block;
+  background: #ecf2ff;
+  color: #1d45aa;
+  border-radius: 16px;
+  padding: 4px 10px;
+  font-size: 13px;
+}
+td .warn {
+  color: #8b4910;
+  background: #fff0db;
+}
+small,
+p {
+  color: #526582;
+}
+.empty {
+  text-align: center;
+  padding: 36px;
+}
+.table:has(tbody tr) .empty {
+  display: none;
+}
+[role='alert'],
+[role='status'] {
+  padding: 14px 20px;
+  background: #ecf2ff;
+  border-radius: 12px;
+  color: #172c51;
+}
+[role='alert'] {
+  background: #fff1ec;
+  color: #8a3622;
+}
+@media (max-width: 680px) {
+  form {
+    padding: 15px;
+  }
+  .tools {
+    max-width: 100%;
+  }
+  .bar input {
+    width: 100%;
+  }
+}
+
+.medicine-thumb{display:block;width:38px;height:38px;object-fit:contain;border-radius:7px;background:#f4f7fc;margin:2px 0}
+
+.import-file-label { align-items: center; background: #fff; border: 1px solid #dae4f4; border-radius: 10px; color: #1d45aa; cursor: pointer; display: inline-flex; font-size: 13px; font-weight: 650; gap: 7px; padding: 10px 13px; }
+.import-file-label:hover { background: #ecf2ff; border-color: #b8c9ed; }
+.import-file-label.disabled { cursor: wait; opacity: .6; }
+.import-file-label input { display: none; }
+.import-file-label rx-icon { height: 16px; width: 16px; }

@@ -302,8 +302,8 @@
   color: #0c5038;
 }
 
-.input-wrapper .toggle-pw i {
-  font-size: 1rem;
+.toggle-pw[aria-pressed="false"] .eye-slash {
+  display: none;
 }
 
 .form-options {
