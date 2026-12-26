@@ -42,7 +42,12 @@
       <!-- Normal Login Mode -->
       @if(!loginforgotToggling()){
         <div class="logo-header">
-          <span class="brand-mark"><i class="fas fa-cubes"></i></span>
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path d="m12 2.75 8 4.1v10.3l-8 4.1-8-4.1V6.85l8-4.1Z" />
+              <path d="m4.25 6.95 7.75 4 7.75-4M12 10.95v10.1M8.05 4.8l7.9 4.1v4.15" />
+            </svg>
+          </span>
           <span class="brand">BizVerse</span>
         </div>
         <h2>Welcome back</h2>
@@ -141,7 +146,12 @@
       <!-- Forgot Password Mode -->
       @else {
         <div class="logo-header">
-          <span class="brand-mark"><i class="fas fa-cubes"></i></span>
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path d="m12 2.75 8 4.1v10.3l-8 4.1-8-4.1V6.85l8-4.1Z" />
+              <path d="m4.25 6.95 7.75 4 7.75-4M12 10.95v10.1M8.05 4.8l7.9 4.1v4.15" />
+            </svg>
+          </span>
           <span class="brand">BizVerse</span>
         </div>
         <h2>Reset Password</h2>
