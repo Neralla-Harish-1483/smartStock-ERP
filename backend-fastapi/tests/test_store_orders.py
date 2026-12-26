@@ -8,8 +8,13 @@ from sqlalchemy.orm import sessionmaker
 
 from app.databasemodels import general as _general_models
 from app.databasemodels import manufacturer as _manufacturer_models
+from app.databasemodels.pharmacy_workforce import WORKFORCE_TABLES
+from app.databasemodels.pharmacy_sales import SALES_TABLES
+from app.databasemodels.pharmacy import TABLES
 from app.db_models import (
     Base,
+    TMasters,
+    TMasterTypes,
     TCategory,
     TProducts,
     TStoreOrderItems,
@@ -40,6 +45,7 @@ from app.services.store_orders_service import (
     get_owner_reports,
     get_owner_settings,
     get_owner_stores,
+    get_owner_store,
     get_public_customer_order,
     get_public_store_catalog,
     update_owner_category,
@@ -56,6 +62,8 @@ class StoreOrderTests(unittest.TestCase):
         Base.metadata.create_all(
             self.engine,
             tables=[
+                *TABLES, *SALES_TABLES, *WORKFORCE_TABLES,
+                TMasterTypes.__table__, TMasters.__table__,
                 TStores.__table__,
                 TCategory.__table__,
                 TProducts.__table__,
@@ -116,6 +124,47 @@ class StoreOrderTests(unittest.TestCase):
     def tearDown(self):
         self.session.close()
         self.engine.dispose()
+
+    def test_pharmacy_is_resolved_by_code_and_blocks_unverified_sales(self):
+        self.session.add(TMasterTypes(master_type_id=18, master_type_name="Business Types"))
+        self.session.add(TMasters(master_id=99, master_type_id=18, master_name="Pharmacy", master_code="PHARMACY"))
+        self.store.business_type = 99
+        self.session.commit()
+        public = get_public_store_catalog(self.store.store_code, self.session)["store"]
+        self.assertEqual(public["business_type_code"], "PHARMACY")
+        self.assertFalse(public["accept_online_orders"])
+        owner = SimpleNamespace(role_id=1, role_master=SimpleNamespace(role_name="Admin"), userid=1)
+        self.assertEqual(get_owner_stores(owner, self.session)[0]["business_type_code"], "PHARMACY")
+        metrics = get_owner_dashboard(self.store, 7, self.session)["pharmacy"]
+        self.assertEqual(metrics["products"], 1)
+        self.assertEqual(metrics["today_sales"], 0)
+        for create, args in [(create_customer_order, (self.session,)), (create_pos_order, (owner, self.session))]:
+            with self.assertRaises(HTTPException) as error:
+                create(self.store, SimpleNamespace(), *args)
+            self.assertEqual(error.exception.status_code, 409)
+        self.assertEqual(self.session.query(TStoreOrders).count(), 0)
+
+    def test_owner_cannot_select_another_branch(self):
+        owner = SimpleNamespace(role_id=9, userid=3, username="owner@example.test",
+                                role_master=SimpleNamespace(role_name="SHOP OWNER"))
+        self.store.owner_email = owner.username
+        self.session.add(TStores(store_id=2, store_name="Other", store_code="OTHER",
+                                 owner_email="other@example.test", is_active=True, is_deleted=False))
+        self.session.commit()
+        self.assertEqual(get_owner_store(self.store.store_code, owner, self.session).store_id, 1)
+        with self.assertRaises(HTTPException) as denied:
+            get_owner_store("OTHER", owner, self.session)
+        self.assertEqual(denied.exception.status_code, 403)
+
+    def test_retail_keeps_existing_checkout(self):
+        self.session.add(TMasterTypes(master_type_id=18, master_type_name="Business Types"))
+        self.session.add(TMasters(master_id=55, master_type_id=18, master_name="Retail", master_code="RETAIL"))
+        self.store.business_type = 55
+        self.session.commit()
+        public = get_public_store_catalog(self.store.store_code, self.session)["store"]
+        self.assertEqual(public["business_type_code"], "RETAIL")
+        self.assertTrue(public["accept_online_orders"])
+        self.assertNotIn("pharmacy", get_owner_dashboard(self.store, 7, self.session))
 
     def test_customer_pickup_order_reserves_stock_and_completion_deducts_it(self):
         response = create_customer_order(

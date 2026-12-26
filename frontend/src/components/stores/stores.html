@@ -295,8 +295,8 @@
               <label>Business Type</label>
               <select class="form-control" formControlName="business_type"
                       [disabled]="viewMode === 'view'">
-                <option value="">-- Select --</option>
-                <option *ngFor="let b of businessTypes" [value]="b.master_name">{{ b.master_name }}</option>
+                <option [ngValue]="null">-- Select --</option>
+                <option *ngFor="let b of businessTypes" [ngValue]="b.master_id">{{ b.master_name }}</option>
               </select>
             </div>
             <div class="form-group">
@@ -761,7 +761,7 @@
               </div>
               <div class="review-item">
                 <span class="review-label">Business Type:</span>
-                <span class="review-value">{{ storeForm.get('business_type')?.value || 'N/A' }}</span>
+                <span class="review-value">{{ businessTypeName }}</span>
               </div>
             </div>
 

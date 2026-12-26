@@ -1,0 +1,26 @@
+@import './workspace.css';
+section {
+  background: white;
+  border: 1px solid #dae4f4;
+  border-radius: 16px;
+  padding: 18px;
+  margin: 14px 0;
+  min-width: 0;
+}
+.bar,
+.stats,
+.fields {
+  margin: 16px 0;
+}
+summary {
+  color: #1d45aa;
+  cursor: pointer;
+  font-weight: 600;
+}
+h2 {
+  font-size: 19px;
+  overflow-wrap: anywhere;
+}
+section p {
+  overflow-wrap: anywhere;
+}

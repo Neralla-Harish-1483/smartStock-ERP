@@ -1,5 +1,6 @@
+import { Locator } from '../pharmacy/locator';
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, viewChildren } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -45,7 +46,7 @@ interface CategoryDraft {
 
 @Component({
   selector: 'app-store-owner-management',
-  imports: [CommonModule, FormsModule, RouterLink, MatButtonModule, MatIconModule],
+  imports: [CommonModule, FormsModule, RouterLink, MatButtonModule, MatIconModule, Locator],
   templateUrl: './store-owner-management.html',
   styleUrl: './store-owner-management.css',
 })
@@ -107,7 +108,7 @@ export class StoreOwnerManagement implements OnInit {
 
   constructor(
     route: ActivatedRoute,
-    private readonly storefrontService: StorefrontService,
+    readonly storefrontService: StorefrontService,
     private readonly router: Router,
     private readonly changeDetector: ChangeDetectorRef,
   ) {
@@ -122,7 +123,7 @@ export class StoreOwnerManagement implements OnInit {
     this.storefrontService.getMyStores().subscribe({
       next: ({ data }) => {
         this.stores = data;
-        this.storeCode = data[0]?.store_code ?? '';
+        this.storeCode = this.storefrontService.selectBranch(data);
         if (this.storeCode) this.loadPage();
         else this.loading = false;
         this.changeDetector.markForCheck();
@@ -136,6 +137,7 @@ export class StoreOwnerManagement implements OnInit {
   }
 
   selectStore(): void {
+    this.storefrontService.selectBranch(this.stores, this.storeCode);
     this.catalog = null;
     this.inventory = [];
     this.customers = [];
@@ -584,10 +586,13 @@ export class StoreOwnerManagement implements OnInit {
     });
   }
 
+  readonly locators = viewChildren(Locator);
+
   get filteredInventory(): StoreInventoryProduct[] {
     const query = this.searchText.trim().toLowerCase();
     return this.inventory.filter((product) => {
       const matchesQuery =
+        (product.medicine_generic ?? '').toLowerCase().includes(query) ||
         !query ||
         product.product_name.toLowerCase().includes(query) ||
         (product.barcode ?? '').toLowerCase().includes(query);

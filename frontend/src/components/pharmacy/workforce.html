@@ -1,0 +1,462 @@
+<main>
+  <header>
+    <div>
+      <small>PHARMACY / WORKFORCE</small>
+      <h1>{{ page | titlecase }}</h1>
+    </div>
+    <div class="tools">
+      <select aria-label="Branch" [disabled]="busy" [ngModel]="code" (ngModelChange)="load($event)">
+        @for (s of stores; track s.store_code) {
+          <option [value]="s.store_code">{{ s.store_name }}</option>
+        }
+      </select>
+      <input
+        type="month"
+        aria-label="Report month"
+        min="2000-01"
+        max="2099-12"
+        [disabled]="busy"
+        [ngModel]="month"
+        (ngModelChange)="$event && (month = $event); $event && load()"
+      />
+    </div>
+  </header>
+  @if (busy) {
+    <p role="status">Updating…</p>
+  }
+  @if (error) {
+    <p class="warn" role="alert">{{ error }}</p>
+  }
+  @if (message) {
+    <p role="status">{{ message }}</p>
+  }
+  @if (data; as d) {
+    @if (mode) {
+      <form ngNativeValidate (ngSubmit)="submit()">
+        <h2>{{ title }}</h2>
+        <fieldset [disabled]="busy">
+          <div class="fields">
+            @for (k of fields; track k) {
+              <label
+                >{{ labels[k] || (k.replaceAll('_', ' ') | titlecase) }}
+                @switch (k) {
+                  @case ('employee_id') {
+                    <select required [name]="k" [(ngModel)]="form[k]">
+                      <option [ngValue]="null">Select employee</option>
+                      @for (e of d.employees; track e['id']) {
+                        @if (mode !== 'leave' || can('leave') || d.employee_id === e['id']) {
+                          <option [ngValue]="e['id']">{{ name(e['id']) }}</option>
+                        }
+                      }
+                    </select>
+                  }
+                  @case ('shift_id') {
+                    <select required [name]="k" [(ngModel)]="form[k]">
+                      <option value="">Choose shift</option>
+                      @for (s of d.shifts; track s['id']) {
+                        <option [ngValue]="s['id']">{{ s['name'] }}</option>
+                      }
+                    </select>
+                  }
+                  @case ('role') {
+                    <select
+                      required
+                      [name]="k"
+                      [(ngModel)]="form[k]"
+                      (ngModelChange)="form['permissions'] = d.roles[$event]"
+                    >
+                      <option value="">Choose role</option>
+                      @for (r of d.roles | keyvalue; track r.key) {
+                        <option>{{ r.key }}</option>
+                      }
+                    </select>
+                  }
+                  @case ('pay_type') {
+                    <select [name]="k" [(ngModel)]="form[k]">
+                      <option>MONTHLY</option>
+                      <option>DAILY</option>
+                    </select>
+                  }
+                  @case ('status') {
+                    <select [name]="k" [(ngModel)]="form[k]">
+                      <option>SCHEDULED</option>
+                      <option>PRESENT</option>
+                      <option>ABSENT</option>
+                      <option>OFF</option>
+                    </select>
+                  }
+                  @case ('paid') {
+                    <input type="checkbox" [name]="k" [(ngModel)]="form[k]" />
+                  }
+                  @default {
+                    <input
+                      [type]="kind(k)"
+                      [name]="k"
+                      [(ngModel)]="form[k]"
+                      [required]="
+                        ![
+                          'email',
+                          'username',
+                          'through',
+                          'deduction_note',
+                          'statutory_note',
+                        ].includes(k)
+                      "
+                      [attr.min]="kind(k) === 'number' ? 0 : null"
+                      [attr.step]="kind(k) === 'number' && k !== 'break_minutes' ? 0.01 : null"
+                    />
+                  }
+                }
+              </label>
+            }
+          </div>
+          @if (mode === 'employees') {
+            <h3>Branch permissions</h3>
+            <div class="tools">
+              @for (r of rights; track r) {
+                <label
+                  ><input
+                    type="checkbox"
+                    [checked]="form['permissions'].includes(r)"
+                    (change)="toggle(r)"
+                  />
+                  {{ r | titlecase }}</label
+                >
+              }
+            </div>
+            <p>Review also requires separate pharmacist authorization.</p>
+          }
+          @if (mode === 'payroll') {
+            <p>
+              Enter applicable deductions and reasons. Saving replaces the draft for {{ month }}.
+            </p>
+          }
+          <footer>
+            <button type="button" class="secondary" (click)="mode = ''">Cancel</button
+            ><button>Save</button>
+          </footer>
+        </fieldset>
+      </form>
+    }
+    <div class="bar">
+      @if (page === 'team' && can('manage')) {
+        <button (click)="open('employees', 'Add employee')">Add employee</button>
+      }
+      @if (page === 'attendance' && can('schedule')) {
+        <button (click)="open('shifts', 'New shift')">New shift</button
+        ><button (click)="open('attendance', 'Schedule or record attendance')">
+          Record attendance
+        </button>
+      }
+      @if (page === 'leave' && (can('leave') || d.employee_id)) {
+        <button (click)="open('leave', 'Request leave')">Request leave</button>
+      }
+      @if (page === 'payroll') {
+        @if (can('prepare')) {
+          <button (click)="open('advances', 'Record salary advance')">Record advance</button
+          ><button (click)="open('payroll', 'Prepare payroll')">Prepare payroll</button>
+        }
+        @if (can('prepare') || can('approve') || can('pay')) {
+          <strong>Approved expense {{ d.expense | currency: 'INR' }}</strong
+          ><button
+            class="secondary"
+            (click)="download(d.slips, 'Payroll')"
+            [disabled]="!d.slips.length"
+          >
+            Download report
+          </button>
+        }
+      }
+    </div>
+    @switch (page) {
+      @case ('team') {
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>Employee</th>
+                <th>Department</th>
+                <th>Role</th>
+                <th>Joined</th>
+                <th>Status</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (e of d.employees; track e['id']) {
+                <tr>
+                  <td>{{ name(e['id']) }}<br />{{ e['phone'] }}</td>
+                  <td>{{ e['department'] }}</td>
+                  <td>{{ e['role'] }}</td>
+                  <td>{{ e['joined'] }}</td>
+                  <td>
+                    {{
+                      e['ended']
+                        ? 'Ended ' + e['ended']
+                        : e['joined'] > today
+                          ? 'Upcoming'
+                          : 'Active'
+                    }}
+                  </td>
+                  <td>
+                    @if (can('manage')) {
+                      <button (click)="open('employees', 'Edit employee', e)">Edit</button>
+                      @if (e['ended']) {
+                        <button
+                          (click)="
+                            save(
+                              'employees/' + e['id'] + '/status',
+                              { active: true },
+                              'Restore continuous employment and branch access?'
+                            )
+                          "
+                        >
+                          Reactivate
+                        </button>
+                      } @else {
+                        <button
+                          class="secondary"
+                          (click)="open('status', 'Deactivate ' + e['name'], { id: e['id'] })"
+                        >
+                          Deactivate
+                        </button>
+                      }
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          <p class="empty">No employees yet.</p>
+        </div>
+      }
+      @case ('attendance') {
+        <h2>Shifts</h2>
+        @for (s of d.shifts; track s['id']) {
+          <p>
+            {{ s['name'] }} · {{ s['start'] }} – {{ s['end'] }} · {{ s['break_minutes'] }} min break
+          </p>
+        }
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>Day</th>
+                <th>Employee</th>
+                <th>Shift</th>
+                <th>Status</th>
+                <th>Minutes</th>
+                <th>Overtime</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of d.days; track $index) {
+                <tr>
+                  <td>{{ r['day'] }}</td>
+                  <td>{{ name(r['employee_id']) }}</td>
+                  <td>{{ shift(r['shift_id']) }}</td>
+                  <td>{{ r['status'] }}</td>
+                  <td>{{ r['worked'] }}</td>
+                  <td>{{ r['overtime'] }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          <p class="empty">No records for this month.</p>
+        </div>
+      }
+      @case ('leave') {
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>Employee</th>
+                <th>From</th>
+                <th>Through</th>
+                <th>Paid</th>
+                <th>Reason</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of d.leave; track $index) {
+                <tr>
+                  <td>{{ name(r['employee_id']) }}</td>
+                  <td>{{ r['start'] }}</td>
+                  <td>{{ r['end'] }}</td>
+                  <td>{{ r['paid'] }}</td>
+                  <td>{{ r['reason'] }}</td>
+                  <td>{{ r['status'] }}</td>
+                  <td>
+                    @if (
+                      can('leave') &&
+                      r['status'] === 'PENDING' &&
+                      r['employee_id'] !== d.employee_id
+                    ) {
+                      @for (v of ['APPROVED', 'REJECTED']; track v) {
+                        <button
+                          (click)="
+                            save('leave/' + r['id'], { decision: v }, 'Mark leave ' + v + '?')
+                          "
+                        >
+                          {{ v === 'APPROVED' ? 'Approve' : 'Reject' }}
+                        </button>
+                      }
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          <p class="empty">No records for this month.</p>
+        </div>
+      }
+      @case ('payroll') {
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>Employee</th>
+                <th>Gross</th>
+                <th>Net</th>
+                <th>Status</th>
+                <th>Reference</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of d.slips; track $index) {
+                <tr>
+                  <td>{{ name(r['employee_id']) }}</td>
+                  <td>{{ r['gross'] }}</td>
+                  <td>{{ r['net'] }}</td>
+                  <td>{{ r['status'] }}</td>
+                  <td>{{ r['payment_reference'] }}</td>
+                  <td>
+                    <details>
+                      <summary>Calculation</summary>
+                      <pre>{{ details(r) }}</pre>
+                    </details>
+                    @if (r['status'] !== 'DRAFT') {
+                      <button class="secondary" (click)="download([r], r['breakdown'].code)">
+                        Payslip
+                      </button>
+                    }
+                    @if (r['employee_id'] !== d.employee_id) {
+                      @if (r['status'] === 'DRAFT' && can('approve')) {
+                        <button
+                          (click)="
+                            save(
+                              'payroll/' + r['id'] + '/approve',
+                              {},
+                              'Lock payroll and post gross expense for ' +
+                                name(r['employee_id']) +
+                                '?'
+                            )
+                          "
+                        >
+                          Approve
+                        </button>
+                      }
+                      @if (r['status'] === 'APPROVED' && can('pay')) {
+                        <button
+                          (click)="
+                            open('pay', 'Record payment for ' + name(r['employee_id']), {
+                              id: r['id'],
+                            })
+                          "
+                        >
+                          Record payment
+                        </button>
+                      }
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          <p class="empty">No records for this month.</p>
+        </div>
+        <h2>Salary advances</h2>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>Employee</th>
+                <th>Amount</th>
+                <th>Reference</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of d.advances; track $index) {
+                <tr>
+                  <td>{{ name(r['employee_id']) }}</td>
+                  <td>{{ r['amount'] }}</td>
+                  <td>{{ r['reference'] }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          <p class="empty">No records for this month.</p>
+        </div>
+      }
+      @case ('activity') {
+        <h2>Performance</h2>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>Employee</th>
+                <th>Present</th>
+                <th>Absent</th>
+                <th>Minutes</th>
+                <th>Overtime</th>
+                <th>Bills</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of d.performance; track $index) {
+                <tr>
+                  <td>{{ name(r['employee_id']) }}</td>
+                  <td>{{ r['present'] }}</td>
+                  <td>{{ r['absent'] }}</td>
+                  <td>{{ r['worked'] }}</td>
+                  <td>{{ r['overtime'] }}</td>
+                  <td>{{ r['bills'] }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          <p class="empty">No records for this month.</p>
+        </div>
+        <h2>Recent activity</h2>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Employee</th>
+                <th>Action</th>
+                <th>Record</th>
+                <th>User</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of d.events; track $index) {
+                <tr>
+                  <td>{{ r['created_at'] }}</td>
+                  <td>{{ name(r['employee_id']) }}</td>
+                  <td>{{ r['action'] }}</td>
+                  <td>{{ r['record'] }}</td>
+                  <td>{{ r['created_by'] }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          <p class="empty">No records for this month.</p>
+        </div>
+      }
+    }
+  }
+</main>

@@ -8,6 +8,7 @@ CREATE TABLE t_store_onboarding_request (
 
     store_name VARCHAR(200) NOT NULL,
     store_type VARCHAR(100),
+    business_type INT REFERENCES t_masters(master_id),
     
     contact_person VARCHAR(150) NOT NULL,
     contact_number VARCHAR(20) NOT NULL,

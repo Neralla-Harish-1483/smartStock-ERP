@@ -230,7 +230,7 @@
     <div class="header">
       <div class="logo">
         <span class="material-icons logo-icon">{{ getRequestTypeIcon(selectedRequest?.request_type || 'STORE') }}</span>
-        <span class="brand">SmartStock <span class="highlight">ERP</span></span>
+        <span class="brand">Biz<span class="highlight">Verse</span></span>
       </div>
       <div class="header-info">
         <span class="mode-badge" [class.view-mode]="isViewOnly" [class.edit-mode]="!isViewOnly">
@@ -275,7 +275,7 @@
                    [disabled]="isViewOnly || selectedRequest?.request_type === 'MANUFACTURER'">
           </div>
           <div class="form-group">
-            <label>Business Type *</label>
+            <label>{{ selectedRequest?.request_type === 'STORE' ? 'Store Type' : 'Business Type' }} *</label>
             <select [(ngModel)]="formData.businessType" 
                     [disabled]="isViewOnly || selectedRequest?.request_type === 'MANUFACTURER'">
               <!-- Store Types -->

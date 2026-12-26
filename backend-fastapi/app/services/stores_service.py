@@ -92,6 +92,9 @@ def create_staff_request(request: StoreRequestResponse, db: Session):
 
     try:
 
+        if request.business_type is not None and not _business_types(db).filter(TMasters.master_id == request.business_type).first():
+            return {"status": False, "message": "Select an active business type."}
+
         # Check duplicate request
         existing_request = (
             db.query(TStoreOnboardingRequest)
@@ -127,6 +130,7 @@ def create_staff_request(request: StoreRequestResponse, db: Session):
             requested_by=request.requested_by,
             store_name=request.store_name.strip(),
             store_type=request.store_type,
+            business_type=request.business_type,
             contact_person=request.contact_person,
             contact_number=request.contact_number,
             email=request.email,
@@ -191,8 +195,23 @@ def create_staff_request(request: StoreRequestResponse, db: Session):
             "message": str(e)
         }
 
+def _business_types(db: Session):
+    return db.query(TMasters).join(TMasters.master_type).filter(
+        TMasterTypes.master_type_id == 18,
+        TMasterTypes.is_active.is_(True),
+        TMasterTypes.is_deleted.is_(False),
+        TMasters.is_active.is_(True),
+        TMasters.is_deleted.is_(False),
+    )
+
+
 def _validate_store(request: CreateRequestResponse, db: Session, store_id: int | None = None):
     """Return an error message if the store cannot be saved, otherwise None."""
+
+    if request.business_type is not None:
+        selected = _business_types(db).filter(TMasters.master_id == request.business_type).first()
+        if selected is None:
+            return "Select an active business type."
 
     warehouse = (
         db.query(TWarehouse.warehouse_id)
@@ -356,14 +375,6 @@ def create_store(request: CreateRequestResponse, db: Session):
                 "message": "A store must be submitted and approved before onboarding can create it."
             }
 
-        error = _validate_store(request, db)
-        if error:
-            print(f"Store NOT created: {error}")
-            return {
-                "status": False,
-                "message": error
-            }
-
         approved_request = (
             db.query(TStoreOnboardingRequest)
             .filter(
@@ -376,6 +387,17 @@ def create_store(request: CreateRequestResponse, db: Session):
             return {
                 "status": False,
                 "message": "Only an approved store request can proceed to onboarding."
+            }
+
+        if approved_request.business_type is not None:
+            request = request.model_copy(update={"business_type": approved_request.business_type})
+
+        error = _validate_store(request, db)
+        if error:
+            print(f"Store NOT created: {error}")
+            return {
+                "status": False,
+                "message": error
             }
 
         # The owner's email is the login username. The warehouse form only has "email".
@@ -544,6 +566,8 @@ def update_store(request: UpdateStoreRequest, db: Session):
             }
 
         for field, value in _store_values(request).items():
+            if field == "business_type" and field not in request.model_fields_set:
+                continue
             setattr(store, field, value)
 
         store_code = (request.store_code or "").strip()
@@ -649,19 +673,8 @@ def get_store_types(db: Session):
         }
 
 def get_business_types(db: Session):
-    print("Fetching business types from the database...")
-
     try:
-        business_types = (
-            db.query(TMasters)
-            .filter(
-                TMasters.master_type_id == 18,
-                TMasters.is_active == True,
-                TMasters.is_deleted == False,
-            )
-            .order_by(TMasters.master_name.asc())
-            .all()
-        )
+        business_types = _business_types(db).order_by(TMasters.master_name.asc()).all()
 
         business_types_list = [
             {

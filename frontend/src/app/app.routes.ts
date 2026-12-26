@@ -17,7 +17,7 @@ import { Manufacturer } from '../components/manufacturer/manufacturer';
 import { Departments } from '../components/departments/departments';
 import { Designations } from '../components/designations/designations';
 import { Master } from '../components/master/master';
-import { Storefront } from '../components/storefront/storefront';
+import { ShopRoute } from '../components/pharmacy/shop-route';
 import { StoreOwnerDashboard } from '../components/store-owner-dashboard/store-owner-dashboard';
 import { StorePos } from '../components/store-pos/store-pos';
 import { StoreOwnerManagement } from '../components/store-owner-management/store-owner-management';
@@ -25,7 +25,7 @@ import { StoreOwnerManagement } from '../components/store-owner-management/store
 export const routes: Routes = [
     { path: '', redirectTo: 'login', pathMatch: 'full' },
     { path: 'login', component: Login },
-    { path: 'shop/:storeCode', component: Storefront },
+    { path: 'shop/:storeCode', component: ShopRoute },
     {
         path:'',
         component: Layout,
@@ -46,6 +46,28 @@ export const routes: Routes = [
             {path: 'departments', component: Departments},
             {path: 'designations', component: Designations},
             {path: 'master', component: Master},
+            ...['insights','deliveries'].map(page => ({
+                path: 'store-' + page, data: { page },
+                loadComponent: () => import('../components/pharmacy/operations').then(m=>m.Operations),
+            })),
+            ...['expenses','accounts','profit','wholesale'].map(page => ({
+                path: 'store-' + page, data: { page },
+                loadComponent: () => import('../components/pharmacy/finance').then(({ Finance }) => Finance),
+            })),
+            ...['team','attendance','leave','payroll','activity'].map(page=>({
+                path: 'store-' + page, data: { page },
+                loadComponent: () => import('../components/pharmacy/workforce').then(({ Workforce }) => Workforce),
+            })),
+            ...['billing','prescriptions','requests','counter','patients'].map(page=>({
+                path:'store-'+page,data:{page},loadComponent:()=>import('../components/pharmacy/billing').then(m=>m.Billing)
+            })),
+            {path: 'store-racks',loadComponent: () => import('../components/pharmacy/racks').then(m=>m.Racks)},
+            {path: 'store-pharmacy-categories', data: { page: 'categories' },
+                loadComponent: () => import('../components/pharmacy/workspace').then(m => m.PharmacyWorkspace)},
+            ...['medicines','batches','movements','suppliers','purchases','invoices'].map(page => ({
+                path: 'store-' + page, data: { page },
+                loadComponent: () => import('../components/pharmacy/workspace').then(m => m.PharmacyWorkspace),
+            })),
             {path: 'store-dashboard', component: StoreOwnerDashboard},
             {path: 'pos', component: StorePos},
             {path: 'store-products', component: StoreOwnerManagement, data: {storePage: 'products'}},

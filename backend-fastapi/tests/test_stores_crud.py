@@ -11,6 +11,8 @@ from app.databasemodels import general as _general_models
 from app.databasemodels import manufacturer as _manufacturer_models
 from app.db_models import (
     Base,
+    TMasterTypes,
+    TMasters,
     TRoles,
     TStoreOnboardingHistory,
     TStoreOnboardingRequest,
@@ -60,6 +62,8 @@ class StoreCrudTests(unittest.TestCase):
         Base.metadata.create_all(
             self.engine,
             tables=[
+                TMasterTypes.__table__,
+                TMasters.__table__,
                 TWarehouse.__table__,
                 TRoles.__table__,
                 TUsers.__table__,
@@ -81,6 +85,8 @@ class StoreCrudTests(unittest.TestCase):
                 pincode="516360",
             )
         )
+        self.db.add(TMasterTypes(master_type_id=18, master_type_name="Business Types"))
+        self.db.add(TMasters(master_id=58, master_type_id=18, master_name="Pharmacy", master_code="PHARMACY"))
         self.db.add(TRoles(role_id=9, role_name="SHOP_OWNER"))
         self.db.add(TRoles(role_id=2, role_name="Admin"))
         self.db.commit()
@@ -94,16 +100,34 @@ class StoreCrudTests(unittest.TestCase):
         self.engine.dispose()
 
     def create(self, **overrides):
-        return create_store(CreateRequestResponse(**payload(**overrides)), self.db)
+        data = payload(**overrides)
+        request = TStoreOnboardingRequest(
+            request_number=f"SOR-{self.db.query(TStoreOnboardingRequest).count() + 1}",
+            warehouse_id=1, requested_by=1, created_by=1, request_status="5",
+            store_name=data["store_name"], store_type=data["store_type"],
+            business_type=58, contact_person=data["owner_name"], contact_number=data["owner_mobile"],
+            address_line1=data["address_line1"], city=data["city"], state=data["state"],
+        )
+        self.db.add(request)
+        self.db.commit()
+        return create_store(CreateRequestResponse(
+            request_id=request.request_id, request_number=request.request_number, modified_by=1, **data
+        ), self.db)
 
-    def test_create_without_onboarding_request(self):
+    def test_create_without_onboarding_request_is_rejected(self):
+        result = create_store(CreateRequestResponse(**payload()), self.db)
+        self.assertFalse(result["status"])
+        self.assertEqual(self.db.query(TStores).count(), 0)
+
+    def test_create_preserves_approved_pharmacy(self):
         result = self.create()
         self.assertTrue(result["status"], result)
         store = self.db.get(TStores, result["store_id"])
         self.assertEqual(store.store_code, "TS-1")
         self.assertEqual(store.payment_methods, "Cash,UPI")
         self.assertEqual(store.latitude, "14.75")
-        self.assertIsNone(store.request_id)
+        self.assertEqual(store.request_id, 1)
+        self.assertEqual(store.business_type, 58)
 
     def test_create_generates_code_when_missing(self):
         self.assertEqual(self.create(store_code=None)["store_code"], "STR-00001")
@@ -170,6 +194,7 @@ class StoreCrudTests(unittest.TestCase):
         self.assertTrue(result["status"], result)
         store = self.db.get(TStores, store_id)
         self.assertEqual(store.city, "Kadapa")
+        self.assertEqual(store.business_type, 58)
         self.assertFalse(store.is_active)
 
     def test_delete_is_soft_and_blocks_further_changes(self):

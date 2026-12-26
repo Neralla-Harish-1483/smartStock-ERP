@@ -1,3 +1,5 @@
+import { PharmacyDashboard } from '../pharmacy/dashboard';
+import { Subscription } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -12,7 +14,7 @@ import {
 
 @Component({
   selector: 'app-store-owner-dashboard',
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, PharmacyDashboard],
   templateUrl: './store-owner-dashboard.html',
   styleUrl: './store-owner-dashboard.css',
 })
@@ -26,7 +28,7 @@ export class StoreOwnerDashboard implements OnInit {
   updatingOrderIds = new Set<number>();
 
   constructor(
-    private readonly storefrontService: StorefrontService,
+    readonly storefrontService: StorefrontService,
     private readonly router: Router,
     private readonly changeDetector: ChangeDetectorRef,
   ) {}
@@ -39,7 +41,7 @@ export class StoreOwnerDashboard implements OnInit {
     this.storefrontService.getMyStores().subscribe({
       next: ({ data }) => {
         this.stores = data;
-        this.storeCode = data[0]?.store_code ?? '';
+        this.storeCode = this.storefrontService.selectBranch(data);
         if (this.storeCode) this.loadDashboard();
         else this.loading = false;
         this.changeDetector.markForCheck();
@@ -53,6 +55,7 @@ export class StoreOwnerDashboard implements OnInit {
   }
 
   selectStore(): void {
+    this.storefrontService.selectBranch(this.stores, this.storeCode);
     this.dashboard = null;
     this.loadDashboard();
   }
@@ -62,11 +65,15 @@ export class StoreOwnerDashboard implements OnInit {
     this.loadDashboard();
   }
 
+  private pending?: Subscription;
+  ngOnDestroy(): void { this.pending?.unsubscribe(); }
+
   loadDashboard(): void {
+    this.pending?.unsubscribe();
     if (!this.storeCode) return;
     this.loading = true;
     this.errorMessage = '';
-    this.storefrontService.getDashboard(this.storeCode, this.days).subscribe({
+    this.pending = this.storefrontService.getDashboard(this.storeCode, this.days).subscribe({
       next: (data) => {
         this.dashboard = data;
         this.loading = false;

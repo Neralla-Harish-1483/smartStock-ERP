@@ -7,6 +7,11 @@ from app import db_models
 from app.databasemodels import general as _general_models
 from app.databasemodels import manufacturer as _manufacturer_models
 from app.env import engine
+from app.routes.pharmacy_operations import router as operations_router
+from app.routes.pharmacy_finance import router as finance_router
+from app.routes.pharmacy_workforce import router as workforce_router
+from app.routes.pharmacy_sales import router as pharmacy_sales_router
+from app.routes.pharmacy import router as pharmacy_router
 from app.routes.login import router as login_router
 from app.routes.warehouses import router as warehouse_router
 from app.routes.category_routes import router as category_router
@@ -33,7 +38,7 @@ from app.services.master_service import (
 from app.services.approval_status_service import migrate_approval_statuses
 from app.services.product_image_storage import UPLOADS_ROOT
 
-app = FastAPI()
+app = FastAPI(title="BizVerse")
 UPLOADS_ROOT.mkdir(parents=True, exist_ok=True)
 app.mount("/uploads", StaticFiles(directory=UPLOADS_ROOT), name="uploads")
 
@@ -90,6 +95,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(pharmacy_router)
+app.include_router(pharmacy_sales_router)
+app.include_router(workforce_router)
+app.include_router(finance_router)
+app.include_router(operations_router)
 app.include_router(login_router)
 app.include_router(warehouse_router)
 app.include_router(category_router)

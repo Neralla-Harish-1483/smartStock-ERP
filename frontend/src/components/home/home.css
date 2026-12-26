@@ -799,3 +799,6 @@
     font-size: 2rem;
   }
 }
+.layout-container .main-content.rx-main { margin: 0; width: auto; flex: 1; min-width: 0; }
+.rx-main .page-content { padding: 0; margin: 0; }
+@media(max-width: 850px) { .layout-container:has(.rx-main) { flex-direction: column; } }

@@ -4,7 +4,7 @@ export interface Store {
   display_name: string;
   store_code: string;
   store_type: string;
-  business_type: string;
+  business_type: number | null;
   description: string;
   warehouse_id: number | null;
   store_manager_id: number | null;

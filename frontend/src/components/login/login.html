@@ -1,11 +1,20 @@
+<ng-template #passwordEye>
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+       stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M2 12Q6 5 12 5T22 12Q18 19 12 19T2 12Z" />
+    <circle cx="12" cy="12" r="3" />
+    <path class="eye-slash" d="M3 3L21 21" />
+  </svg>
+</ng-template>
+
 <!-- login.component.html -->
 <div class="login-container">
   <div class="login-card">
-    <!-- LEFT SIDE: Smart Stock ERP lifecycle image -->
+    <!-- LEFT SIDE: BizVerse lifecycle image -->
     <div class="login-image">
       <img 
         src="https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?w=800&h=600&fit=crop&crop=center&auto=format" 
-        alt="Smart Stock ERP - Complete inventory lifecycle management"
+        alt="BizVerse - Complete inventory lifecycle management"
         loading="lazy"
         (error)="handleImageError($event)"
       >
@@ -34,7 +43,7 @@
       @if(!loginforgotToggling()){
         <div class="logo-header">
           <span class="brand-mark"><i class="fas fa-cubes"></i></span>
-          <span class="brand">SmartStock ERP</span>
+          <span class="brand">BizVerse</span>
         </div>
         <h2>Welcome back</h2>
         <div class="subhead">
@@ -103,7 +112,7 @@
               [class.error]="passwordError"
             >
             <button class="toggle-pw" type="button" [attr.aria-label]="passwordVisible ? 'Hide password' : 'Show password'" [attr.title]="passwordVisible ? 'Hide password' : 'Show password'" [attr.aria-pressed]="passwordVisible" (click)="togglePasswordVisibility()">
-              <i class="fas" [class.fa-eye]="!passwordVisible" [class.fa-eye-slash]="passwordVisible"></i>
+              <ng-container *ngTemplateOutlet="passwordEye"></ng-container>
             </button>
           </div>
           <div *ngIf="passwordError" class="error-message">
@@ -133,7 +142,7 @@
       @else {
         <div class="logo-header">
           <span class="brand-mark"><i class="fas fa-cubes"></i></span>
-          <span class="brand">SmartStock ERP</span>
+          <span class="brand">BizVerse</span>
         </div>
         <h2>Reset Password</h2>
         <div class="subhead">
@@ -209,11 +218,7 @@
                 [attr.aria-pressed]="passwordVisible"
                 (click)="passwordVisible = !passwordVisible"
               >
-                <i
-                  class="fas"
-                  [class.fa-eye]="!passwordVisible"
-                  [class.fa-eye-slash]="passwordVisible">
-                </i>
+                <ng-container *ngTemplateOutlet="passwordEye"></ng-container>
               </button>
             </div>
             <div *ngIf="password && password.length < 6" class="error-message">
@@ -243,11 +248,7 @@
                 [attr.aria-pressed]="confirmPasswordVisible"
                 (click)="confirmPasswordVisible = !confirmPasswordVisible"
               >
-                <i
-                  class="fas"
-                  [class.fa-eye]="!confirmPasswordVisible"
-                  [class.fa-eye-slash]="confirmPasswordVisible">
-                </i>
+                <ng-container *ngTemplateOutlet="passwordEye"></ng-container>
               </button>
             </div>
             @if(confirmPassword && password !== confirmPassword) {

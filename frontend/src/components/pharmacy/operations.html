@@ -1,0 +1,193 @@
+<main>
+  <header>
+    <div>
+      <small>PHARMACY / OPERATIONS</small>
+      <h1>{{ delivery ? 'Delivery desk' : 'Branch insights' }}</h1>
+    </div>
+    <div class="tools">
+      <select aria-label="Branch" [disabled]="busy" [ngModel]="code" (ngModelChange)="load($event)">
+        @if (!delivery && stores.length > 1) {
+          <option value="">Compare branches</option>
+        }
+        @for (s of stores; track s.store_code) {
+          <option [value]="s.store_code">{{ s.store_name }}</option>
+        }
+      </select>
+      @if (!delivery) {
+        <input
+          aria-label="Sales month"
+          type="month"
+          [ngModel]="month"
+          [disabled]="busy"
+          (ngModelChange)="$event && (month = $event); $event && load()"
+        />
+      }
+      <button class="secondary" [disabled]="busy || !stores.length" (click)="load()">
+        Refresh
+      </button>
+    </div>
+  </header>
+  @if (busy) {
+    <p role="status">Updating…</p>
+  }
+  @if (error) {
+    <p role="alert">{{ error }}</p>
+  }
+  @if (queue; as q) {
+    <p>
+      {{
+        q.manager
+          ? 'Paid home deliveries · assign a driver or record an external carrier reference.'
+          : 'Your assigned deliveries'
+      }}
+    </p>
+    @for (r of q.rows; track r.id) {
+      <section>
+        <div class="bar">
+          <b>#{{ r.id }} · {{ r.name }}</b
+          ><strong>{{ r.action.replace('_', ' ') }}</strong>
+        </div>
+        <p>{{ r.address }} · {{ r.mobile }}</p>
+        @for (driver of q.drivers; track driver.id) {
+          @if (driver.id === r.driver) {
+            Driver · {{ driver.name }}
+          }
+        }
+        <p>{{ r.carrier }} {{ r.tracking }} {{ r.note }} {{ r.updated | date: 'short' }}</p>
+        @if (r.action !== 'DELIVERED') {
+          @if (selected !== r) {
+            <button (click)="edit(r)">Update delivery</button>
+          } @else {
+            <fieldset [disabled]="busy">
+              @if (q.manager && r.action !== 'IN_TRANSIT') {
+                <div class="fields">
+                  <label
+                    >Driver<select [(ngModel)]="driver">
+                      <option [ngValue]="null">External carrier</option>
+                      @for (e of q.drivers; track e.id) {
+                        <option [ngValue]="e.id">{{ e.name }}</option>
+                      }
+                    </select></label
+                  >
+                  @if (!driver) {
+                    <label>Carrier<input [(ngModel)]="carrier" /></label
+                    ><label>Tracking reference<input [(ngModel)]="tracking" /></label>
+                  }
+                </div>
+                <button (click)="submit(r, 'ASSIGNED')">Assign</button>
+              }
+              @if (r.action === 'ASSIGNED' || r.action === 'IN_TRANSIT') {
+                <label>Delivery note<input maxlength="160" [(ngModel)]="note" /></label>
+                <div class="tools">
+                  <button (click)="submit(r, r.action === 'ASSIGNED' ? 'IN_TRANSIT' : 'DELIVERED')">
+                    {{ r.action === 'ASSIGNED' ? 'Start delivery' : 'Confirm delivered' }}
+                  </button>
+                  <button class="secondary" [disabled]="!note.trim()" (click)="submit(r, 'FAILED')">
+                    Report failure
+                  </button>
+                </div>
+              }
+            </fieldset>
+          }
+        }
+      </section>
+    } @empty {
+      <p>No deliveries to display.</p>
+    }
+  }
+  @for (r of reports; track r.store.store_code) {
+    <section>
+      <div class="bar">
+        <h2>{{ r.store.store_name }}</h2>
+        @if (!code) {
+          <button (click)="load(r.store.store_code)">Open branch</button>
+        }
+      </div>
+      <div class="stats">
+        <div>
+          Sales less refunds · {{ month }}<strong>{{ r.net | currency: 'INR' }}</strong>
+        </div>
+        @if (r.data.totals; as t) {
+          <div>
+            Monthly profit<strong>{{ t[0].profit | currency: 'INR' }}</strong
+            >Prior month {{ t[1].profit | currency: 'INR' }}
+          </div>
+        }
+        <div>
+          Reorder alerts<strong>{{ r.low }}</strong>
+        </div>
+        <div>
+          Expiry alerts<strong>{{ r.data.lots.length }}</strong>
+        </div>
+      </div>
+      <h3>Daily net sales</h3>
+      <div class="chart">
+        @for (d of r.data.days | keyvalue; track d.key) {
+          <button
+            [class.loss]="d.value < 0"
+            [style.height.px]="12 + (100 * (d.value < 0 ? -d.value : d.value)) / r.peak"
+            [title]="d.key + ' · ' + d.value"
+            (click)="choice = r.store.store_name + ' · ' + d.key + ' · ₹' + d.value"
+          >
+            {{ d.key.slice(-2) }}
+          </button>
+        } @empty {
+          No transactions this month.
+        }
+      </div>
+      <p aria-live="polite">{{ choice }}</p>
+      @if (code) {
+        <h3>Current reminders</h3>
+        @for (d of r.data.due; track d.number) {
+          <p>
+            <a routerLink="/store-wholesale">{{ d.name }} · {{ d.number }}</a> ·
+            {{ d.amount | currency: 'INR' }} due {{ d.due }}
+          </p>
+        }
+        @for (b of r.data.lots; track $index) {
+          <p>
+            <a routerLink="/store-batches">{{ b.name }} · {{ b.number }}</a> ·
+            {{ b.quantity }} units · {{ b.days <= 0 ? 'Expired' : 'Expires' }} {{ b.expires }} ·
+            {{ b.state }}
+          </p>
+        }
+        @if (!r.low && !r.data.lots.length && !r.data.due.length) {
+          <p>No current alerts.</p>
+        }
+        <h3>Demand and replenishment</h3>
+        <p>
+          14-day estimate uses the last 28 complete days of sales. Suggested units cover the highest
+          of estimated demand, minimum stock and reorder level. Check open purchases before
+          ordering.
+        </p>
+        <a routerLink="/store-purchases">Review purchases →</a>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>Medicine</th>
+                <th>Sold · 28 days</th>
+                <th>Available</th>
+                <th>Expiring</th>
+                <th>Forecast · 14 days</th>
+                <th>Suggested units</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (m of r.data.stock; track $index) {
+                <tr>
+                  <td>{{ m.name }} {{ m.strength }}</td>
+                  <td>{{ m.sold }}</td>
+                  <td>{{ m.available }}</td>
+                  <td>{{ m.expiring }}</td>
+                  <td>{{ m.forecast }}</td>
+                  <td [class.warn]="m.shortage > 0">{{ m.shortage }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  }
+</main>

@@ -1,0 +1,172 @@
+<button (click)="open('orders')">{{ session ? 'My orders' : 'Sign in' }}</button>
+<button class="main" (click)="open()">Cart · {{ cart.length }}</button>
+<dialog #dialog aria-label="Pharmacy orders">
+  <header>
+    <b>{{ store.store_name }}</b
+    ><button (click)="dialog.close()">Close</button>
+  </header>
+  <nav>
+    <button [class.main]="tab === 'cart'" (click)="tab = 'cart'; invoice = undefined">Cart</button>
+    <button [class.main]="tab === 'orders'" (click)="tab = 'orders'; invoice = undefined">
+      My orders
+    </button>
+    @if (session) {
+      <button [disabled]="busy" (click)="logout()">Sign out</button>
+    }
+  </nav>
+  @if (message) {
+    <p role="status">{{ message }}</p>
+  }
+  @if (error) {
+    <p role="alert">{{ error }}</p>
+  }
+  @if (busy) {
+    <p role="status">Updating…</p>
+  }
+  @if (!session) {
+    <form ngNativeValidate (ngSubmit)="login()">
+      <h2>{{ register ? 'Create account' : 'Customer sign in' }}</h2>
+      @if (register) {
+        <label>Your name<input name="name" required [(ngModel)]="name" /></label>
+      }
+      <label
+        >Mobile<input name="mobile" type="tel" required minlength="7" [(ngModel)]="mobile"
+      /></label>
+      <label
+        >Password<input
+          name="password"
+          type="password"
+          minlength="8"
+          required
+          [(ngModel)]="password"
+      /></label>
+      <button class="main" [disabled]="busy">{{ register ? 'Register' : 'Sign in' }}</button>
+      <button type="button" (click)="register = !register">
+        {{ register ? 'Already registered?' : 'Create account' }}
+      </button>
+    </form>
+  }
+  @if (tab === 'cart') {
+    <h2>Your cart</h2>
+    @for (c of cart; track c.product.product_id; let i = $index) {
+      <section>
+        <b>{{ c.product.product_name }}</b> · {{ c.product.selling_price | currency: 'INR' }} /
+        {{ c.product.unit }}
+        <label
+          >Units<input
+            form="request"
+            type="number"
+            min="1"
+            [max]="c.product.available_quantity"
+            required
+            [(ngModel)]="c.quantity"
+            [disabled]="busy"
+            (ngModelChange)="key = ''"
+        /></label>
+        <button [disabled]="busy" (click)="cart.splice(i, 1); key = ''">Remove</button>
+      </section>
+    } @empty {
+      <p>Choose a medicine in the shop to get started.</p>
+    }
+    @if (session && cart.length) {
+      <form id="request" ngNativeValidate (ngSubmit)="submit()">
+        <label
+          >Patient or family member<input
+            name="patient"
+            list="family"
+            required
+            maxlength="150"
+            [(ngModel)]="patient"
+        /></label>
+        <datalist id="family">
+          @for (n of patients; track n) {
+            <option [value]="n"></option>
+          }
+        </datalist>
+        <label
+          >Fulfillment<select name="channel" required [(ngModel)]="channel">
+            @if (store.pickup_available) {
+              <option value="PICKUP">Store pickup</option>
+            }
+            @if (store.delivery_available) {
+              <option value="DELIVERY">Home delivery</option>
+            }
+          </select></label
+        >
+        @if (channel === 'DELIVERY') {
+          <label>Address<input name="address" required [(ngModel)]="address" /></label>
+        }
+        @if (rx) {
+          <label
+            >Prescription · JPEG or PNG up to 5 MB<input
+              type="file"
+              accept="image/png,image/jpeg"
+              (change)="file = $any($event.target).files[0]"
+          /></label>
+          <p>Pharmacist review is required for these items.</p>
+        }
+        <p>
+          Delivery {{ fee | currency: 'INR' }} · Minimum order
+          {{ store.minimum_order | currency: 'INR' }}
+        </p>
+        <h3>
+          {{ subtotal + fee | currency: 'INR' }} · Pay at
+          {{ channel === 'PICKUP' ? 'pickup' : 'delivery' }}
+        </h3>
+        <p>Stock is checked again at fulfillment. Submitting a request does not reserve stock.</p>
+        <button
+          class="main"
+          [disabled]="
+            busy ||
+            !channel ||
+            !store.pharmacy_orders ||
+            (rx && !file) ||
+            subtotal < store.minimum_order
+          "
+        >
+          Submit order request
+        </button>
+      </form>
+    }
+  } @else if (session) {
+    @if (invoice) {
+      <button (click)="invoice = undefined">Back to orders</button
+      ><app-pharmacy-invoice [store]="store.store_name" [ticket]="invoice" />
+    } @else {
+      <header>
+        <h2>Order history</h2>
+        <button [disabled]="busy" (click)="refresh()">Refresh</button>
+      </header>
+      @for (t of history; track t.id) {
+        <section>
+          <b>#{{ t.id }} · {{ t.name }} · {{ t.channel }}</b>
+          <p>
+            {{ t.created_at | date: 'medium' }} ·
+            {{
+              t.status === 'REVIEW'
+                ? 'Awaiting pharmacist review'
+                : t.status === 'READY'
+                  ? 'Awaiting fulfillment'
+                  : t.status
+            }}
+          </p>
+          @if(t.delivery; as delivery){
+            <p>Delivery  -  {{delivery.action.replace('_',' ')}} {{delivery.carrier}} {{delivery.tracking}}</p>
+          }
+          @for (l of t.lines; track l.product_id) {
+            <div>{{ l.name }} {{ l.strength }} × {{ l.units }}</div>
+          }
+          <p>{{ t.invoice?.total || amount(t) | currency: 'INR' }}</p>
+          @if (t.invoice) {
+            <button (click)="invoice = t">Invoice</button
+            ><button [disabled]="!!cart.length || busy" (click)="repeat(t)">Repeat order</button>
+          }
+        </section>
+      } @empty {
+        <p>No requests for this account yet.</p>
+      }
+      <label>Refill reminder date<input type="date" [(ngModel)]="reminder" /></label>
+      <button [disabled]="!reminder" (click)="calendar()">Download calendar reminder</button>
+    }
+  }
+</dialog>

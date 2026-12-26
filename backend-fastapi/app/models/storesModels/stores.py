@@ -14,6 +14,7 @@ class StoreRequestResponse(BaseModel):
     store_name: str
 
     store_type: str
+    business_type: Optional[int] = None
 
     contact_person: str
 
@@ -59,7 +60,7 @@ class CreateRequestResponse(BaseModel):
     store_code: Optional[str] = None
     display_name: Optional[str] = None
     store_type: str
-    business_type: Optional[str] = None
+    business_type: Optional[int] = None
     description: Optional[str] = None
 
     # Warehouse & Manager

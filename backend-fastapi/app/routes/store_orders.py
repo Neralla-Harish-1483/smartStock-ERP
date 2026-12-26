@@ -197,6 +197,9 @@ def get_my_stores(
     user: TUsers = Depends(get_authenticated_user),
     db: Session = Depends(get_db),
 ):
+    from app.services.workforce_access import platform_user, staff_stores
+    if not platform_user(user):
+        return {"data": staff_stores(db, user)}
     return {"data": get_owner_stores(user, db)}
 
 
@@ -358,7 +361,10 @@ def get_store_dashboard(
     db: Session = Depends(get_db),
 ):
     store = get_owner_store(store_code, user, db)
-    return get_owner_dashboard(store, days, db)
+    result = get_owner_dashboard(store, days, db)
+    if user.role_id == 3 and "pharmacy" in result:
+        result["pharmacy"].pop("salary_expense", None)
+    return result
 
 
 @router.get("/stores/{store_code}/inventory")

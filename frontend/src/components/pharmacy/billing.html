@@ -1,0 +1,513 @@
+<main>
+  <header>
+    <div>
+      <a [routerLink]="api.activeStore()?.staff_permissions ? '/store-team':'/store-dashboard'"
+        >Pharmacy / {{ api.activeStore()?.store_name || 'Dashboard' }}</a
+      >
+      <h1>{{ titles[page] }}</h1>
+    </div>
+    <div class="tools">
+      @if (stores.length > 1) {
+        <select
+          [ngModel]="code"
+          aria-label="Branch"
+          [disabled]="busy || !!rows.length"
+          (ngModelChange)="select($event)"
+        >
+          @for (s of stores; track s.store_code) {
+            <option [value]="s.store_code">{{ s.store_name }}</option>
+          }
+        </select>
+      }
+      @if (code) {
+        <button class="secondary" [disabled]="busy" (click)="refresh()">Refresh</button>
+      }
+      <a routerLink="/store-counter">{{ queue?.counter ? 'Counter open' : 'Open counter' }}</a>
+    </div>
+  </header>
+  @if (busy) {
+    <p role="status">Updating pharmacy…</p>
+  }
+  @if (error) {
+    <p role="alert">{{ error }}</p>
+  }
+  @if (message) {
+    <p role="status">{{ message }}</p>
+  }
+  @if (queue; as q) {
+    <fieldset [disabled]="busy">
+      @if (page === 'prescriptions' && q.admin && !selected) {
+        <details>
+          <summary>Manage branch pharmacist access</summary>
+          <form ngNativeValidate (ngSubmit)="reviewerAccess()">
+            <p>
+              Use an existing account assigned to this branch. Confirm the registration
+              independently. You cannot authorize yourself.
+            </p>
+            @for (r of q.reviewers; track r.id) {
+              <p>
+                User {{ r.user_id }} / {{ r.registration }} / through {{ r.valid_until }}
+                <button type="button" class="secondary" (click)="reviewerAccess(r.id)">
+                  Revoke
+                </button>
+              </p>
+            }
+            <div class="fields">
+              <label
+                >Account username<input required name="username" [(ngModel)]="grant.username"
+              /></label>
+              <label
+                >Pharmacist registration<input
+                  required
+                  name="registration"
+                  [(ngModel)]="grant.registration"
+              /></label>
+              <label
+                >Valid through<input
+                  type="date"
+                  required
+                  name="valid"
+                  [(ngModel)]="grant.valid_until"
+              /></label>
+            </div>
+            <label
+              ><input type="checkbox" name="verified" required [(ngModel)]="grant.verified" /> I
+              verified this pharmacist and their current registration for this branch.</label
+            >
+            <button [disabled]="!grant.verified">Grant review access</button>
+          </form>
+        </details>
+      }
+      @if (selected; as t) {
+        <header>
+          <button class="secondary" (click)="choose()">← Back</button>
+          <div>
+            <b>#{{ t.id }} · {{ t.status }}</b> · {{ t.channel }} ·
+            {{ t.created_at | date: 'medium' }}
+          </div>
+        </header>
+        <div class="columns">
+          <section>
+            <h2>{{ t.name }}</h2>
+            <p>{{ t.mobile }} {{ t.address }}</p>
+            @for (line of t.lines; track line.product_id) {
+              <div class="item">
+                <div>
+                  <b>{{ line.name }} {{ line.strength }}</b>
+                  <small>{{ line.generic }} · {{ line.form }} · {{ line.manufacturer }}</small>
+                  <small
+                    >{{ line.units }} × {{ line.price | currency: 'INR' }} · {{ line.unit }}
+                    {{ line.prescription ? '· Prescription required' : '' }}</small
+                  >
+                  <app-locator
+                    [code]="code"
+                    [product]="line.product_id"
+                    [batch]="line.batch_id ?? undefined"
+                  />
+                </div>
+                <strong>{{ line.units * +line.price | currency: 'INR' }}</strong>
+              </div>
+            }
+            @if (t.fee) {
+              <p>Delivery {{ t.fee | currency: 'INR' }}</p>
+            }
+            <h2>{{ t.invoice?.total || amount(t) | currency: 'INR' }}</h2>
+            @if (t.valid_until) {
+              <p>Review valid through {{ t.valid_until | date }}</p>
+            }
+            @if (['REVIEW', 'READY', 'APPROVED'].includes(t.status)) {
+              <button class="secondary" (click)="confirm = 'cancel'">Cancel request</button>
+            }
+          </section>
+          <section>
+            @if (t.status === 'REVIEW') {
+              <h2>Pharmacist review</h2>
+              @if (q.reviewer) {
+                @if (!imageUrl) {
+                  <button (click)="photo()">View private prescription</button>
+                } @else {
+                  <a [href]="imageUrl" target="_blank" rel="noopener">Open full size ↗</a>
+                  <img
+                    class="rx"
+                    [src]="imageUrl"
+                    alt="Uploaded prescription for review"
+                    (load)="seen = true"
+                    (error)="seen = false; error = 'Unreadable prescription. Do not approve.'"
+                  />
+                  <app-local-reader #reader [source]="imageUrl" />
+                  <label>Review note<input required maxlength="300" [(ngModel)]="note" /></label>
+                  <label>Valid through<input type="date" [(ngModel)]="until" /></label>
+                  <p>
+                    Verify the patient, document, exact medicines and quantities before approval.
+                    Approval applies only to this request.
+                  </p>
+                  <div class="tools">
+                    <button
+                      [disabled]="reader.busy() || (!!reader.text() && !reader.verified()) || !seen || !note.trim() || !until"
+                      (click)="action('review', { decision: 'APPROVE', note, valid_until: until })"
+                    >
+                      Approve this order
+                    </button>
+                    <button
+                      class="secondary"
+                      [disabled]="!note.trim()"
+                      (click)="action('review', { decision: 'REJECT', note })"
+                    >
+                      Reject
+                    </button>
+                  </div>
+                }
+              } @else {
+                <p>
+                  Waiting for an authorized pharmacist at this branch. This account cannot view the
+                  document or approve dispensing.
+                </p>
+              }
+            }
+            @if (t.invoice) {
+              <app-pharmacy-invoice [ticket]="t" [store]="api.activeStore()?.store_name || ''" />
+              @if (t.status === 'COMPLETED' && q.discount) {
+                <button class="secondary" (click)="confirm = 'refund'">
+                  Full return and refund
+                </button>
+              }
+            }
+            @if (['READY', 'APPROVED', 'CREDIT'].includes(t.status) && !confirm) {
+              <h2>{{ t.status === 'CREDIT' ? 'Collect outstanding balance' : 'Complete sale' }}</h2>
+              @if (q.counter) {
+                @if (q.discount && t.status !== 'CREDIT') {
+                  <label
+                    >Discount (₹)<input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      [max]="amount(t) - t.fee"
+                      [(ngModel)]="discount"
+                  /></label>
+                }
+                <label
+                  >Payment method<select [(ngModel)]="method">
+                    @for (m of methods; track m) {
+                      @if (m !== 'CREDIT' || (q.discount && t.mobile && t.status !== 'CREDIT')) {
+                        <option>{{ m }}</option>
+                      }
+                    }
+                  </select></label
+                >
+                <p>
+                  Record payment only after collecting it. Credit leaves an outstanding balance.
+                </p>
+                <button
+                  [disabled]="discount < 0 || discount > amount(t) - t.fee"
+                  (click)="
+                    action(t.status === 'CREDIT' ? 'collect' : 'pay', {
+                      method,
+                      discount: discount || 0,
+                    })
+                  "
+                >
+                  {{ method === 'CREDIT' ? 'Issue credit invoice' : 'Record ' + method }} ·
+                  {{ (t.invoice ? +t.invoice.total : amount(t) - discount) | currency: 'INR' }}
+                </button>
+              } @else {
+                <a routerLink="/store-counter">Open your counter before billing</a>
+              }
+            }
+            @if (confirm) {
+              <h2>{{ confirm === 'refund' ? 'Record full return' : 'Cancel this request?' }}</h2>
+              @if (confirm === 'refund') {
+                <p>
+                  Confirm you refunded the full invoice through the original payment method. Keep
+                  returned goods separate. They are excluded from available stock.
+                </p>
+              }
+              <label>Reason<input [(ngModel)]="note" required maxlength="300" /></label>
+              <div class="tools">
+                <button [disabled]="!note.trim()" (click)="action(confirm, { note })">
+                  Confirm {{ confirm }}</button
+                ><button class="secondary" (click)="confirm = ''; note = ''">Back</button>
+              </div>
+            }
+          </section>
+        </div>
+      } @else if (page === 'counter') {
+        <div class="stats">
+          <div>
+            Opening cash<strong>{{ q.counter?.opening || 0 | currency: 'INR' }}</strong>
+          </div>
+          <div>
+            Expected cash<strong>{{ q.counter?.expected || 0 | currency: 'INR' }}</strong>
+          </div>
+          <div>
+            Last close variance<strong>{{
+              q.last_close ? (q.last_close.counted - q.last_close.expected | currency: 'INR') : '—'
+            }}</strong>
+          </div>
+        </div>
+        <form ngNativeValidate (ngSubmit)="register()">
+          <h2>{{ q.counter ? 'Close your counter' : 'Start a counter session' }}</h2>
+          <label
+            >{{ q.counter ? 'Counted cash' : 'Opening float' }} (₹)<input
+              type="number"
+              name="cash"
+              min="0"
+              step="0.01"
+              required
+              [(ngModel)]="cash"
+          /></label>
+          <footer>
+            <a routerLink="/store-billing">Back to billing</a
+            ><button>{{ q.counter ? 'Close counter' : 'Open counter' }}</button>
+          </footer>
+        </form>
+      } @else if (page === 'billing') {
+        <section class="pos-hero">
+          <div class="pos-hero-copy">
+            <span class="pos-eyebrow">PHARMACY POINT OF SALE</span>
+            <h2>Make a safe, clear sale</h2>
+            <p>Find the medicine, build the bill, then review and collect payment.</p>
+          </div>
+          <a class="counter-status" [routerLink]="'/store-counter'" [class.is-open]="!!q.counter">
+            <span class="counter-dot"></span>
+            <span><b>{{ q.counter ? 'Counter is open' : 'Counter is closed' }}</b>
+              <small>{{ q.counter ? 'Ready to take payment' : 'Open a counter before completing a sale' }}</small></span>
+            <strong>{{ q.counter ? 'Manage' : 'Open counter' }} &rarr;</strong>
+          </a>
+        </section>
+
+        <section class="pos-metrics" aria-label="Billing overview">
+          <article class="pos-metric">
+            <span class="metric-icon mint"><rx-icon name="pos" /></span><div><small>Ready to pay</small><strong>{{ readyCount }}</strong></div>
+            <a routerLink="/store-requests">View bills</a>
+          </article>
+          <article class="pos-metric">
+            <span class="metric-icon amber"><rx-icon name="rx" /></span><div><small>Prescription review</small><strong>{{ reviewCount }}</strong></div>
+            <a routerLink="/store-prescriptions">Review queue</a>
+          </article>
+          <article class="pos-metric">
+            <span class="metric-icon blue"><rx-icon name="check" /></span><div><small>Paid today</small><strong>{{ completedCount }}</strong></div>
+            <a routerLink="/store-requests">Order history</a>
+          </article>
+          <article class="pos-metric">
+            <span class="metric-icon rose"><rx-icon name="warn" /></span><div><small>At or below reorder</small><strong>{{ lowStockCount }}</strong></div>
+            <a routerLink="/store-medicines">Check stock</a>
+          </article>
+        </section>
+
+        <section class="pos-guide" aria-label="How billing works">
+          <div class="guide-heading"><span class="guide-spark"><rx-icon name="list" /></span><div><b>Billing flow</b><small>Each bill moves through these steps</small></div></div>
+          <div class="guide-step active"><span><rx-icon name="cart" /></span><div><b>Build bill</b><small>Add medicines and customer details</small></div></div>
+          <i></i>
+          <div class="guide-step"><span><rx-icon name="rx" /></span><div><b>Review</b><small>Prescription checks happen here</small></div></div>
+          <i></i>
+          <div class="guide-step"><span><rx-icon name="wallet" /></span><div><b>Collect payment</b><small>Use the ready bills queue</small></div></div>
+          <i></i>
+          <div class="guide-step"><span><rx-icon name="check" /></span><div><b>Dispense</b><small>Eligible batch stock is reduced</small></div></div>
+        </section>
+
+        <div class="pos-layout">
+          <section class="pos-panel catalog-panel">
+            <header class="panel-heading">
+              <div><span class="pos-eyebrow">STEP 1 / SELECT MEDICINE</span><h2>Medicine catalog</h2>
+                <p>Search by brand, generic name, strength or barcode.</p></div>
+              <a class="text-link" routerLink="/store-medicines">Medicine master &rarr;</a>
+            </header>
+            <div class="pos-search-row">
+              <label class="pos-search">
+                <span class="search-symbol" aria-hidden="true"></span>
+                <input #search type="search" placeholder="Search medicine or scan barcode" aria-label="Search medicine or barcode"
+                  [(ngModel)]="query" (keyup.enter)="scan()" />
+                <kbd>ENTER</kbd>
+              </label>
+              <button class="secondary voice-button" title="Search medicine by voice" (click)="voice()"><rx-icon name="mic" /> <span>Voice</span></button>
+            </div>
+            <p class="search-hint">Press <kbd>F2</kbd> to focus search. Enter adds an exact barcode or a single matching medicine.</p>
+            @if (found.approximate) { <p class="match-note">Possible spelling match. Check the medicine and strength before adding.</p> }
+            <div class="medicine-results">
+              @for (m of matches; track m.id) {
+                <article class="medicine-result">
+                  <span class="medicine-symbol"><rx-icon [name]="m.prescription ? 'rx' : 'pill'" /></span>
+                  <div class="medicine-copy">
+                    <div class="medicine-title"><b>{{ m.product_name }}</b>
+                      <span [class.rx-pill]="m.prescription" [class.otc-pill]="!m.prescription">{{ m.prescription ? 'Prescription' : 'Non-prescription' }}</span>
+                    </div>
+                    <small>{{ m.generic_name }} / {{ m.strength }} / {{ m.unit }}</small>
+                    <div class="medicine-meta"><span>{{ m.available }} units in stock</span><span>{{ m.selling_price | currency: 'INR' }} / unit</span></div>
+                  </div>
+                  <button class="add-medicine" [disabled]="!m.available" (click)="add(m)">Add</button>
+                </article>
+              } @empty {
+                <div class="empty-catalog"><span class="search-symbol" aria-hidden="true"></span><b>{{ query ? 'No medicine found' : 'Start a new bill' }}</b>
+                  <p>{{ query ? 'Try a different name, generic or barcode.' : 'Search above to see medicines available for sale.' }}</p>
+                  @if (query) { <a routerLink="/store-medicines">Check the medicine master</a> }
+                </div>
+              }
+            </div>
+            <div class="catalog-footnote"><span>i</span><p>Batch selection follows FEFO by default: earliest eligible expiry first. You can choose another available batch in the bill.</p></div>
+          </section>
+
+          <section class="pos-panel bill-panel">
+            <header class="panel-heading bill-heading">
+              <div><span class="pos-eyebrow">STEP 2 / REVIEW BILL</span><h2>Current bill</h2></div>
+              <button class="clear-button" [disabled]="!rows.length" (click)="clear()">Clear bill</button>
+            </header>
+            <div class="bill-customer-fields">
+              <label>Customer or patient name
+                <input maxlength="150" [(ngModel)]="name" placeholder="Walk-in customer" />
+              </label>
+              <label>Mobile number <span class="optional">Optional for walk-in</span>
+                <input type="tel" list="customers" [(ngModel)]="mobile" (change)="customer(mobile)" placeholder="Enter phone number" />
+                <datalist id="customers">@for (p of people; track p.mobile) { <option [value]="p.mobile">{{ p.name }}</option> }</datalist>
+              </label>
+            </div>
+
+            @if (rows.length) {
+              <div class="cart-list">
+                @for (row of rows; track row.medicine_id) {
+                  @if (med(row.medicine_id); as m) {
+                    <article class="cart-item">
+                      <div class="cart-item-top"><div><b>{{ m.product_name }}</b><small>{{ m.generic_name }} / {{ m.strength }}{{ m.prescription ? ' / Prescription required' : '' }}</small></div>
+                        <button class="icon-remove" aria-label="Remove medicine" title="Remove medicine" (click)="rows = rows.filter(x => x !== row)">Remove</button>
+                      </div>
+                      <div class="cart-controls">
+                        <div class="quantity-control"><button aria-label="Decrease quantity" (click)="decrement(row)">&minus;</button><input aria-label="Quantity" type="number" min="1" step="1" [(ngModel)]="row.quantity" /><button aria-label="Increase quantity" [disabled]="!canAdd(row)" (click)="increment(row)">+</button></div>
+                        <select aria-label="Pack size" [(ngModel)]="row.pack">
+                          <option value="unit">{{ m.unit }} / 1 unit</option>
+                          <option value="strip">Strip / {{ m.units_per_strip }} units</option>
+                          <option value="box">Box / {{ m.units_per_strip * m.strips_per_box }} units</option>
+                        </select>
+                        <strong>{{ units(row) * m.selling_price | currency: 'INR' }}</strong>
+                      </div>
+                      <label class="batch-label">Pick a batch
+                        <select [(ngModel)]="row.batch_id"><option [ngValue]="null">FEFO / earliest expiry first</option>
+                          @for (b of lots(m.id); track b.id) { <option [ngValue]="b.id">{{ b.number }} / expires {{ b.expires | date }} / {{ b.quantity }} left</option> }
+                        </select>
+                      </label>
+                      @if (units(row) > m.available) { <p class="stock-warning">Only {{ m.available }} units are available. Reduce the quantity or choose a smaller pack.</p> }
+                    </article>
+                  }
+                }
+              </div>
+            } @else {
+              <div class="empty-bill"><span class="empty-bag"><rx-icon name="bag" /></span><b>Your bill is empty</b><p>Add a medicine from the catalog to begin.</p></div>
+            }
+
+            @if (rx) {
+              <div class="prescription-upload"><div><span class="metric-icon amber"><rx-icon name="rx" /></span><div><b>Prescription required</b><small>Add a clear JPEG or PNG. A pharmacist must review it before payment.</small></div></div>
+                <input type="file" accept="image/jpeg,image/png" aria-label="Upload prescription image" (change)="file = $any($event.target).files[0]" />
+              </div>
+            }
+
+            <div class="bill-totals">
+              <div><span>Items</span><b>{{ cartUnits }}</b></div>
+              <div><span>Subtotal <small>Prices include tax</small></span><b>{{ total | currency: 'INR' }}</b></div>
+              <div class="grand-total"><span>Amount due</span><strong>{{ total | currency: 'INR' }}</strong></div>
+            </div>
+            <button class="hold-bill-button" [disabled]="!rows.length || rows.some(r => units(r) > med(r.medicine_id).available) || (rx && (!file || !name.trim() || !mobile.trim()))" (click)="hold()">
+              <span>{{ rx ? 'Send bill for pharmacist review' : 'Save bill and continue to payment' }}</span><b>&rarr;</b>
+            </button>
+            <p class="action-explainer">Saving the bill does <b>not</b> collect payment. It moves the bill to the ready queue so you can check it and record the payment.</p>
+            <div class="draft-actions">
+              <button class="secondary" [disabled]="!rows.length" (click)="saveDraft()">Save offline draft</button>
+              @if (hasDraft) { <button class="secondary" [disabled]="!!rows.length" (click)="restore()">Restore saved draft</button> }
+            </div>
+          </section>
+        </div>
+
+        <section class="pos-queue-panel">
+          <header class="panel-heading"><div><span class="pos-eyebrow">NEXT STEP / PAY OR REVIEW</span><h2>Needs attention</h2>
+            <p>Held bills stay here until payment is recorded or a prescription is reviewed.</p></div>
+            <a class="text-link" routerLink="/store-requests">All orders and invoices &rarr;</a></header>
+          @if (queuedTickets.length) {
+            <div class="attention-list">
+              @for (t of queuedTickets; track t.id) {
+                <button class="attention-card" (click)="choose(t)">
+                  <span class="attention-type" [class.rx-attention]="t.status === 'REVIEW'">{{ t.status === 'REVIEW' ? 'Rx' : 'Bill' }}</span>
+                  <span class="attention-copy"><b>#{{ t.id }} / {{ t.name }}</b><small>{{ statusLabel(t.status) }} - {{ nextStep(t) }}</small></span>
+                  <strong>{{ amount(t) | currency: 'INR' }}</strong><span class="attention-arrow"><rx-icon name="arrow" /></span>
+                </button>
+              }
+            </div>
+          } @else {
+            <div class="queue-empty"><span><rx-icon name="check" /></span><div><b>All bills are up to date</b><small>No held bills or prescriptions need attention.</small></div></div>
+          }
+        </section>
+
+        <aside class="pos-help"><span class="help-icon"><rx-icon name="check" /></span><div><b>What happens after you save a bill?</b>
+          <p>Non-prescription bills go to <b>Ready to pay</b>. Prescription bills go to <b>Pharmacist review</b>. After payment, eligible stock is deducted and an invoice is created.</p></div>
+          <a routerLink="/store-prescriptions">Prescription workflow &rarr;</a>
+        </aside>
+      } @else {
+        <div class="bar">
+          <input
+            class="search"
+            type="search"
+            aria-label="Find order or customer"
+            placeholder="Name, phone, order or medicine"
+            [(ngModel)]="query"
+          />
+          <select aria-label="Status" [(ngModel)]="filter">
+            @for (s of statuses; track s) {
+              <option>{{ s }}</option>
+            }
+          </select>
+        </div>
+        @if (page === 'patients') {
+          <div class="stats">
+            @for (person of people; track person.mobile) {
+              @if (
+                !query ||
+                person.mobile.includes(query) ||
+                person.name.toLowerCase().includes(query.toLowerCase())
+              ) {
+                <div>
+                  {{ person.name }}<strong>{{ person.mobile }}</strong>
+                  <p>{{ person.count }} requests · {{ person.due | currency: 'INR' }} due</p>
+                  <button class="secondary" (click)="query = person.mobile">History</button>
+                </div>
+              }
+            }
+          </div>
+        }
+        @if (page === 'prescriptions' && !q.reviewer) {
+          <p>Only a designated pharmacist can view prescription images and review requests.</p>
+        }
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>Order</th>
+                <th>Customer</th>
+                <th>Channel</th>
+                <th>Status</th>
+                <th>Amount</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (t of tickets; track t.id) {
+                <tr>
+                  <td>
+                    #{{ t.id }}<small>{{ t.created_at | date: 'short' }}</small>
+                  </td>
+                  <td>
+                    {{ t.name }}<small>{{ t.mobile }}</small>
+                  </td>
+                  <td>{{ t.channel }}</td>
+                  <td>
+                    <span [class.warn]="['REVIEW', 'CREDIT'].includes(t.status)">{{
+                      t.status
+                    }}</span>
+                  </td>
+                  <td>{{ t.invoice?.total || amount(t) | currency: 'INR' }}</td>
+                  <td><button (click)="choose(t)">Open</button></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          <p class="empty">No matching orders.</p>
+        </div>
+      }
+    </fieldset>
+  }
+</main>

@@ -29,15 +29,15 @@ jobs:
         run: npm ci
       - name: Build frontend
         working-directory: frontend
-        run: npm run build -- --base-href /smartStock-ERP/
+        run: npm run build -- --base-href "/${GITHUB_REPOSITORY#*/}/"
       - name: Configure backend URL
         env:
-          SMARTSTOCK_API_URL: ${{ vars.SMARTSTOCK_API_URL }}
+          BIZVERSE_API_URL: ${{ vars.BIZVERSE_API_URL || vars.SMARTSTOCK_API_URL }}
         run: |
-          if [ -n "$SMARTSTOCK_API_URL" ]; then
-            node -e 'const fs = require("node:fs"); fs.writeFileSync("frontend/dist/frontend/browser/runtime-config.js", `window.__SMARTSTOCK_API_URL__ = ${JSON.stringify(process.env.SMARTSTOCK_API_URL)};\n`);'
+          if [ -n "$BIZVERSE_API_URL" ]; then
+            node -e 'const fs = require("node:fs"); fs.writeFileSync("frontend/dist/frontend/browser/runtime-config.js", `window.__BIZVERSE_API_URL__ = ${JSON.stringify(process.env.BIZVERSE_API_URL)};\n`);'
           else
-            echo "SMARTSTOCK_API_URL is unset; the static site will use its local-development API fallback."
+            echo "BIZVERSE_API_URL is unset; the static site will use its local-development API fallback."
           fi
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

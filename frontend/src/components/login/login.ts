@@ -260,6 +260,7 @@ export class Login {
             .toUpperCase()
             .replace(/_/g, ' ');
           this.router.navigate([
+            this.authService.currentUser()?.pharmacy_staff ? '/store-team' :
             roleName === 'SHOP OWNER' || roleName === 'STORE OWNER'
               ? '/store-dashboard'
               : '/landingpage',
