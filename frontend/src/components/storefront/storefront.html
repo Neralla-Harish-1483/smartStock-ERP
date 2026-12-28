@@ -418,6 +418,14 @@
               Delivery address
               <textarea name="deliveryAddress" [(ngModel)]="deliveryAddress" required maxlength="1000" rows="3" autocomplete="street-address" placeholder="House number, street, area, city"></textarea>
             </label>
+            <div class="delivery-location-picker" *ngIf="fulfillmentChoice === 'DELIVERY' && shop.store.delivery_tracking_enabled">
+              <button type="button" class="location-pin-button" (click)="locateDeliveryAddress()">
+                <span class="material-icons" aria-hidden="true">my_location</span>
+                {{ deliveryLatitude === null ? 'Pin delivery location' : 'Refresh delivery pin' }}
+              </button>
+              <span role="status">{{ locationMessage || 'Share a location pin so your delivery partner can reach you.' }}</span>
+              <small *ngIf="deliveryQuote && !deliveryQuoteLoading">Fee preview: &#8377;{{ formatPrice(deliveryQuote.customer_delivery_fee) }} · {{ deliveryQuote.estimated_distance_km }} km · about {{ deliveryQuote.estimated_duration_minutes }} min</small>
+            </div>
             <div class="checkout-contact-fields">
               <label class="checkout-field">Name<input name="customerName" [(ngModel)]="customerName" required maxlength="150" autocomplete="name"></label>
               <label class="checkout-field">Mobile number<input name="customerMobile" [(ngModel)]="customerMobile" required minlength="7" maxlength="20" autocomplete="tel"></label>
@@ -430,7 +438,7 @@
             </div>
             <p class="checkout-payment-note">{{ fulfillmentChoice === 'DELIVERY' ? 'Payment is collected when your bike partner delivers the order.' : 'Payment is collected when you pick up your order.' }}</p>
             <p class="checkout-modal-error" *ngIf="errorMessage" role="alert">{{ errorMessage }}</p>
-            <button class="checkout-button" type="submit" [disabled]="checkoutForm.invalid || submitting || (fulfillmentChoice === 'DELIVERY' && !shop.store.delivery_available)">
+            <button class="checkout-button" type="submit" [disabled]="checkoutForm.invalid || submitting || deliveryQuoteLoading || (fulfillmentChoice === 'DELIVERY' && !shop.store.delivery_available) || (fulfillmentChoice === 'DELIVERY' && shop.store.delivery_tracking_enabled && !deliveryQuote)">
               {{ submitting ? 'Placing order...' : 'Place order' }} <span *ngIf="!submitting">Total: &#8377;{{ formatPrice(checkoutTotal) }}</span>
             </button>
           </form>
@@ -467,6 +475,19 @@
                 <span class="account-tracking-line" [class.done]="order.status === 'COMPLETED'"></span>
                 <div class="account-tracking-step" [class.done]="order.status === 'COMPLETED'"><span class="material-icons" aria-hidden="true">{{ order.status === 'COMPLETED' ? 'check' : 'more_horiz' }}</span><small>{{ order.fulfillment_type === 'DELIVERY' ? 'Delivered' : 'Completed' }}</small></div>
               </div>
+            </section>
+            <section class="delivery-live-card" *ngIf="order.fulfillment_type === 'DELIVERY'">
+              <p class="delivery-notification" *ngIf="deliveryNotifications[order.order_number]" aria-live="polite">{{ deliveryNotifications[order.order_number] }}</p>
+              <div class="delivery-live-heading">
+                <div><p class="eyebrow">BizVerse Go</p><strong>{{ deliveryTracking[order.order_number]?.available ? trackingLabel(deliveryTracking[order.order_number].state) : trackingLabel(order.delivery_state) }}</strong></div>
+                <button type="button" (click)="trackDelivery(order)">{{ deliveryTracking[order.order_number] ? 'Refresh' : 'Track delivery' }}</button>
+              </div>
+              <p *ngIf="deliveryTracking[order.order_number]?.estimated_arrival_minutes !== null && deliveryTracking[order.order_number]?.estimated_arrival_minutes !== undefined">Estimated arrival · {{ deliveryTracking[order.order_number]?.estimated_arrival_minutes }} min</p>
+              <p *ngIf="deliveryTracking[order.order_number]?.delivery_code">Your delivery OTP <b>{{ deliveryTracking[order.order_number]?.delivery_code }}</b>. Share it with your partner at handoff.</p>
+              <a *ngIf="deliveryTracking[order.order_number]?.latitude !== null && deliveryTracking[order.order_number]?.latitude !== undefined" [href]="trackingMapUrl(deliveryTracking[order.order_number])" target="_blank" rel="noopener">View partner location <span aria-hidden="true">↗</span></a>
+              <small *ngIf="deliveryTracking[order.order_number]?.last_updated_at">Updated {{ deliveryTracking[order.order_number]?.last_updated_at | date:'shortTime' }}</small>
+              <small *ngIf="!order.delivery_request_id && order.delivery_state !== 'SYNC_PENDING'">Tracking will appear after the store connects delivery.</small>
+              <small *ngIf="order.delivery_state === 'SYNC_PENDING'">The store is reconnecting your delivery request.</small>
             </section>
             <div class="account-order-items">
               <div class="account-order-item" *ngFor="let item of order.items">
@@ -506,10 +527,19 @@
     <section class="confirmation" *ngIf="confirmation">
       <span aria-hidden="true">✓</span>
       <div>
-        <strong>Your pickup order is placed</strong>
-        <p>Order number <b>{{ confirmation }}</b>. Pay at the store when you collect it.</p>
+        <strong>Your order is placed</strong>
+        <p>Order number <b>{{ confirmation }}</b> · Total <b>&#8377;{{ formatPrice(confirmationTotal) }}</b>{{ confirmationDeliveryCode ? '. Delivery OTP: ' : '. ' }}<b *ngIf="confirmationDeliveryCode">{{ confirmationDeliveryCode }}</b>{{ confirmationDeliveryCode ? '. Share it with your partner at delivery.' : 'Your store will update the order shortly.' }}</p>
+        <a *ngIf="confirmationTrackingHref" [href]="confirmationTrackingHref">Open secure delivery tracking</a>
       </div>
       <button type="button" (click)="confirmation = ''" aria-label="Dismiss confirmation">×</button>
+    </section>
+
+    <section id="guest-delivery-tracking" class="guest-tracking-card" *ngIf="guestTrackingOrderNumber" aria-live="polite">
+      <div><p class="eyebrow">Delivery tracking · {{ guestTrackingOrderNumber }}</p><h2>{{ trackingLabel(guestDeliveryTracking?.state) }}</h2></div>
+      <p *ngIf="guestDeliveryTracking?.estimated_arrival_minutes !== null && guestDeliveryTracking?.estimated_arrival_minutes !== undefined">Estimated arrival · {{ guestDeliveryTracking?.estimated_arrival_minutes }} min</p>
+      <p *ngIf="guestDeliveryTracking?.delivery_code">Your delivery OTP <b>{{ guestDeliveryTracking?.delivery_code }}</b></p>
+      <a *ngIf="guestDeliveryTracking?.latitude !== null && guestDeliveryTracking?.latitude !== undefined" [href]="trackingMapUrl(guestDeliveryTracking)" target="_blank" rel="noopener">View partner location</a>
+      <small *ngIf="guestDeliveryTracking?.last_updated_at">Updated {{ guestDeliveryTracking?.last_updated_at | date:'shortTime' }}</small>
     </section>
   </main>
 

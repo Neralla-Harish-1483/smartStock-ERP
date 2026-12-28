@@ -1,0 +1,358 @@
+openapi: 3.1.0
+info:
+  title: BizVerse Go Delivery API
+  version: 0.1.0
+  description: >-
+    Tenant-scoped delivery quoting, request management, dispatch, partner lifecycle,
+    outbox integration, and restricted tracking. FastAPI /openapi.json is the
+    runtime-generated canonical contract. WebSocket tracking uses
+    /api/v1/delivery/tracking/{request_id}/ws?token={short-lived-token}.
+servers:
+  - url: /api/v1/delivery
+security:
+  - deliveryBearer: []
+paths:
+  /auth/register:
+    post:
+      operationId: registerDeliveryAdmin
+      security: []
+      tags: [admin authentication]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, display_name, workspace_name, password]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+                display_name: { type: string, minLength: 2, maxLength: 100 }
+                workspace_name: { type: string, minLength: 2, maxLength: 120 }
+                password: { type: string, minLength: 12, maxLength: 128 }
+      responses:
+        '201': { description: Account created with a private tenant workspace and access token }
+        '409': { description: An account with this email already exists }
+  /auth/login:
+    post:
+      operationId: loginDeliveryAdmin
+      security: []
+      tags: [admin authentication]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+                password: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        '200': { description: Authenticated admin access token }
+        '401': { description: Email or password is incorrect }
+  /health:
+    get:
+      operationId: getDeliveryHealth
+      security: []
+      tags: [system]
+      responses:
+        '200':
+          description: Service process is responding.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, service]
+                properties:
+                  status: { type: string, const: ok }
+                  service: { type: string, const: bizverse-go-delivery }
+  /pricing-rules:
+    post:
+      operationId: createPricingRule
+      tags: [pricing]
+      description: Create a tenant-scoped versioned pricing rule.
+      responses:
+        '201': { description: Rule created }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { description: Version already exists }
+  /quotes:
+    post:
+      operationId: quoteDelivery
+      tags: [pricing]
+      description: Calculate customer fee, tax, business contribution, partner commission and earnings, and platform revenue on the server.
+      responses:
+        '200': { description: Price and earnings breakdown returned }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { description: No active tenant pricing rule matches the zone and vehicle }
+  /requests:
+    post:
+      operationId: createDeliveryRequest
+      tags: [delivery requests, BizVerse integration]
+      description: Create idempotently with an Idempotency-Key and BizVerse master IDs as references.
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: { type: string, minLength: 8, maxLength: 160 }
+      responses:
+        '201': { description: Delivery request and priced snapshot created }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { description: Idempotency key or BizVerse order conflicts }
+  /requests/{request_id}:
+    parameters:
+      - $ref: '#/components/parameters/RequestId'
+    get:
+      operationId: getDeliveryRequest
+      tags: [delivery requests]
+      responses:
+        '200': { description: Tenant-scoped request returned }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /integrations/orders/{external_order_id}:
+    get:
+      operationId: getDeliveryRequestByBizVerseOrder
+      tags: [delivery requests, BizVerse integration]
+      description: Resolve the tenant-scoped delivery request using the existing BizVerse order reference.
+      parameters:
+        - in: path
+          name: external_order_id
+          required: true
+          schema: { type: string, maxLength: 120 }
+      responses:
+        '200': { description: Delivery request and priced snapshot returned }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /requests/{request_id}/dispatch:
+    post:
+      operationId: dispatchDeliveryRequest
+      tags: [dispatch]
+      description: Offer an eligible request to nearby online partners; radius can be widened per attempt.
+      responses:
+        '200': { description: Dispatch candidate and offer counts returned }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: Request is scheduled or not dispatchable in its current state }
+  /requests/{request_id}/manual-assignment:
+    post:
+      operationId: manuallyAssignDelivery
+      tags: [dispatch]
+      description: Assign a tenant partner after server-side eligibility checks.
+      responses:
+        '200': { description: Partner assigned and delivery detail returned }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: Partner or request is not eligible }
+  /requests/{request_id}/cancel:
+    post:
+      operationId: cancelDeliveryRequest
+      tags: [delivery requests]
+      responses:
+        '200': { description: Request cancelled and outbox event recorded }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: Request cannot be cancelled in its current state }
+  /requests/{request_id}/tracking-access:
+    post:
+      operationId: createTrackingAccess
+      tags: [live tracking]
+      description: Mint a signed short-lived token scoped to one active delivery.
+      responses:
+        '200': { description: Tracking token and expiry returned }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '410': { description: Request is no longer trackable }
+  /partners:
+    get:
+      operationId: listDeliveryPartners
+      tags: [delivery administration]
+      responses:
+        '200': { description: Tenant-scoped partners returned }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      operationId: provisionDeliveryPartner
+      tags: [delivery partners]
+      description: Create a tenant-scoped partner record; partner JWT subject must be its returned UUID.
+      responses:
+        '201': { description: Partner created }
+        '409': { description: External partner already exists for this tenant }
+  /partners/me/availability:
+    put:
+      operationId: updatePartnerAvailability
+      tags: [delivery partners]
+      description: Only approved partners can go online; going offline clears current location.
+      responses:
+        '200': { description: Availability updated }
+        '409': { description: Partner is unapproved or has an active delivery }
+  /partners/me/location:
+    post:
+      operationId: updatePartnerLocation
+      tags: [delivery partners, live tracking]
+      description: Store the latest accurate, fresh coordinate while the partner is online.
+      responses:
+        '202': { description: Location update accepted }
+        '409': { description: Partner is offline }
+        '422': { description: Coordinate or freshness validation failed }
+  /partners/me/offers:
+    get:
+      operationId: listPartnerOffers
+      tags: [delivery partners, dispatch]
+      description: Returns approximate drop-off area only; exact customer address is withheld until acceptance.
+      responses:
+        '200': { description: Unexpired delivery offers returned }
+  /offers/{assignment_id}/accept:
+    post:
+      operationId: acceptDeliveryOffer
+      tags: [delivery partners, dispatch]
+      description: Atomic exclusive acceptance. A competing acceptance receives 409.
+      parameters:
+        - in: path
+          name: assignment_id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Assignment accepted and partner-only delivery details returned }
+        '409': { description: Offer expired, partner busy, or another partner won }
+  /offers/{assignment_id}/reject:
+    post:
+      operationId: rejectDeliveryOffer
+      tags: [delivery partners, dispatch]
+      parameters:
+        - in: path
+          name: assignment_id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Offer rejected }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /partners/me/delivery:
+    get:
+      operationId: getPartnerActiveDelivery
+      tags: [delivery partners]
+      responses:
+        '200': { description: Active assigned delivery returned }
+        '404': { description: No active delivery is assigned }
+  /requests/{request_id}/status:
+    post:
+      operationId: transitionDeliveryStatus
+      tags: [delivery lifecycle]
+      description: Backend state machine validates the transition and required pickup/delivery code.
+      responses:
+        '200': { description: New delivery state recorded with audit and outbox event }
+        '400': { description: Verification code is invalid }
+        '409': { description: State transition is invalid }
+  /partners/{partner_id}/verification:
+    patch:
+      operationId: reviewDeliveryPartner
+      tags: [delivery administration]
+      description: Approve, reject, suspend, or request more information for a tenant partner.
+      responses:
+        '200': { description: Verification state updated }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/overview:
+    get:
+      operationId: getDeliveryAdminOverview
+      tags: [delivery administration]
+      responses:
+        '200': { description: Tenant-scoped operations and finance metrics returned }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/settlements:
+    get:
+      operationId: listPartnerSettlements
+      tags: [finance and reports]
+      responses:
+        '200': { description: Tenant-scoped settlement requests returned }
+  /admin/settlements/{settlement_id}:
+    patch:
+      operationId: reviewPartnerSettlement
+      tags: [finance and reports]
+      description: Approve, reject, or record an externally paid settlement with a payout reference.
+      responses:
+        '200': { description: Settlement state and ledger transaction updated }
+        '409': { description: Settlement state does not permit this action }
+  /admin/reports:
+    get:
+      operationId: getDeliveryReports
+      tags: [finance and reports]
+      parameters:
+        - in: query
+          name: days
+          schema: { type: integer, minimum: 1, maximum: 365, default: 30 }
+      responses:
+        '200': { description: Completed delivery and revenue totals by day }
+  /partners/me/wallet:
+    get:
+      operationId: getPartnerWallet
+      tags: [finance and reports]
+      description: Balance is computed from the signed wallet ledger and reserved settlements.
+      responses:
+        '200': { description: Wallet summary, latest transactions, and settlements returned }
+  /partners/me/earnings:
+    get:
+      operationId: getPartnerEarnings
+      tags: [finance and reports]
+      responses:
+        '200': { description: Completed-delivery earnings for the selected period returned }
+  /partners/me/settlements:
+    post:
+      operationId: requestPartnerSettlement
+      tags: [finance and reports]
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: { type: string, minLength: 8, maxLength: 160 }
+      responses:
+        '201': { description: Settlement request created and amount reserved }
+        '409': { description: Available balance or idempotency validation failed }
+  /integrations/outbox:
+    get:
+      operationId: pollDeliveryOutbox
+      tags: [BizVerse integration]
+      description: At-least-once tenant outbox polling; consumers deduplicate by event UUID.
+      responses:
+        '200': { description: Unacknowledged delivery events returned }
+  /integrations/outbox/{event_id}/ack:
+    post:
+      operationId: acknowledgeDeliveryOutbox
+      tags: [BizVerse integration]
+      parameters:
+        - in: path
+          name: event_id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Event acknowledged }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /tracking/{request_id}:
+    get:
+      operationId: getDeliveryTrackingSnapshot
+      security: []
+      tags: [live tracking]
+      description: Requires the short-lived request-scoped token query parameter. Exposes no customer or partner identity.
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - in: query
+          name: token
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Restricted live delivery snapshot returned }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '410': { description: Tracking ended after delivery completion, cancellation, or failure }
+components:
+  securitySchemes:
+    deliveryBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    RequestId:
+      in: path
+      name: request_id
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    Unauthorized:
+      description: Missing, invalid, or expired bearer token.
+    Forbidden:
+      description: Role or tenant scope does not allow this action.
+    NotFound:
+      description: Tenant-scoped resource not found.

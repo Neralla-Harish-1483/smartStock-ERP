@@ -1,0 +1,79 @@
+erDiagram
+    TENANT ||--o{ PARTNER : scopes
+    TENANT ||--o{ ADMIN_ACCOUNT : administers
+    PARTNER ||--o{ PARTNER_DOCUMENT : submits
+    PARTNER ||--o{ PARTNER_VEHICLE : registers
+    PARTNER ||--o{ PARTNER_AVAILABILITY : reports
+    PARTNER ||--o{ PARTNER_LOCATION : shares
+    TENANT ||--o{ DELIVERY_ZONE : configures
+    TENANT ||--o{ PRICING_RULE : configures
+    DELIVERY_ZONE ||--o{ PRICING_RULE : applies
+    TENANT ||--o{ DELIVERY_REQUEST : owns
+    DELIVERY_REQUEST }o--|| BIZVERSE_ORDER_REF : references
+    DELIVERY_REQUEST }o--|| BIZVERSE_STORE_REF : pickup_from
+    DELIVERY_REQUEST }o--|| BIZVERSE_CUSTOMER_REF : serves
+    DELIVERY_REQUEST ||--o{ DELIVERY_PACKAGE : contains
+    DELIVERY_REQUEST ||--o{ DELIVERY_ASSIGNMENT : attempts
+    PARTNER ||--o{ DELIVERY_ASSIGNMENT : receives
+    DELIVERY_REQUEST ||--o{ DELIVERY_STATUS_EVENT : records
+    DELIVERY_ASSIGNMENT ||--o{ DELIVERY_PROOF : verifies
+    PARTNER ||--o| PARTNER_WALLET : owns
+    PARTNER_WALLET ||--o{ WALLET_LEDGER_ENTRY : records
+    PARTNER_WALLET ||--o{ SETTLEMENT : pays
+    DELIVERY_REQUEST o|--o{ WALLET_LEDGER_ENTRY : earns
+    SETTLEMENT o|--o| WALLET_LEDGER_ENTRY : debits
+    DELIVERY_REQUEST ||--o{ DELIVERY_AUDIT_EVENT : audits
+
+    TENANT {
+      uuid tenant_id PK
+    }
+    ADMIN_ACCOUNT {
+      uuid admin_id PK
+      uuid tenant_id FK
+      string email UK
+      string password_hash
+    }
+    PARTNER {
+      uuid partner_id PK
+      uuid tenant_id FK
+      string verification_status
+    }
+    DELIVERY_REQUEST {
+      uuid request_id PK
+      uuid tenant_id FK
+      string bizverse_order_id_ref
+      string state
+      string idempotency_key
+    }
+    DELIVERY_ASSIGNMENT {
+      uuid assignment_id PK
+      uuid request_id FK
+      uuid partner_id FK
+      string status
+    }
+    DELIVERY_STATUS_EVENT {
+      uuid event_id PK
+      uuid request_id FK
+      string from_state
+      string to_state
+      datetime occurred_at
+    }
+    PARTNER_WALLET {
+      uuid wallet_id PK
+      uuid partner_id FK
+      string currency
+    }
+    WALLET_LEDGER_ENTRY {
+      uuid ledger_entry_id PK
+      uuid wallet_id FK
+      decimal amount
+      string entry_type
+    }
+    SETTLEMENT {
+      uuid settlement_id PK
+      uuid wallet_id FK
+      decimal amount
+      string status
+      string idempotency_key
+      string payout_reference
+    }

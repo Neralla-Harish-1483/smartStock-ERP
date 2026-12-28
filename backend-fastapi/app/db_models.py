@@ -2174,6 +2174,7 @@ class TStoreCustomers(Base):
 
 class TStoreOrders(Base):
     __tablename__ = "t_store_orders"
+    __table_args__ = (UniqueConstraint("request_idempotency_key", name="uq_t_store_orders_request_idempotency_key"),)
 
     order_id = Column(Integer, primary_key=True, index=True)
     order_number = Column(String(60), nullable=False, unique=True, index=True)
@@ -2191,6 +2192,12 @@ class TStoreOrders(Base):
     scheduled_for = Column(DateTime(timezone=True))
     delivery_address = Column(Text)
     delivery_provider = Column(String(30))
+    delivery_request_id = Column(String(36), index=True)
+    delivery_state = Column(String(40))
+    delivery_latitude = Column(Numeric(10, 7))
+    delivery_longitude = Column(Numeric(10, 7))
+    request_idempotency_key = Column(String(160))
+    request_fingerprint = Column(String(64))
     delivery_fee = Column(Numeric(12, 2), nullable=False, default=0)
     subtotal = Column(Numeric(12, 2), nullable=False)
     discount_amount = Column(Numeric(12, 2), nullable=False, default=0)

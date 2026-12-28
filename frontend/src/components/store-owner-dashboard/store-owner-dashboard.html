@@ -99,6 +99,37 @@
       </article>
     </section>
 
+    <section class="panel delivery-operations" *ngIf="deliveryOrders.length">
+      <header class="panel-heading">
+        <div><p class="eyebrow">BizVerse Go</p><h2>Delivery operations</h2><p>Customer delivery orders linked to the shared delivery network.</p></div>
+        <span class="heading-icon material-icons" aria-hidden="true">two_wheeler</span>
+      </header>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Order</th><th>Customer</th><th>Drop-off</th><th>Delivery status</th><th>Action</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let order of deliveryOrders">
+              <td><strong>{{ order.order_number }}</strong><small>{{ order.created_date | date:'short' }}</small></td>
+              <td>{{ order.customer_name }}<small>{{ order.customer_mobile }}</small></td>
+              <td>{{ order.delivery_address || 'Address unavailable' }}</td>
+              <td><span class="status" [class.pending]="!order.delivery_request_id">{{ order.delivery_state || (order.delivery_request_id ? 'DELIVERY_REQUESTED' : 'NOT_CONNECTED') }}</span><small *ngIf="order.delivery_pickup_code">Store hand-off code: {{ order.delivery_pickup_code }}</small></td>
+              <td>
+                <button type="button" class="delivery-sync-button" *ngIf="!order.delivery_request_id && order.status === 'NEW'" (click)="synchronizeDelivery(order)" [disabled]="syncingDeliveryIds.has(order.order_id)">
+                  {{ syncingDeliveryIds.has(order.order_id) ? 'Connecting…' : 'Connect delivery' }}
+                </button>
+                <button type="button" class="delivery-sync-button" *ngIf="order.delivery_request_id" (click)="refreshDeliveryStatus(order)" [disabled]="syncingDeliveryIds.has(order.order_id)">
+                  {{ syncingDeliveryIds.has(order.order_id) ? 'Refreshing…' : 'Refresh status' }}
+                </button>
+                <button type="button" class="delivery-sync-button" *ngIf="order.status === 'CANCELLED' && order.delivery_state === 'CANCEL_SYNC_PENDING'" (click)="retryDeliveryCancellation(order)" [disabled]="syncingDeliveryIds.has(order.order_id)">
+                  {{ syncingDeliveryIds.has(order.order_id) ? 'Retrying…' : 'Retry cancellation' }}
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
     <section class="dashboard-grid">
       <article class="panel sales-panel">
         <header class="panel-heading">
@@ -164,7 +195,7 @@
                 <td class="order-total">₹{{ formatPrice(order.total_amount) }}</td>
                 <td><span class="status" [class.pending]="order.status === 'NEW'">{{ order.status }}</span></td>
                 <td>
-                  <div class="order-actions" *ngIf="order.status === 'NEW'">
+                  <div class="order-actions" *ngIf="order.status === 'NEW' && order.fulfillment_type !== 'DELIVERY'">
                     <button type="button" (click)="updateOrder(order.order_id, 'COMPLETED', 'CASH')"
                       [disabled]="updatingOrderIds.has(order.order_id)">Cash</button>
                     <button type="button" (click)="updateOrder(order.order_id, 'COMPLETED', 'UPI')"
@@ -172,7 +203,7 @@
                     <button type="button" class="cancel" (click)="updateOrder(order.order_id, 'CANCELLED')"
                       [disabled]="updatingOrderIds.has(order.order_id)">Cancel</button>
                   </div>
-                  <span class="muted" *ngIf="order.status !== 'NEW'">—</span>
+                  <span class="muted" *ngIf="order.status !== 'NEW' || order.fulfillment_type === 'DELIVERY'">—</span>
                 </td>
               </tr>
             </tbody>

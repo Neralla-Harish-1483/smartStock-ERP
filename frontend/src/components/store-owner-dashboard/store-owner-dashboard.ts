@@ -9,6 +9,7 @@ import { CurrentUser } from '../../interfaces/currentUser';
 import {
   OwnerDashboard as DashboardData,
   StoreSummary,
+  StoreOrderSummary,
   StorefrontService,
 } from '../../services/storefront/storefront.service';
 
@@ -26,6 +27,8 @@ export class StoreOwnerDashboard implements OnInit {
   loading = true;
   errorMessage = '';
   updatingOrderIds = new Set<number>();
+  deliveryOrders: StoreOrderSummary[] = [];
+  syncingDeliveryIds = new Set<number>();
 
   constructor(
     readonly storefrontService: StorefrontService,
@@ -82,6 +85,69 @@ export class StoreOwnerDashboard implements OnInit {
       error: (error) => {
         this.loading = false;
         this.errorMessage = error.error?.detail || 'Unable to load the store dashboard.';
+        this.changeDetector.markForCheck();
+      },
+    });
+    this.loadDeliveryOrders();
+  }
+
+  private loadDeliveryOrders(): void {
+    if (!this.storeCode) return;
+    this.storefrontService.getOrders(this.storeCode).subscribe({
+      next: ({ data }) => {
+        this.deliveryOrders = data.filter((order) => order.fulfillment_type === 'DELIVERY');
+        this.changeDetector.markForCheck();
+      },
+      error: () => {
+        this.deliveryOrders = [];
+        this.changeDetector.markForCheck();
+      },
+    });
+  }
+
+  synchronizeDelivery(order: StoreOrderSummary): void {
+    this.syncingDeliveryIds.add(order.order_id);
+    this.storefrontService.synchronizeDelivery(this.storeCode, order.order_id).subscribe({
+      next: () => {
+        this.syncingDeliveryIds.delete(order.order_id);
+        this.loadDeliveryOrders();
+        this.changeDetector.markForCheck();
+      },
+      error: (error) => {
+        this.syncingDeliveryIds.delete(order.order_id);
+        this.errorMessage = error.error?.detail || 'Unable to connect this order to delivery.';
+        this.changeDetector.markForCheck();
+      },
+    });
+  }
+
+  refreshDeliveryStatus(order: StoreOrderSummary): void {
+    this.syncingDeliveryIds.add(order.order_id);
+    this.storefrontService.getStoreDeliveryStatus(this.storeCode, order.order_id).subscribe({
+      next: ({ state, pickup_code }) => {
+        this.deliveryOrders = this.deliveryOrders.map((item) => item.order_id === order.order_id ? { ...item, delivery_state: state, delivery_pickup_code: pickup_code || item.delivery_pickup_code } : item);
+        this.syncingDeliveryIds.delete(order.order_id);
+        this.changeDetector.markForCheck();
+      },
+      error: (error) => {
+        this.syncingDeliveryIds.delete(order.order_id);
+        this.errorMessage = error.error?.detail || 'Unable to refresh this delivery.';
+        this.changeDetector.markForCheck();
+      },
+    });
+  }
+
+  retryDeliveryCancellation(order: StoreOrderSummary): void {
+    this.syncingDeliveryIds.add(order.order_id);
+    this.storefrontService.retryDeliveryCancellation(this.storeCode, order.order_id).subscribe({
+      next: ({ state }) => {
+        this.deliveryOrders = this.deliveryOrders.map((item) => item.order_id === order.order_id ? { ...item, delivery_state: state } : item);
+        this.syncingDeliveryIds.delete(order.order_id);
+        this.changeDetector.markForCheck();
+      },
+      error: (error) => {
+        this.syncingDeliveryIds.delete(order.order_id);
+        this.errorMessage = error.error?.detail || 'Unable to retry delivery cancellation.';
         this.changeDetector.markForCheck();
       },
     });

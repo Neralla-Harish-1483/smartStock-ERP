@@ -1,0 +1,104 @@
+<main class="app-shell">
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="BizVerse Go administration"><span class="brand-mark">G</span><span>BizVerse <b>Go</b><small>DELIVERY CONTROL</small></span></a>
+    <div class="topbar-right">
+      <span class="environment"><i [class.offline]="!connected()"></i>{{ connected() ? 'Connected to delivery service' : 'Admin session required' }}</span>
+      <button *ngIf="connected()" class="quiet-button" type="button" (click)="refresh()" [disabled]="busy()">Refresh</button>
+      <button *ngIf="connected()" class="quiet-button" type="button" (click)="disconnect()">Sign out</button>
+    </div>
+  </header>
+
+  <section class="connection-card" *ngIf="!connected()">
+    <div class="connection-copy"><p class="eyebrow">DELIVERY OPERATIONS</p><h1>One view for every delivery.</h1><p>Sign in to manage your delivery network, or create an account to start a private workspace.</p></div>
+    <form (ngSubmit)="authenticate()" class="connection-form">
+      <div class="auth-switch" role="tablist" aria-label="Account access">
+        <button type="button" role="tab" [attr.aria-selected]="authMode() === 'signin'" [class.active]="authMode() === 'signin'" (click)="setAuthMode('signin')">Sign in</button>
+        <button type="button" role="tab" [attr.aria-selected]="authMode() === 'signup'" [class.active]="authMode() === 'signup'" (click)="setAuthMode('signup')">Create account</button>
+      </div>
+      <label *ngIf="authMode() === 'signup'">Your name<input name="displayName" [(ngModel)]="displayName" autocomplete="name" required minlength="2" maxlength="100" placeholder="Your name"></label>
+      <label *ngIf="authMode() === 'signup'">Workspace name<input name="workspaceName" [(ngModel)]="workspaceName" autocomplete="organization" required minlength="2" maxlength="120" placeholder="Your delivery business"></label>
+      <label>Email address<input name="email" [(ngModel)]="email" autocomplete="email" type="email" autocapitalize="off" required maxlength="254" placeholder="you@example.com"></label>
+      <label>Password<input name="password" [(ngModel)]="password" type="password" [attr.autocomplete]="authMode() === 'signup' ? 'new-password' : 'current-password'" required [minlength]="authMode() === 'signup' ? 12 : 1" maxlength="128" placeholder="At least 12 characters"></label>
+      <label *ngIf="authMode() === 'signup'">Confirm password<input name="confirmPassword" [(ngModel)]="confirmPassword" type="password" autocomplete="new-password" required minlength="12" maxlength="128" placeholder="Enter your password again"></label>
+      <p class="form-hint" *ngIf="authMode() === 'signup'">Your account gets its own private workspace. Use at least 12 characters for your password.</p>
+      <p class="form-hint" *ngIf="authMode() === 'signin'">Sign in with the email and password for your delivery workspace.</p>
+      <button class="primary-button" type="submit" [disabled]="busy()">{{ busy() ? 'Please wait…' : authMode() === 'signup' ? 'Create private workspace' : 'Sign in' }}<span aria-hidden="true">→</span></button>
+      <p class="error-message" *ngIf="error()" role="alert">{{ error() }}</p>
+    </form>
+  </section>
+
+  <div class="workspace" *ngIf="connected()">
+    <aside class="sidebar">
+      <p class="nav-label">WORKSPACE</p>
+      <button type="button" [class.selected]="tab() === 'overview'" (click)="selectTab('overview')"><span>◫</span> Overview</button>
+      <button type="button" [class.selected]="tab() === 'partners'" (click)="selectTab('partners')"><span>♙</span> Partners <em *ngIf="overview().pending_verifications">{{ overview().pending_verifications }}</em></button>
+      <button type="button" [class.selected]="tab() === 'settlements'" (click)="selectTab('settlements')"><span>₹</span> Settlements <em *ngIf="overview().settlement_queue">{{ overview().settlement_queue }}</em></button>
+      <button type="button" [class.selected]="tab() === 'reports'" (click)="selectTab('reports')"><span>▤</span> Reports</button>
+      <div class="sidebar-note"><span class="secure-dot"></span><div><strong>Tenant protected</strong><small>Every request is scoped by the API token.</small></div></div>
+    </aside>
+
+    <section class="content-area">
+      <header class="page-heading">
+        <div><p class="eyebrow">{{ tab() === 'overview' ? 'LIVE OPERATIONS' : tab() === 'partners' ? 'PARTNER NETWORK' : tab() === 'settlements' ? 'PARTNER FINANCE' : 'PERFORMANCE' }}</p>
+          <h1>{{ tab() === 'overview' ? 'Operations overview' : tab() === 'partners' ? 'Partner verification' : tab() === 'settlements' ? 'Settlement desk' : 'Delivery reports' }}</h1>
+          <p>{{ tab() === 'overview' ? 'Delivery health and finance at a glance.' : tab() === 'partners' ? 'Review eligibility before partners go online.' : tab() === 'settlements' ? 'Approve requests and record external payouts.' : 'Completed delivery and revenue trends.' }}</p></div>
+        <span class="live-pill"><i></i>{{ busy() ? 'Updating' : 'Ready' }}</span>
+      </header>
+
+      <div class="feedback error-message" *ngIf="error()" role="alert">{{ error() }}</div>
+      <div class="feedback success-message" *ngIf="notice()" role="status">{{ notice() }}</div>
+
+      <ng-container *ngIf="tab() === 'overview'">
+        <section class="metric-grid">
+          <article class="metric-card"><span class="metric-icon green">♙</span><small>Delivery partners</small><strong>{{ overview().total_partners }}</strong><span class="metric-foot">{{ overview().online_partners }} online now</span></article>
+          <article class="metric-card"><span class="metric-icon lime">↗</span><small>Active deliveries</small><strong>{{ overview().active_deliveries }}</strong><span class="metric-foot">{{ overview().pending_assignments }} waiting assignment</span></article>
+          <article class="metric-card"><span class="metric-icon amber">◷</span><small>Verification queue</small><strong>{{ overview().pending_verifications }}</strong><span class="metric-foot">Partners awaiting review</span></article>
+          <article class="metric-card"><span class="metric-icon purple">₹</span><small>Settlements to review</small><strong>{{ overview().settlement_queue }}</strong><span class="metric-foot">₹{{ money(overview().reserved_settlements) }} reserved</span></article>
+        </section>
+        <section class="overview-grid">
+          <article class="panel revenue-panel"><div class="panel-head"><div><p class="eyebrow">DELIVERED ORDERS</p><h2>Network earnings</h2><p>Ledger totals from verified completed deliveries.</p></div><span class="panel-symbol">₹</span></div>
+            <div class="revenue-values"><div><small>Partner earnings</small><strong>₹{{ money(overview().partner_earnings) }}</strong></div><div><small>Platform revenue</small><strong>₹{{ money(overview().platform_revenue) }}</strong></div></div>
+            <div class="revenue-bottom"><span>{{ overview().completed_deliveries }} completed</span><span>{{ overview().failed_deliveries }} failed</span></div></article>
+          <article class="panel queue-panel"><div class="panel-head"><div><p class="eyebrow">NEEDS ATTENTION</p><h2>Operations queue</h2></div><span class="queue-total">{{ overview().pending_verifications + overview().settlement_queue }}</span></div>
+            <button class="queue-row" type="button" (click)="selectTab('partners')"><span class="queue-icon">♙</span><span><strong>Partner verification</strong><small>{{ overview().pending_verifications }} applications to review</small></span><b>→</b></button>
+            <button class="queue-row" type="button" (click)="selectTab('settlements')"><span class="queue-icon money">₹</span><span><strong>Settlement requests</strong><small>{{ overview().settlement_queue }} requests awaiting action</small></span><b>→</b></button>
+          </article>
+        </section>
+      </ng-container>
+
+      <section class="panel table-panel" *ngIf="tab() === 'partners'">
+        <div class="panel-head"><div><p class="eyebrow">ELIGIBILITY</p><h2>Delivery partner applications</h2><p>Approval enables availability. Rejected and suspended partners are taken offline.</p></div><span class="count-chip">{{ partners().length }} partners</span></div>
+        <div class="empty-state" *ngIf="!partners().length">No partners are registered in this tenant yet.</div>
+        <div class="table-wrap" *ngIf="partners().length"><table><thead><tr><th>Partner</th><th>Vehicle</th><th>Zone / capacity</th><th>Availability</th><th>Verification</th><th>Review actions</th></tr></thead><tbody>
+          <tr *ngFor="let partner of partners()"><td><strong>{{ partner.external_partner_id }}</strong><small>{{ partner.id }}</small></td><td>{{ partner.vehicle_type.replace('_', ' ') }}</td><td>{{ partner.zone_code }}<small>Up to {{ partner.max_weight_kg }} kg</small></td><td><span class="status-dot" [class.online]="partner.is_online"></span>{{ partner.is_online ? 'Online' : 'Offline' }}</td><td><span class="status-chip" [attr.data-status]="partner.verification_status">{{ partner.verification_status.replaceAll('_', ' ') }}</span></td><td class="action-cell">
+            <button *ngIf="partner.verification_status !== 'APPROVED'" class="table-action approve" type="button" (click)="setVerification(partner, 'APPROVED')" [disabled]="busy()">Approve</button>
+            <button *ngIf="partner.verification_status === 'SUBMITTED' || partner.verification_status === 'UNDER_REVIEW'" class="table-action" type="button" (click)="setVerification(partner, 'ADDITIONAL_INFORMATION_REQUIRED')" [disabled]="busy()">Request info</button>
+            <button *ngIf="partner.verification_status !== 'REJECTED'" class="table-action reject" type="button" (click)="setVerification(partner, 'REJECTED')" [disabled]="busy()">Reject</button>
+            <button *ngIf="partner.verification_status === 'APPROVED'" class="table-action" type="button" (click)="setVerification(partner, 'SUSPENDED')" [disabled]="busy()">Suspend</button>
+          </td></tr>
+        </tbody></table></div>
+      </section>
+
+      <section class="panel table-panel" *ngIf="tab() === 'settlements'">
+        <div class="panel-head"><div><p class="eyebrow">AUDITABLE LEDGER</p><h2>Settlement requests</h2><p>Mark paid only after the payout has been made through your payment provider.</p></div><span class="count-chip">{{ settlements().length }} requests</span></div>
+        <div class="settlement-tools"><label>Payout reference for payment action<input [(ngModel)]="payoutReference" placeholder="Bank / UPI transfer reference"></label><label>Reason when rejecting<input [(ngModel)]="rejectionReason" placeholder="Optional reason"></label></div>
+        <div class="empty-state" *ngIf="!settlements().length">No settlement requests have been submitted.</div>
+        <div class="table-wrap" *ngIf="settlements().length"><table><thead><tr><th>Requested</th><th>Partner ID</th><th>Amount</th><th>Status</th><th>Payment reference</th><th>Actions</th></tr></thead><tbody>
+          <tr *ngFor="let settlement of settlements()"><td>{{ settlement.requested_at | date:'medium' }}</td><td class="mono">{{ settlement.partner_id }}</td><td><strong>₹{{ money(settlement.amount) }}</strong> {{ settlement.currency }}</td><td><span class="status-chip" [attr.data-status]="settlement.status">{{ settlement.status }}</span><small *ngIf="settlement.rejection_reason">{{ settlement.rejection_reason }}</small></td><td>{{ settlement.payout_reference || '—' }}</td><td class="action-cell">
+            <button *ngIf="settlement.status === 'PENDING'" class="table-action approve" type="button" (click)="reviewSettlement(settlement, 'APPROVE')" [disabled]="busy()">Approve</button>
+            <button *ngIf="settlement.status === 'PENDING' || settlement.status === 'APPROVED'" class="table-action reject" type="button" (click)="reviewSettlement(settlement, 'REJECT')" [disabled]="busy()">Reject</button>
+            <button *ngIf="settlement.status === 'APPROVED'" class="table-action paid" type="button" (click)="reviewSettlement(settlement, 'PAID')" [disabled]="busy() || !payoutReference.trim()">Mark paid</button>
+          </td></tr>
+        </tbody></table></div>
+      </section>
+
+      <section class="panel table-panel" *ngIf="tab() === 'reports'">
+        <div class="panel-head"><div><p class="eyebrow">LAST 30 DAYS</p><h2>Delivery performance</h2><p>Daily totals for verified deliveries only.</p></div><span class="count-chip">{{ reports().length }} active days</span></div>
+        <div class="empty-state" *ngIf="!reports().length">No completed delivery activity in this period.</div>
+        <div class="table-wrap" *ngIf="reports().length"><table><thead><tr><th>Date</th><th>Completed deliveries</th><th>Customer fees</th><th>Partner earnings</th><th>Platform revenue</th></tr></thead><tbody>
+          <tr *ngFor="let row of reports()"><td>{{ row.date | date:'mediumDate' }}</td><td>{{ row.completed_deliveries }}</td><td>₹{{ money(row.customer_fees) }}</td><td>₹{{ money(row.partner_earnings) }}</td><td>₹{{ money(row.platform_revenue) }}</td></tr>
+        </tbody></table></div>
+      </section>
+    </section>
+  </div>
+</main>

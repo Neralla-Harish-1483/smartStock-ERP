@@ -1,6 +1,7 @@
 ﻿from io import BytesIO
+from decimal import Decimal
 from jose import JWTError, jwt
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, UploadFile
 from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
@@ -41,6 +42,8 @@ from app.services.store_orders_service import (
     get_owner_store,
     get_owner_stores,
     get_store_customer_orders,
+    get_customer_delivery_tracking,
+    get_guest_delivery_tracking,
     login_store_customer,
     register_store_customer,
     get_public_store_catalog,
@@ -150,10 +153,37 @@ def get_store_catalog(store_code: str, db: Session = Depends(get_db)):
     return get_public_store_catalog(store_code, db)
 
 
+@router.get("/public/stores/{store_code}/delivery/quote")
+def quote_customer_delivery(
+    store_code: str,
+    latitude: Decimal = Query(ge=Decimal("-90"), le=Decimal("90")),
+    longitude: Decimal = Query(ge=Decimal("-180"), le=Decimal("180")),
+    subtotal: Decimal = Query(default=Decimal("0"), ge=Decimal("0")),
+    db: Session = Depends(get_db),
+):
+    from app.services.bizverse_delivery import integration_enabled, quote_delivery
+
+    store = db.query(TStores).filter(
+        TStores.store_code == store_code,
+        TStores.is_active.is_(True),
+        TStores.is_deleted.is_(False),
+        TStores.visible_to_customers.is_(True),
+        TStores.delivery_available.is_(True),
+    ).first()
+    if store is None:
+        raise HTTPException(status_code=404, detail="Delivery is unavailable for this store.")
+    if not integration_enabled():
+        fee = float(store.delivery_charge or 0)
+        free_above = float(store.free_delivery_above or 0)
+        return {"customer_delivery_fee": 0 if free_above and subtotal >= Decimal(str(free_above)) else fee, "currency": "INR"}
+    return quote_delivery(store, latitude, longitude)
+
+
 @router.post("/public/stores/{store_code}/orders")
 def place_customer_order(
     store_code: str,
     request: CustomerStoreOrderRequest,
+    idempotency_key: Optional[str] = Header(default=None, alias="Idempotency-Key", min_length=8, max_length=160),
     db: Session = Depends(get_db),
     customer: TStoreCustomers | None = Depends(get_optional_store_customer),
 ):
@@ -169,7 +199,7 @@ def place_customer_order(
     )
     if store is None:
         raise HTTPException(status_code=404, detail="Store not found.")
-    return create_customer_order(store, request, db, customer)
+    return create_customer_order(store, request, db, customer, idempotency_key)
 
 
 @router.get("/public/stores/{store_code}/account/orders")
@@ -191,6 +221,42 @@ def get_customer_account_orders(
     if store is None:
         raise HTTPException(status_code=404, detail="Store not found.")
     return {"data": get_store_customer_orders(store, customer, db)}
+
+
+@router.get("/public/stores/{store_code}/account/orders/{order_number}/delivery")
+def get_customer_delivery_tracking_route(
+    store_code: str,
+    order_number: str,
+    customer: TStoreCustomers = Depends(get_authenticated_store_customer),
+    db: Session = Depends(get_db),
+):
+    store = db.query(TStores).filter(
+        TStores.store_code == store_code,
+        TStores.is_active.is_(True),
+        TStores.is_deleted.is_(False),
+        TStores.visible_to_customers.is_(True),
+    ).first()
+    if store is None:
+        raise HTTPException(status_code=404, detail="Store not found.")
+    return get_customer_delivery_tracking(store, order_number, customer, db)
+
+
+@router.get("/public/stores/{store_code}/orders/{order_number}/delivery-tracking")
+def get_guest_delivery_tracking_route(
+    store_code: str,
+    order_number: str,
+    token: str = Query(min_length=20, max_length=2048),
+    db: Session = Depends(get_db),
+):
+    store = db.query(TStores).filter(
+        TStores.store_code == store_code,
+        TStores.is_active.is_(True),
+        TStores.is_deleted.is_(False),
+        TStores.visible_to_customers.is_(True),
+    ).first()
+    if store is None:
+        raise HTTPException(status_code=404, detail="Store not found.")
+    return get_guest_delivery_tracking(store, order_number, token, db)
 
 @router.get("/stores/mine")
 def get_my_stores(
@@ -415,6 +481,89 @@ def get_store_order_details(
 ):
     store = get_owner_store(store_code, user, db)
     return {"data": get_owner_order_details(store, order_id, db)}
+
+
+@router.post("/stores/{store_code}/orders/{order_id}/delivery/sync")
+def synchronize_store_delivery_order(
+    store_code: str,
+    order_id: int,
+    user: TUsers = Depends(get_authenticated_user),
+    db: Session = Depends(get_db),
+):
+    from app.services.bizverse_delivery import sync_delivery_order
+    from app.db_models import TStoreOrders
+
+    store = get_owner_store(store_code, user, db)
+    order = db.query(TStoreOrders).filter(
+        TStoreOrders.store_id == store.store_id,
+        TStoreOrders.order_id == order_id,
+        TStoreOrders.order_source == "CUSTOMER",
+        TStoreOrders.fulfillment_type == "DELIVERY",
+    ).first()
+    if order is None:
+        raise HTTPException(status_code=404, detail="Delivery order not found.")
+    response = sync_delivery_order(order, store)
+    db.commit()
+    return response
+
+
+@router.get("/stores/{store_code}/orders/{order_id}/delivery")
+def get_store_delivery_status(
+    store_code: str,
+    order_id: int,
+    user: TUsers = Depends(get_authenticated_user),
+    db: Session = Depends(get_db),
+):
+    from app.services.bizverse_delivery import refresh_delivery_status
+    from app.db_models import TStoreOrders
+
+    store = get_owner_store(store_code, user, db)
+    order = db.query(TStoreOrders).filter(
+        TStoreOrders.store_id == store.store_id,
+        TStoreOrders.order_id == order_id,
+        TStoreOrders.order_source == "CUSTOMER",
+        TStoreOrders.fulfillment_type == "DELIVERY",
+    ).first()
+    if order is None:
+        raise HTTPException(status_code=404, detail="Delivery order not found.")
+    response = refresh_delivery_status(order)
+    if order.delivery_request_id:
+        from app.services.bizverse_delivery import _otp, integration_enabled
+
+        if integration_enabled():
+            response["pickup_code"] = _otp(order.order_number, "pickup")
+    if response.get("state") == "DELIVERED" and order.status == "NEW":
+        from app.services.store_orders_service import complete_delivery_order
+
+        complete_delivery_order(store, order.order_id, db)
+    else:
+        db.commit()
+    return response
+
+
+@router.post("/stores/{store_code}/orders/{order_id}/delivery/cancel")
+def retry_store_delivery_cancellation(
+    store_code: str,
+    order_id: int,
+    user: TUsers = Depends(get_authenticated_user),
+    db: Session = Depends(get_db),
+):
+    from app.services.bizverse_delivery import cancel_delivery
+    from app.db_models import TStoreOrders
+
+    store = get_owner_store(store_code, user, db)
+    order = db.query(TStoreOrders).filter(
+        TStoreOrders.store_id == store.store_id,
+        TStoreOrders.order_id == order_id,
+        TStoreOrders.order_source == "CUSTOMER",
+        TStoreOrders.fulfillment_type == "DELIVERY",
+        TStoreOrders.status == "CANCELLED",
+    ).first()
+    if order is None:
+        raise HTTPException(status_code=409, detail="Only cancelled delivery orders can retry delivery cancellation.")
+    cancel_delivery(order, "BizVerse order cancellation retry")
+    db.commit()
+    return {"state": order.delivery_state}
 
 
 @router.get("/stores/{store_code}/customers")
