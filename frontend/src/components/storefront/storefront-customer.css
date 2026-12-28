@@ -8,6 +8,24 @@
 
 /* Unified customer orders and tracking view */
 .account-order-card { overflow: hidden; box-shadow: 0 12px 32px rgba(26, 56, 37, .055); }
+.delivery-location-picker { display: flex; align-items: center; gap: 12px; margin: -4px 0 16px; color: #63736a; font-size: 12px; }
+.location-pin-button { display: inline-flex; align-items: center; gap: 7px; min-height: 42px; padding: 0 13px; border: 1px solid #c9dfcc; border-radius: 11px; background: #f2faf3; color: #17653b; font: inherit; font-weight: 750; cursor: pointer; }
+.location-pin-button .material-icons { font-size: 18px; }
+.delivery-live-card { display: grid; gap: 8px; margin: 16px 0 5px; padding: 15px; border: 1px solid #dcebdd; border-radius: 14px; background: #f6fbf6; color: #53635a; font-size: 12px; }
+.guest-tracking-card { display: grid; gap: 8px; max-width: 720px; margin: 20px auto; padding: 18px; border: 1px solid #cfe2d2; border-radius: 16px; background: #f6fbf6; color: #53635a; }
+.guest-tracking-card h2, .guest-tracking-card p { margin: 0; }
+.guest-tracking-card h2 { color: #214b32; font-size: 18px; }
+.guest-tracking-card b { color: #143f27; font-size: 17px; letter-spacing: .12em; }
+.guest-tracking-card a { color: #146339; font-weight: 750; text-decoration: none; }
+.delivery-live-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.delivery-live-heading > div { display: grid; gap: 4px; }
+.delivery-live-heading .eyebrow { margin: 0; color: #498263; font-size: 9px; letter-spacing: .1em; }
+.delivery-live-heading strong { color: #214b32; font-size: 14px; }
+.delivery-live-heading button { min-height: 38px; padding: 0 13px; border: 0; border-radius: 10px; background: #17653b; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.delivery-live-card p, .delivery-live-card small { margin: 0; line-height: 1.5; }
+.delivery-live-card .delivery-notification { padding: 8px 10px; border-radius: 9px; background: #e9f7ed; color: #17653b; font-weight: 700; }
+.delivery-live-card b { color: #143f27; font-size: 16px; letter-spacing: .12em; }
+.delivery-live-card a { color: #146339; font-weight: 750; text-decoration: none; }
 .account-order-top > div > small { color: #7b887f; font-size: 10px; font-weight: 750; letter-spacing: .1em; }
 .account-order-top .order-state { display: inline-flex; align-items: center; gap: 6px; padding: 8px 11px; border-radius: 999px; background: #fff4dc; color: #94611c; font-size: 12px; font-weight: 750; }
 .account-order-top .order-state .material-icons { font-size: 17px; }

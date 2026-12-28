@@ -17,6 +17,8 @@ class CustomerStoreOrderRequest(BaseModel):
     fulfillment_type: Literal["PICKUP", "DELIVERY"] = "PICKUP"
     scheduled_for: Optional[datetime] = None
     delivery_address: Optional[str] = Field(default=None, max_length=1000)
+    delivery_latitude: Optional[Decimal] = Field(default=None, ge=-90, le=90, max_digits=10, decimal_places=7)
+    delivery_longitude: Optional[Decimal] = Field(default=None, ge=-180, le=180, max_digits=10, decimal_places=7)
     items: List[StoreOrderItemRequest] = Field(min_length=1, max_length=100)
 
 

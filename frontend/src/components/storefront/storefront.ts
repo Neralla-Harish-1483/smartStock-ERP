@@ -6,6 +6,8 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   CustomerStoreOrder,
+  CustomerDeliveryTracking,
+  DeliveryQuote,
   StoreCustomerSession,
   StorefrontCatalog,
   StorefrontProduct,
@@ -85,6 +87,21 @@ export class Storefront implements OnInit {
   fulfillmentChoice: 'PICKUP_NOW' | 'SCHEDULED_PICKUP' | 'DELIVERY' = 'PICKUP_NOW';
   scheduledForLocal = '';
   deliveryAddress = '';
+  deliveryLatitude: number | null = null;
+  deliveryLongitude: number | null = null;
+  locationMessage = '';
+  deliveryQuote: DeliveryQuote | null = null;
+  deliveryQuoteLoading = false;
+  deliveryTracking: Record<string, CustomerDeliveryTracking> = {};
+  confirmationDeliveryCode = '';
+  confirmationTrackingHref = '';
+  confirmationTotal = 0;
+  guestTrackingOrderNumber = '';
+  guestTrackingToken = '';
+  guestDeliveryTracking: CustomerDeliveryTracking | null = null;
+  private guestTrackingAutoScrolled = false;
+  deliveryNotifications: Record<string, string> = {};
+  private orderIdempotencyKey = '';
 
   constructor(
     private readonly route: ActivatedRoute,
@@ -100,8 +117,13 @@ export class Storefront implements OnInit {
     const heroTimer = window.setInterval(() => this.showNextHero(), 6500);
     this.destroyRef.onDestroy(() => window.clearInterval(promoTimer));
     this.destroyRef.onDestroy(() => window.clearInterval(heroTimer));
+    const deliveryRefreshTimer = window.setInterval(() => this.refreshActiveDeliveryTracking(), 20000);
+    this.destroyRef.onDestroy(() => window.clearInterval(deliveryRefreshTimer));
     this.storeCode = this.route.snapshot.paramMap.get('storeCode') ?? '';
     this.restoreCustomerSession();
+    this.guestTrackingOrderNumber = this.route.snapshot.queryParamMap.get('delivery_order') || '';
+    this.guestTrackingToken = this.route.snapshot.queryParamMap.get('delivery_token') || '';
+    this.refreshGuestDeliveryTracking();
     if (!this.storeCode) {
       this.loading = false;
       this.errorMessage = 'A store code is required to open this shop.';
@@ -392,11 +414,103 @@ export class Storefront implements OnInit {
     this.storefrontService.getStoreCustomerOrders(this.storeCode, this.customerSession.access_token).subscribe({
       next: (response) => {
         this.accountOrders = response.data;
+        this.refreshActiveDeliveryTracking();
         this.changeDetector.markForCheck();
       },
       error: (error) => {
         if (error.status === 401) this.logoutCustomer();
         this.accountError = error.error?.detail || 'Could not load your orders.';
+        this.changeDetector.markForCheck();
+      },
+    });
+  }
+
+  locateDeliveryAddress(): void {
+    if (!navigator.geolocation) {
+      this.locationMessage = 'Location is not available in this browser.';
+      return;
+    }
+    this.locationMessage = 'Getting your location…';
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        this.deliveryLatitude = position.coords.latitude;
+        this.deliveryLongitude = position.coords.longitude;
+        this.locationMessage = 'Delivery pin saved. Checking the delivery fee…';
+        this.deliveryQuoteLoading = true;
+        this.storefrontService.getDeliveryQuote(this.storeCode, position.coords.latitude, position.coords.longitude, this.cartTotal).subscribe({
+          next: (quote) => {
+            this.deliveryQuote = quote;
+            this.deliveryQuoteLoading = false;
+            this.locationMessage = 'Delivery pin and live fee are ready. Your address is still used for the courier label.';
+            this.changeDetector.markForCheck();
+          },
+          error: (error) => {
+            this.deliveryQuote = null;
+            this.deliveryQuoteLoading = false;
+            this.locationMessage = error.error?.detail || 'Could not calculate a delivery fee. Try the location pin again.';
+            this.changeDetector.markForCheck();
+          },
+        });
+        this.changeDetector.markForCheck();
+      },
+      () => {
+        this.locationMessage = 'Location permission was unavailable. Allow it and try again.';
+        this.changeDetector.markForCheck();
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 },
+    );
+  }
+
+  private refreshActiveDeliveryTracking(): void {
+    this.refreshGuestDeliveryTracking();
+    const session = this.customerSession;
+    if (!session) return;
+    for (const order of this.accountOrders) {
+      if (order.fulfillment_type !== 'DELIVERY' || ['COMPLETED', 'CANCELLED'].includes(order.status)) continue;
+      this.storefrontService.getCustomerDeliveryTracking(this.storeCode, order.order_number, session.access_token).subscribe({
+        next: (tracking) => {
+          const previous = this.deliveryTracking[order.order_number]?.state;
+          this.deliveryTracking = { ...this.deliveryTracking, [order.order_number]: tracking };
+          if (previous && tracking.state && previous !== tracking.state) {
+            this.deliveryNotifications = { ...this.deliveryNotifications, [order.order_number]: `Delivery update: ${this.trackingLabel(tracking.state)}.` };
+          }
+          this.changeDetector.markForCheck();
+        },
+      });
+    }
+  }
+
+  private refreshGuestDeliveryTracking(): void {
+    if (!this.guestTrackingOrderNumber || !this.guestTrackingToken || !this.storeCode) return;
+    this.storefrontService.getGuestDeliveryTracking(this.storeCode, this.guestTrackingOrderNumber, this.guestTrackingToken).subscribe({
+      next: (tracking) => {
+        this.guestDeliveryTracking = tracking;
+        if (!this.guestTrackingAutoScrolled) {
+          this.guestTrackingAutoScrolled = true;
+          requestAnimationFrame(() => this.viewportScroller.scrollToAnchor('guest-delivery-tracking'));
+        }
+        this.changeDetector.markForCheck();
+      },
+      error: () => {
+        this.guestDeliveryTracking = { available: false, state: 'LINK_EXPIRED' };
+        this.changeDetector.markForCheck();
+      },
+    });
+  }
+
+  trackDelivery(order: CustomerStoreOrder): void {
+    if (!this.customerSession) return;
+    this.storefrontService.getCustomerDeliveryTracking(this.storeCode, order.order_number, this.customerSession.access_token).subscribe({
+      next: (tracking) => {
+        const previous = this.deliveryTracking[order.order_number]?.state;
+        this.deliveryTracking = { ...this.deliveryTracking, [order.order_number]: tracking };
+        if (previous && tracking.state && previous !== tracking.state) {
+          this.deliveryNotifications = { ...this.deliveryNotifications, [order.order_number]: `Delivery update: ${this.trackingLabel(tracking.state)}.` };
+        }
+        this.changeDetector.markForCheck();
+      },
+      error: () => {
+        this.deliveryTracking = { ...this.deliveryTracking, [order.order_number]: { available: false, state: 'UNAVAILABLE' } };
         this.changeDetector.markForCheck();
       },
     });
@@ -460,6 +574,7 @@ export class Storefront implements OnInit {
 
   get estimatedDeliveryFee(): number {
     if (this.fulfillmentChoice !== 'DELIVERY' || !this.catalog) return 0;
+    if (this.catalog.store.delivery_tracking_enabled && this.deliveryQuote) return this.deliveryQuote.customer_delivery_fee;
     const freeAbove = this.catalog.store.free_delivery_above || 0;
     return freeAbove > 0 && this.cartTotal >= freeAbove
       ? 0
@@ -498,6 +613,10 @@ export class Storefront implements OnInit {
     this.fulfillmentChoice = this.catalog?.store.pickup_available ? 'PICKUP_NOW' : 'DELIVERY';
     this.scheduledForLocal = '';
     this.deliveryAddress = '';
+    this.deliveryLatitude = null;
+    this.deliveryLongitude = null;
+    this.locationMessage = '';
+    this.deliveryQuote = null;
     this.showCheckout = true;
   }
 
@@ -511,7 +630,16 @@ export class Storefront implements OnInit {
     if (!this.catalog || !this.canOrder || !this.cart.length || this.submitting) return;
     if (this.fulfillmentChoice === 'SCHEDULED_PICKUP' && !this.scheduledForLocal) return;
     if (this.fulfillmentChoice === 'DELIVERY' && !this.deliveryAddress.trim()) return;
+    if (this.fulfillmentChoice === 'DELIVERY' && this.catalog?.store.delivery_tracking_enabled && (this.deliveryLatitude === null || this.deliveryLongitude === null)) {
+      this.errorMessage = 'Add a delivery location pin to continue.';
+      return;
+    }
+    if (this.fulfillmentChoice === 'DELIVERY' && this.catalog?.store.delivery_tracking_enabled && !this.deliveryQuote) {
+      this.errorMessage = 'Wait for the delivery fee preview before placing your order.';
+      return;
+    }
     this.submitting = true;
+    this.orderIdempotencyKey ||= crypto.randomUUID();
     this.errorMessage = '';
     const scheduledFor = this.scheduledForLocal
       ? new Date(this.scheduledForLocal).toISOString()
@@ -523,13 +651,25 @@ export class Storefront implements OnInit {
       fulfillment_type: this.fulfillmentChoice === 'DELIVERY' ? 'DELIVERY' : 'PICKUP',
       scheduled_for: scheduledFor,
       delivery_address: this.fulfillmentChoice === 'DELIVERY' ? this.deliveryAddress.trim() : undefined,
+      delivery_latitude: this.fulfillmentChoice === 'DELIVERY' ? this.deliveryLatitude ?? undefined : undefined,
+      delivery_longitude: this.fulfillmentChoice === 'DELIVERY' ? this.deliveryLongitude ?? undefined : undefined,
       items: this.cart.map(({ product, quantity }) => ({
         product_id: product.product_id,
         quantity,
       })),
-    }, this.customerSession?.access_token).subscribe({
+    }, this.customerSession?.access_token, this.orderIdempotencyKey).subscribe({
       next: (response) => {
         this.confirmation = response.order_number;
+        this.confirmationDeliveryCode = response.delivery?.delivery_code || '';
+        this.confirmationTrackingHref = '';
+        if (response.delivery?.delivery_tracking_token) {
+          const trackingUrl = new URL(window.location.href);
+          trackingUrl.searchParams.set('delivery_order', response.order_number);
+          trackingUrl.searchParams.set('delivery_token', response.delivery.delivery_tracking_token);
+          this.confirmationTrackingHref = trackingUrl.toString();
+        }
+        this.confirmationTotal = response.total_amount;
+        this.orderIdempotencyKey = '';
         this.cart = [];
         this.showCheckout = false;
         this.submitting = false;
@@ -542,6 +682,15 @@ export class Storefront implements OnInit {
         this.changeDetector.markForCheck();
       },
     });
+  }
+
+  trackingLabel(state?: string | null): string {
+    return this.formatOrderLabel(state || 'Delivery requested');
+  }
+
+  trackingMapUrl(tracking?: CustomerDeliveryTracking | null): string {
+    if (tracking?.latitude === null || tracking?.latitude === undefined || tracking.longitude === null || tracking.longitude === undefined) return '#';
+    return `https://www.google.com/maps/search/?api=1&query=${tracking.latitude},${tracking.longitude}`;
   }
 
   formatPrice(value: number): string {

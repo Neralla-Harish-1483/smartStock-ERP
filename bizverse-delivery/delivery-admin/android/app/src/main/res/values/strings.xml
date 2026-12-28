@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">BizVerse Go Admin</string>
+    <string name="title_activity_main">BizVerse Go Admin</string>
+    <string name="package_name">com.bizverse.go.deliveryadmin</string>
+    <string name="custom_url_scheme">com.bizverse.go.deliveryadmin</string>
+</resources>

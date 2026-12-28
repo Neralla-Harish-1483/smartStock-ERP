@@ -2,6 +2,8 @@
 from decimal import Decimal, ROUND_HALF_UP
 from io import BytesIO
 import json
+import hashlib
+import logging
 from typing import Optional, Union
 from uuid import uuid4
 import zipfile
@@ -13,6 +15,7 @@ from openpyxl.styles import Font, PatternFill
 from fastapi import HTTPException
 from sqlalchemy import and_, case, func, literal_column, or_
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 
 from app.services.pharmacy import stock_by_product, Medicine
 from app.db_models import (
@@ -40,6 +43,7 @@ from app.models.store_orders import (
 )
 
 _CENT = Decimal("0.01")
+logger = logging.getLogger(__name__)
 
 
 def _money(value: Decimal) -> Decimal:
@@ -468,6 +472,7 @@ def get_public_store_catalog(store_code: str, db: Session, public_only: bool = T
             "accept_online_orders": business_code != "PHARMACY" and bool(store.accept_online_orders),
             "minimum_order": float(store.minimum_order or 0),
             "delivery_available": bool(store.delivery_available),
+            "delivery_tracking_enabled": __import__("app.services.bizverse_delivery", fromlist=["integration_enabled"]).integration_enabled(),
             "delivery_charge": float(store.delivery_charge or 0),
             "free_delivery_above": float(store.free_delivery_above or 0),
         },
@@ -514,6 +519,7 @@ def get_public_customer_order(
         "scheduled_for": order.scheduled_for,
         "delivery_address": order.delivery_address,
         "delivery_provider": order.delivery_provider,
+        "delivery_state": order.delivery_state,
         "delivery_fee": float(order.delivery_fee or 0),
         "payment_method": order.payment_method,
         "payment_status": order.payment_status,
@@ -550,6 +556,84 @@ def get_store_customer_orders(store: TStores, customer: TStoreCustomers, db: Ses
         get_public_customer_order(store, order.order_number, customer.mobile, db)
         for order in orders
     ]
+
+
+def get_customer_delivery_tracking(store: TStores, order_number: str, customer: TStoreCustomers, db: Session):
+    order = db.query(TStoreOrders).filter(
+        TStoreOrders.store_id == store.store_id,
+        TStoreOrders.customer_id == customer.customer_id,
+        TStoreOrders.order_source == "CUSTOMER",
+        TStoreOrders.order_number == order_number,
+        TStoreOrders.fulfillment_type == "DELIVERY",
+    ).first()
+    if order is None:
+        raise HTTPException(status_code=404, detail="Delivery order not found")
+    from app.services.bizverse_delivery import customer_tracking
+
+    tracking = customer_tracking(order)
+    if tracking.get("state"):
+        order.delivery_state = tracking["state"]
+        if tracking["state"] == "DELIVERED" and order.status == "NEW":
+            complete_delivery_order(store, order.order_id, db)
+        else:
+            db.commit()
+    return tracking
+
+
+def get_guest_delivery_tracking(store: TStores, order_number: str, token: str, db: Session):
+    from app.services.bizverse_delivery import customer_tracking, validate_customer_tracking_token
+
+    if not validate_customer_tracking_token(token, order_number, store.store_code):
+        raise HTTPException(status_code=401, detail="Delivery tracking link is invalid or expired.")
+    order = db.query(TStoreOrders).filter(
+        TStoreOrders.store_id == store.store_id,
+        TStoreOrders.order_source == "CUSTOMER",
+        TStoreOrders.order_number == order_number,
+        TStoreOrders.fulfillment_type == "DELIVERY",
+    ).first()
+    if order is None:
+        raise HTTPException(status_code=404, detail="Delivery order not found.")
+    tracking = customer_tracking(order)
+    if tracking.get("state"):
+        order.delivery_state = tracking["state"]
+        if tracking["state"] == "DELIVERED" and order.status == "NEW":
+            complete_delivery_order(store, order.order_id, db)
+        else:
+            db.commit()
+    return tracking
+
+
+def complete_delivery_order(store: TStores, order_id: int, db: Session) -> None:
+    order = db.query(TStoreOrders).filter(
+        TStoreOrders.store_id == store.store_id,
+        TStoreOrders.order_id == order_id,
+        TStoreOrders.order_source == "CUSTOMER",
+        TStoreOrders.fulfillment_type == "DELIVERY",
+    ).with_for_update().first()
+    if order is None or order.delivery_state != "DELIVERED":
+        raise HTTPException(status_code=409, detail="Only a verified delivered order can be completed.")
+    if order.status == "COMPLETED":
+        return
+    if order.status != "NEW":
+        raise HTTPException(status_code=409, detail="Order cannot be completed in its current state.")
+    items = db.query(TStoreOrderItems).filter(TStoreOrderItems.order_id == order.order_id).all()
+    inventories = {}
+    for item in items:
+        inventory = db.query(TStoreProducts).filter(
+            TStoreProducts.store_id == store.store_id,
+            TStoreProducts.product_id == item.product_id,
+        ).with_for_update().first()
+        if inventory is None:
+            raise HTTPException(status_code=409, detail="Order inventory could not be reconciled.")
+        inventories[item.product_id] = inventory
+    for item in items:
+        inventory = inventories[item.product_id]
+        quantity = Decimal(str(item.quantity))
+        inventory.reserved_quantity = max(Decimal("0"), Decimal(str(inventory.reserved_quantity or 0)) - quantity)
+        inventory.stock_quantity = Decimal(str(inventory.stock_quantity or 0)) - quantity
+    # Delivery confirmation completes fulfilment; payment reconciliation remains separate.
+    order.status = "COMPLETED"
+    db.commit()
 
 def get_owner_catalog(store: TStores, db: Session):
     initialize_store_catalog(store, db)
@@ -1214,11 +1298,16 @@ def _create_order(
     source: str,
     user_id: Optional[int] = None,
     customer: Optional[TStoreCustomers] = None,
+    delivery_quote: Optional[dict] = None,
+    idempotency_key: Optional[str] = None,
+    request_fingerprint: Optional[str] = None,
 ):
     _check_sale_enabled(store, db)
     fulfillment_type = getattr(request, "fulfillment_type", "PICKUP")
     scheduled_for = getattr(request, "scheduled_for", None)
     delivery_address = (getattr(request, "delivery_address", None) or "").strip() or None
+    delivery_latitude = getattr(request, "delivery_latitude", None)
+    delivery_longitude = getattr(request, "delivery_longitude", None)
     if source == "CUSTOMER":
         if not store.accept_online_orders:
             raise HTTPException(status_code=409, detail="This store is not accepting online orders.")
@@ -1373,10 +1462,13 @@ def _create_order(
 
     delivery_fee = Decimal("0")
     if source == "CUSTOMER" and fulfillment_type == "DELIVERY":
-        delivery_fee = Decimal(str(store.delivery_charge or 0))
-        free_delivery_above = Decimal(str(store.free_delivery_above or 0))
-        if free_delivery_above and subtotal >= free_delivery_above:
-            delivery_fee = Decimal("0")
+        if delivery_quote is not None:
+            delivery_fee = Decimal(str(delivery_quote["customer_delivery_fee"]))
+        else:
+            delivery_fee = Decimal(str(store.delivery_charge or 0))
+            free_delivery_above = Decimal(str(store.free_delivery_above or 0))
+            if free_delivery_above and subtotal >= free_delivery_above:
+                delivery_fee = Decimal("0")
     total = _money(
         sum((line["line_total"] for line in order_lines), Decimal("0")) + delivery_fee
     )
@@ -1400,6 +1492,10 @@ def _create_order(
         scheduled_for=scheduled_for if source == "CUSTOMER" else None,
         delivery_address=delivery_address if source == "CUSTOMER" and fulfillment_type == "DELIVERY" else None,
         delivery_provider="BIKE_PARTNER" if source == "CUSTOMER" and fulfillment_type == "DELIVERY" else None,
+        delivery_latitude=delivery_latitude if source == "CUSTOMER" and fulfillment_type == "DELIVERY" else None,
+        delivery_longitude=delivery_longitude if source == "CUSTOMER" and fulfillment_type == "DELIVERY" else None,
+        request_idempotency_key=idempotency_key,
+        request_fingerprint=request_fingerprint,
         delivery_fee=delivery_fee,
         subtotal=subtotal,
         discount_amount=discount,
@@ -1433,7 +1529,7 @@ def _create_order(
 
     db.commit()
     db.refresh(order)
-    return {
+    response = {
         "order_id": order.order_id,
         "order_number": order.order_number,
         "status": order.status,
@@ -1443,6 +1539,24 @@ def _create_order(
         "tax_amount": float(order.tax_amount),
         "total_amount": float(order.total_amount),
     }
+    if source == "CUSTOMER" and fulfillment_type == "DELIVERY":
+        from app.services.bizverse_delivery import integration_enabled, sync_delivery_order
+
+        if integration_enabled():
+            try:
+                delivery = sync_delivery_order(order, store)
+                db.commit()
+                response["delivery"] = {"enabled": True, **delivery}
+                response["delivery_fee"] = float(order.delivery_fee or 0)
+                response["total_amount"] = float(order.total_amount)
+            except HTTPException as exc:
+                logger.warning("Delivery link pending for order %s: %s", order.order_number, exc.detail)
+                order.delivery_state = "SYNC_PENDING"
+                db.commit()
+                response["delivery"] = {"enabled": True, "state": "SYNC_PENDING"}
+        else:
+            response["delivery"] = {"enabled": False, "state": "NOT_CONFIGURED"}
+    return response
 
 
 def create_customer_order(
@@ -1450,17 +1564,72 @@ def create_customer_order(
     request: CustomerStoreOrderRequest,
     db: Session,
     customer: Optional[TStoreCustomers] = None,
+    idempotency_key: Optional[str] = None,
 ):
     if customer and request.customer_mobile.strip() != customer.mobile:
         raise HTTPException(
             status_code=403,
             detail="Use the mobile number linked to your customer account.",
         )
+    request_fingerprint = None
+    if idempotency_key:
+        payload = request.model_dump(mode="json") if hasattr(request, "model_dump") else request.dict()
+        payload["customer_id"] = customer.customer_id if customer else None
+        request_fingerprint = hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+        existing = db.query(TStoreOrders).filter(TStoreOrders.request_idempotency_key == idempotency_key).first()
+        if existing is not None:
+            if existing.request_fingerprint != request_fingerprint:
+                raise HTTPException(status_code=409, detail="Idempotency-Key was already used for a different order.")
+            return _existing_customer_order_response(existing, store.store_code)
+
     try:
-        return _create_order(store, request, db, "CUSTOMER", customer=customer)
+        quote = None
+        if getattr(request, "fulfillment_type", "PICKUP") == "DELIVERY":
+            from app.services.bizverse_delivery import integration_enabled, quote_delivery
+
+            if integration_enabled():
+                if request.delivery_latitude is None or request.delivery_longitude is None:
+                    raise HTTPException(status_code=422, detail="A delivery location pin is required.")
+                quote = quote_delivery(store, request.delivery_latitude, request.delivery_longitude)
+        return _create_order(
+            store, request, db, "CUSTOMER", customer=customer,
+            delivery_quote=quote, idempotency_key=idempotency_key,
+            request_fingerprint=request_fingerprint,
+        )
+    except IntegrityError:
+        db.rollback()
+        if idempotency_key:
+            existing = db.query(TStoreOrders).filter(TStoreOrders.request_idempotency_key == idempotency_key).first()
+            if existing is not None and existing.request_fingerprint == request_fingerprint:
+                return _existing_customer_order_response(existing, store.store_code)
+        raise HTTPException(status_code=409, detail="Order conflicts with an existing idempotency key.")
     except Exception:
         db.rollback()
         raise
+
+
+def _existing_customer_order_response(order: TStoreOrders, store_code: str) -> dict:
+    response = {
+        "order_id": order.order_id,
+        "order_number": order.order_number,
+        "status": order.status,
+        "payment_status": order.payment_status,
+        "subtotal": float(order.subtotal),
+        "discount_amount": float(order.discount_amount or 0),
+        "tax_amount": float(order.tax_amount or 0),
+        "delivery_fee": float(order.delivery_fee or 0),
+        "total_amount": float(order.total_amount),
+    }
+    if order.fulfillment_type == "DELIVERY":
+        from app.services.bizverse_delivery import integration_enabled, _otp, customer_tracking_token
+
+        response["delivery"] = {
+            "enabled": integration_enabled(),
+            "state": order.delivery_state or "NOT_CONNECTED",
+            "delivery_code": _otp(order.order_number, "delivery") if integration_enabled() else None,
+            "delivery_tracking_token": customer_tracking_token(order.order_number, store_code) if integration_enabled() else None,
+        }
+    return response
 
 def create_pos_order(
     store: TStores,
@@ -1548,7 +1717,12 @@ def update_customer_order_status(
     except Exception:
         db.rollback()
         raise
-    return {"status": order.status, "payment_status": order.payment_status}
+    if status == "CANCELLED" and order.fulfillment_type == "DELIVERY":
+        from app.services.bizverse_delivery import cancel_delivery
+
+        cancel_delivery(order)
+        db.commit()
+    return {"status": order.status, "payment_status": order.payment_status, "delivery_state": order.delivery_state}
 
 
 def _pharmacy_metrics(store, db, today, tz):
@@ -1682,6 +1856,9 @@ def get_owner_dashboard(store: TStores, days: int, db: Session):
                 "total_amount": float(order.total_amount),
                 "payment_method": order.payment_method,
                 "status": order.status,
+                "fulfillment_type": order.fulfillment_type,
+                "delivery_state": order.delivery_state,
+                "delivery_request_id": order.delivery_request_id,
                 "created_date": order.created_date,
             }
         )
@@ -1913,6 +2090,8 @@ def get_owner_orders(store: TStores, status: Optional[str], db: Session):
             "scheduled_for": order.scheduled_for,
             "delivery_address": order.delivery_address,
             "delivery_provider": order.delivery_provider,
+            "delivery_state": order.delivery_state,
+            "delivery_request_id": order.delivery_request_id,
             "delivery_fee": float(order.delivery_fee or 0),
             "item_count": item_counts.get(order.order_id, 0),
             "total_amount": float(order.total_amount),
@@ -2043,6 +2222,8 @@ def get_owner_order_details(store: TStores, order_id: int, db: Session):
         "scheduled_for": order.scheduled_for,
         "delivery_address": order.delivery_address,
         "delivery_provider": order.delivery_provider,
+        "delivery_state": order.delivery_state,
+        "delivery_request_id": order.delivery_request_id,
         "delivery_fee": float(order.delivery_fee or 0),
         "payment_method": order.payment_method,
         "payment_status": order.payment_status,

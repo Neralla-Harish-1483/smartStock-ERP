@@ -11,6 +11,7 @@ from app.databasemodels import manufacturer as _manufacturer_models
 from app.databasemodels.pharmacy_workforce import WORKFORCE_TABLES
 from app.databasemodels.pharmacy_sales import SALES_TABLES
 from app.databasemodels.pharmacy import TABLES
+from app.databasemodels.pharmacy_categories import PharmacyCategory
 from app.db_models import (
     Base,
     TMasters,
@@ -63,6 +64,7 @@ class StoreOrderTests(unittest.TestCase):
             self.engine,
             tables=[
                 *TABLES, *SALES_TABLES, *WORKFORCE_TABLES,
+                PharmacyCategory.__table__,
                 TMasterTypes.__table__, TMasters.__table__,
                 TStores.__table__,
                 TCategory.__table__,
@@ -253,6 +255,36 @@ class StoreOrderTests(unittest.TestCase):
         self.session.refresh(self.inventory)
         self.assertEqual(self.inventory.available_quantity, Decimal("8.000"))
         self.assertEqual(self.inventory.stock_quantity, Decimal("8.000"))
+
+    def test_customer_order_idempotency_replays_the_same_order(self):
+        request = CustomerStoreOrderRequest(
+            customer_name="Customer",
+            customer_mobile="1234567890",
+            items=[StoreOrderItemRequest(product_id=1, quantity=Decimal("2"))],
+        )
+        first = create_customer_order(self.store, request, self.session, idempotency_key="store-order-123")
+        replay = create_customer_order(self.store, request, self.session, idempotency_key="store-order-123")
+        self.assertEqual(replay["order_id"], first["order_id"])
+        self.assertEqual(self.session.query(TStoreOrders).count(), 1)
+        self.session.refresh(self.inventory)
+        self.assertEqual(self.inventory.available_quantity, Decimal("8.000"))
+
+    def test_customer_order_idempotency_rejects_changed_payload(self):
+        first_request = CustomerStoreOrderRequest(
+            customer_name="Customer",
+            customer_mobile="1234567890",
+            items=[StoreOrderItemRequest(product_id=1, quantity=Decimal("1"))],
+        )
+        second_request = CustomerStoreOrderRequest(
+            customer_name="Customer",
+            customer_mobile="1234567890",
+            items=[StoreOrderItemRequest(product_id=1, quantity=Decimal("2"))],
+        )
+        create_customer_order(self.store, first_request, self.session, idempotency_key="store-order-456")
+        with self.assertRaises(HTTPException) as error:
+            create_customer_order(self.store, second_request, self.session, idempotency_key="store-order-456")
+        self.assertEqual(error.exception.status_code, 409)
+        self.assertEqual(self.session.query(TStoreOrders).count(), 1)
 
     def test_order_rejects_quantity_above_available_stock(self):
         request = CustomerStoreOrderRequest(

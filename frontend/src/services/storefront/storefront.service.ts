@@ -43,6 +43,7 @@ export interface StorefrontCatalog {
     operating_hours: string | null;
     pickup_available: boolean;
     delivery_available: boolean;
+    delivery_tracking_enabled?: boolean;
     delivery_charge: number;
     free_delivery_above: number;
     accept_online_orders: boolean;
@@ -108,6 +109,9 @@ export interface StoreOrderSummary {
   scheduled_for?: string | null;
   delivery_address?: string | null;
   delivery_provider?: string | null;
+  delivery_state?: string | null;
+  delivery_request_id?: string | null;
+  delivery_pickup_code?: string | null;
   delivery_fee?: number;
 }
 
@@ -120,6 +124,8 @@ export interface CustomerStoreOrder {
   scheduled_for?: string | null;
   delivery_address?: string | null;
   delivery_provider?: string | null;
+  delivery_state?: string | null;
+  delivery_request_id?: string | null;
   delivery_fee: number;
   payment_method: string;
   payment_status: string;
@@ -136,6 +142,27 @@ export interface CustomerStoreOrder {
     gst_percentage: number;
     line_total: number;
   }>;
+}
+
+export interface CustomerDeliveryTracking {
+  available: boolean;
+  state?: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  last_updated_at?: string | null;
+  estimated_arrival_minutes?: number | null;
+  delivery_code?: string;
+}
+
+export interface StoreDeliveryStatus extends CustomerDeliveryTracking {
+  pickup_code?: string;
+}
+
+export interface DeliveryQuote {
+  customer_delivery_fee: number;
+  estimated_distance_km?: number;
+  estimated_duration_minutes?: number;
+  currency?: string;
 }
 
 export interface CatalogImportResult {
@@ -227,6 +254,24 @@ export class StorefrontService {
       { headers: new HttpHeaders({ Authorization: `Bearer ${accessToken}` }) },
     );
   }
+  getCustomerDeliveryTracking(storeCode: string, orderNumber: string, accessToken: string) {
+    return this.http.get<CustomerDeliveryTracking>(
+      `${this.api.api}/public/stores/${encodeURIComponent(storeCode)}/account/orders/${encodeURIComponent(orderNumber)}/delivery`,
+      { headers: new HttpHeaders({ Authorization: `Bearer ${accessToken}` }) },
+    );
+  }
+  getGuestDeliveryTracking(storeCode: string, orderNumber: string, token: string) {
+    return this.http.get<CustomerDeliveryTracking>(
+      `${this.api.api}/public/stores/${encodeURIComponent(storeCode)}/orders/${encodeURIComponent(orderNumber)}/delivery-tracking`,
+      { params: { token } },
+    );
+  }
+  getDeliveryQuote(storeCode: string, latitude: number, longitude: number, subtotal: number) {
+    return this.http.get<DeliveryQuote>(
+      `${this.api.api}/public/stores/${encodeURIComponent(storeCode)}/delivery/quote`,
+      { params: { latitude, longitude, subtotal } },
+    );
+  }
   placeCustomerOrder(
     storeCode: string,
     payload: {
@@ -236,25 +281,53 @@ export class StorefrontService {
       fulfillment_type: 'PICKUP' | 'DELIVERY';
       scheduled_for?: string;
       delivery_address?: string;
+      delivery_latitude?: number;
+      delivery_longitude?: number;
       items: Array<{ product_id: number; quantity: number }>;
     },
     accessToken?: string,
+    idempotencyKey?: string,
   ) {
-    const headers = accessToken
-      ? new HttpHeaders({ Authorization: `Bearer ${accessToken}` })
-      : undefined;
+    let headers = new HttpHeaders();
+    if (accessToken) headers = headers.set('Authorization', `Bearer ${accessToken}`);
+    if (idempotencyKey) headers = headers.set('Idempotency-Key', idempotencyKey);
     const url = `${this.api.api}/public/stores/${encodeURIComponent(storeCode)}/orders`;
     return accessToken
       ? this.http.post<{
       order_number: string;
       total_amount: number;
       status: string;
-      }>(url, payload, { headers: headers! })
+      delivery?: { enabled: boolean; state?: string; delivery_code?: string; delivery_tracking_token?: string; estimated_duration_minutes?: number };
+      }>(url, payload, { headers })
       : this.http.post<{
           order_number: string;
           total_amount: number;
           status: string;
-        }>(url, payload);
+          delivery?: { enabled: boolean; state?: string; delivery_code?: string; delivery_tracking_token?: string; estimated_duration_minutes?: number };
+        }>(url, payload, idempotencyKey ? { headers } : undefined);
+  }
+
+  synchronizeDelivery(storeCode: string, orderId: number) {
+    return this.http.post<CustomerDeliveryTracking>(
+      `${this.api.api}/stores/${encodeURIComponent(storeCode)}/orders/${orderId}/delivery/sync`,
+      {},
+      { headers: this.authHeaders() },
+    );
+  }
+
+  getStoreDeliveryStatus(storeCode: string, orderId: number) {
+    return this.http.get<StoreDeliveryStatus>(
+      `${this.api.api}/stores/${encodeURIComponent(storeCode)}/orders/${orderId}/delivery`,
+      { headers: this.authHeaders() },
+    );
+  }
+
+  retryDeliveryCancellation(storeCode: string, orderId: number) {
+    return this.http.post<CustomerDeliveryTracking>(
+      `${this.api.api}/stores/${encodeURIComponent(storeCode)}/orders/${orderId}/delivery/cancel`,
+      {},
+      { headers: this.authHeaders() },
+    );
   }
 
   getMyStores() {
@@ -590,6 +663,9 @@ export interface OwnerDashboard {
     payment_method: string;
     status: string;
     created_date: string;
+    fulfillment_type?: string;
+    delivery_state?: string | null;
+    delivery_request_id?: string | null;
   }>;
   low_stock: Array<{
     product_name: string;

@@ -1,0 +1,16 @@
+﻿{
+  "expo": {
+    "name": "BizVerse Go Partner",
+    "slug": "bizverse-go-partner",
+    "scheme": "bizversego",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "plugins": [
+      "expo-router",
+      ["expo-location", { "locationWhenInUsePermission": "Allow BizVerse Go to show nearby deliveries while you are online." }]
+    ],
+    "experiments": { "typedRoutes": true },
+    "android": { "package": "com.anonymous.bizversegopartner" }
+  }
+}
